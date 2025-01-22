@@ -41,8 +41,7 @@ class GlobalCache:
         'pool_timeout'  : 5,
         'pool_recycle'  : 1800,
         'pool_pre_ping' : True,
-        'pool_use_lifo': True,
-        'echo': False 
+        'pool_use_lifo': True    
     }
     
     LOCAL_DB_POOL_CONFIG = {
