@@ -1,3 +1,4 @@
+import datetime
 from sqlalchemy.orm         import DeclarativeBase, relationship
 from sqlalchemy             import Column, String, Integer, UniqueConstraint, DateTime, func, ARRAY
 from sqlalchemy.dialects    import postgresql
@@ -16,17 +17,20 @@ class ProtocolRepository(Base):
     nct_id                      = Column(String, primary_key=True)
     source                      = Column(String, primary_key=True)
     tags                        = Column(ARRAY(String), default=[])
-    description                 = Column(String)
     criteria                    = Column(String)
     protocol_information        = Column(postgresql.JSONB, default={})
 
+    brief_title                 = Column(String)
+    official_title              = Column(String)
+    study_phase                 = Column(String)
+    brief_summaries             = Column(String)
+    description                 = Column(String)
     conditions                  = Column(ARRAY(String), default=[])
     key_terms                   = Column(ARRAY(String), default=[])
     sponsors                    = Column(postgresql.JSONB, default={})
-    lead_sponsor                = Column(ARRAY(String), default=[])
+    lead_sponsor                = Column(ARRAY(postgresql.JSONB), default=[])
     facilities                  = Column(postgresql.JSONB, default={})
     interventions               = Column(postgresql.JSONB, default={})
-    study_phase                 = Column(String)
 
     notes                       = Column(String)
 
@@ -36,7 +40,13 @@ class ProtocolRepository(Base):
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+        result = {}
+        for c in self.__table__.columns:
+            value = getattr(self, c.name)
+            if isinstance(value, datetime.datetime):
+                value = value.isoformat()
+            result[c.name] = value
+        return result
     
 
 class SponsorTrials(Base):
