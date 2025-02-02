@@ -43,10 +43,10 @@ class common_stack(Stack):
                   compatible_runtimes = [_lambda.Runtime.PYTHON_3_11],
         )   
 
-        # 4. Lambda Layer for mllib Library
-        layer_mllib = _lambda.LayerVersion(self, project_name+'-mllib-layer',
-                  layer_version_name= project_name+'-mllib-layer',
-                  code = _lambda.AssetCode('_common_code/mllib'),
+        # 4. Lambda Layer for mlutil Library
+        layer_mlutil = _lambda.LayerVersion(self, project_name+'-mlutil-layer',
+                  layer_version_name= project_name+'-mlutil-layer',
+                  code = _lambda.AssetCode('_common_code/util_ml'),
                   compatible_runtimes = [_lambda.Runtime.PYTHON_3_11],
         )   
 
@@ -87,10 +87,10 @@ class common_stack(Stack):
 
 
         _ssm.StringParameter(self, 
-                            project_name+'-mllib-layer-ssm-param',
+                            project_name+'-mlutil-layer-ssm-param',
                             description= 'ML Util Layer Arn for Project:'+ project_name + ', Stage:'+ stage,
-                            parameter_name= '/'+ project_name+ '/'+ stage + '/cdk/layer_mllib',
-                            string_value= layer_mllib.layer_version_arn,
+                            parameter_name= '/'+ project_name+ '/'+ stage + '/cdk/layer_mlutil',
+                            string_value= layer_mlutil.layer_version_arn,
                             tier= _ssm.ParameterTier.STANDARD)
         
 
