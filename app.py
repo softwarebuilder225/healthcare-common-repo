@@ -13,7 +13,6 @@ project_name        = app.node.try_get_context("project_name")
 
 #Get runtime parameters from context option passed with cdk deploy
 stage = app.node.try_get_context("stage")
-make_common_stack = app.node.try_get_context("make_common_stack")
 
 if stage == "dev":
     allowed_origins = "'*'"
