@@ -19,7 +19,7 @@ from datetime                   import datetime
 
 # Set up logging
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
+logging.basicConfig(level=(logging.DEBUG if os.getenv('DEBUG') == 'True' else logging.INFO))
 
 # Type variables
 T = TypeVar('T', bound=Callable)
