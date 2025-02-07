@@ -1,6 +1,6 @@
 import datetime
 from sqlalchemy.orm         import DeclarativeBase, relationship
-from sqlalchemy             import Column, String, Integer, UniqueConstraint, DateTime, func, ARRAY
+from sqlalchemy             import Column, String, Integer, UniqueConstraint, DateTime, func, ARRAY, Float
 from sqlalchemy.dialects    import postgresql
 
 
@@ -156,6 +156,7 @@ class ProtocolGenerateCriteria(Base):
     criteria_id             = Column(Integer, primary_key=True)
     criteria_text           = Column(String)
     criteria_text_uq        = Column(String, primary_key=True)
+    criteria_weight         = Column(Float)
     order                   = Column(Integer)
     status                  = Column(postgresql.JSONB, default={})
     rationale               = Column(postgresql.JSONB, default={})
