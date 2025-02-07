@@ -241,3 +241,12 @@ def insert_into_pg(postgres_connection, table, insert_list, schema_name = 'kitsa
     except Exception as e:
         return_msg = publish_error_message(e)
         return return_msg
+    
+WEIGHT_CATEGORY_MAPPING = {
+    'highest'   : 1.0,
+    'high'      : 0.75,
+    'medium'    : 0.5,
+    'low'       : 0.25,
+    'lowest'    : 0
+
+}
