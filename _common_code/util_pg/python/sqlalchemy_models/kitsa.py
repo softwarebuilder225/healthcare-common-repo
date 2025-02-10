@@ -1,5 +1,5 @@
 from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy import Column, Integer, String, Boolean, Float, Date, UniqueConstraint, DateTime, func
+from sqlalchemy import Column, Integer, String, Boolean, Float, Date, UniqueConstraint, DateTime, func, ARRAY
 
 
 class Base(DeclarativeBase):
@@ -36,6 +36,11 @@ class KitsaStudies(Base):
     is_fda_regulated_device     = Column(Boolean)
     is_unapproved_device        = Column(Boolean)
     source_class                = Column(String)
+    trial_status                = Column(String)
+    status                      = Column(String)
+    notes                       = Column(String)
+    tags                        = Column(ARRAY(String), default=[])
+    last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
