@@ -46,31 +46,23 @@ class IEQueryMapping(Base):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
     
 
-class KitsaCtgovEligibilities(Base):
-    __tablename__ = 'kitsa_ctgov_eligibilities'
-    __table_args__ = (UniqueConstraint('nct_id', 'version_id', name='uq_kitsa_ctgov_eligibilities'), {'schema': 'kitsa'})
+class IEProcessStatus(Base):
+    __tablename__ = 'kitsa_ie_process_status'
+    __table_args__ = (UniqueConstraint('nct_id', 'version_id', name='uq_kitsa_ie_process_status'), {'schema': 'kitsa'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
     nct_id                      = Column(String, primary_key=True)
     version_id                  = Column(Integer, primary_key=True)
-    gender                      = Column(String)
-    criteria                    = Column(String)
-    criteria_processed          = Column(String)
-    processed_yn                = Column(Boolean)
+    version_name                = Column(String)
+    source                      = Column(String)
     split_yn                    = Column(Boolean)
     query_mapped_yn             = Column(Boolean)
     query_registered_yn         = Column(Boolean)
     query_dnf_yn                = Column(Boolean)
-    criteria_run_yn             = Column(Boolean)
-    minimum_age                 = Column(String)
-    maximum_age                 = Column(String)
-    healthy_volunteers          = Column(String)
-    population                  = Column(String)
-    gender_description          = Column(String)
-    gender_based                = Column(String)
-    adult                       = Column(String)
-    child                       = Column(String)
-    older_adult                 = Column(String)
+    criteria_final_yn           = Column(Boolean)
+    status                      = Column(postgresql.JSONB, default={})
+    notes                       = Column(String)
+    tags                        = Column(ARRAY(String), default=[])
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 

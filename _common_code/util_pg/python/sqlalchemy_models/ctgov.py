@@ -244,6 +244,8 @@ class TrialFinderDashboard(Base):
 
     nct_id              = Column(String, primary_key=True)
     brief_title         = Column(String)
+    study_type          = Column(String)
+    phase               = Column(String)
     lead_sponsor        = Column(String)
     conditions          = Column(ARRAY(String), default=[])
     facility_dashboard  = Column(ARRAY(String), default=[])
