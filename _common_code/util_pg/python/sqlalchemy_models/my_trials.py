@@ -36,43 +36,15 @@ class MyTrials(Base):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
 
-class MyTrialsEligibilities(Base):
-    __tablename__ = 'kitsa_my_trials_eligibilities'
-    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', name='uq_kitsa_my_trials_eligibilities_org_nct_version'), {'schema': 'kitsa'})
+
+class MyTrialsEligibilitiesWeight(Base):
+    __tablename__ = 'kitsa_my_trials_eligibilities_weight'
+    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'criteria_type', 'criteria_id', name='uq_kitsa_my_trials_eligibilities_weight'), {'schema': 'kitsa'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                      = Column(String, ForeignKey(MyTrials.org_id), primary_key=True)
-    nct_id                      = Column(String, ForeignKey(MyTrials.nct_id), primary_key=True)
+    org_id                      = Column(String,  primary_key=True)
+    nct_id                      = Column(String,  primary_key=True)
     version_id                  = Column(Integer, primary_key=True)
-    version_name                = Column(String)
-    processed                   = Column(Boolean)
-    original                    = Column(Boolean)
-    gender                      = Column(String)
-    criteria                    = Column(String)
-    minimum_age                 = Column(String)
-    maximum_age                 = Column(String)
-    healthy_volunteers          = Column(String)
-    population                  = Column(String)
-    gender_description          = Column(String)
-    gender_based                = Column(String)
-    adult                       = Column(String)
-    child                       = Column(String)
-    older_adult                 = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
-
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
-
-
-
-class MyTrialsEligibilitiesSplit(Base):
-    __tablename__ = 'kitsa_my_trials_eligibilities_split'
-    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'criteria_type', 'criteria_id', name='uq_kitsa_my_trials_eligibilities_split'), {'schema': 'kitsa'})
-
-    id                          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                      = Column(String, ForeignKey(MyTrialsEligibilities.org_id), primary_key=True)
-    nct_id                      = Column(String, ForeignKey(MyTrialsEligibilities.nct_id), primary_key=True)
-    version_id                  = Column(Integer, ForeignKey(MyTrialsEligibilities.version_id), primary_key=True)
     criteria_type               = Column(String, primary_key=True)
     criteria_id                 = Column(Integer, primary_key=True)
     criteria_text               = Column(String)

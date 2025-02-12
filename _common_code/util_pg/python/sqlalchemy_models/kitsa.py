@@ -49,15 +49,22 @@ class KitsaStudies(Base):
 
 class KitsaEligibilities(Base):
     __tablename__ = 'kitsa_eligibilities'
-    __table_args__ = (UniqueConstraint('nct_id', 'version_id', 'criteria_type', 'criteria_id', name='uq_kitsa_eligibilities'), {'schema': 'kitsa'})
+    __table_args__ = (UniqueConstraint('nct_id', 'version_id', name='uq_kitsa_eligibilities'), {'schema': 'kitsa'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
     nct_id                      = Column(String, primary_key=True)
     version_id                  = Column(Integer, primary_key=True)
-    criteria_type               = Column(String, primary_key=True)
-    criteria_id                 = Column(Integer, primary_key=True)
-    criteria_text               = Column(String)
-    criteria_weight             = Column(Float)
+    gender                      = Column(String)
+    criteria                    = Column(String)
+    minimum_age                 = Column(String)
+    maximum_age                 = Column(String)
+    healthy_volunteers          = Column(Boolean)
+    population                  = Column(String)
+    gender_description          = Column(String)
+    gender_based                = Column(Boolean)
+    adult                       = Column(Boolean)
+    child                       = Column(Boolean)
+    older_adult                 = Column(Boolean)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
