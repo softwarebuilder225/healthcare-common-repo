@@ -45,10 +45,14 @@ class IEQueryMapping(Base):
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
     
+# Add all criteria fields in IESource so that this table becomes the source of truth for all criteria captured
+# from any source and becomes a starting point for processing criteria further.
+# Also to fetch basic & i/e criteria you would need to go back to the source tables in ctgov or kitsa_trials or any other sources.
 
-class IEProcessStatus(Base):
-    __tablename__ = 'kitsa_ie_process_status'
-    __table_args__ = (UniqueConstraint('nct_id', 'version_id', name='uq_kitsa_ie_process_status'), {'schema': 'kitsa'})
+
+class IESource(Base):
+    __tablename__ = 'kitsa_ie_source'
+    __table_args__ = (UniqueConstraint('nct_id', 'version_id', name='uq_kitsa_ie_source'), {'schema': 'kitsa'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
     nct_id                      = Column(String, primary_key=True)
@@ -61,6 +65,19 @@ class IEProcessStatus(Base):
     query_dnf_yn                = Column(Boolean)
     criteria_final_yn           = Column(Boolean)
     status                      = Column(postgresql.JSONB, default={})
+
+    criteria                    = Column(String)
+    gender                      = Column(String)
+    minimum_age                 = Column(String)
+    maximum_age                 = Column(String)
+    healthy_volunteers          = Column(String)
+    population                  = Column(String)
+    gender_description          = Column(String)
+    gender_based                = Column(String)
+    adult                       = Column(String)
+    child                       = Column(String)
+    older_adult                 = Column(String)
+
     notes                       = Column(String)
     tags                        = Column(ARRAY(String), default=[])
     last_updated_user_id        = Column(String)
