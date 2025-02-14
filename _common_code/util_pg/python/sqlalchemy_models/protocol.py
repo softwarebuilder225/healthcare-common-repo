@@ -74,6 +74,7 @@ class SponsorTrials(Base):
     ethnicity                   = Column(ARRAY(String), default=[])
     criteria                    = Column(String)
     
+    status                      = Column(String)
     notes                       = Column(String)
     tags                        = Column(ARRAY(String), default=[])
 
