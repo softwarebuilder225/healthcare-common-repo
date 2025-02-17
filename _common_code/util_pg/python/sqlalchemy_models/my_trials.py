@@ -25,7 +25,7 @@ class MyTrials(Base):
     eligible_patients               = Column(Integer)
     lead_sponsor                    = Column(String)
     sponsors                        = Column(ARRAY(postgresql.JSONB))
-    facility_dashboard              =  Column(ARRAY(String), default=[])
+    facility_dashboard              = Column(ARRAY(String), default=[])
     trial_status                    = Column(String)
     status                          = Column(String)
     notes                           = Column(String)

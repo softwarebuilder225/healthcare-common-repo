@@ -1,5 +1,5 @@
 from sqlalchemy.orm                         import DeclarativeBase
-from sqlalchemy                             import Column, String, Index, Boolean, Integer, Numeric, ForeignKey, UniqueConstraint, ARRAY, JSON, DateTime, func
+from sqlalchemy                             import Column, String, Index, Boolean, Integer, Numeric, ForeignKey, UniqueConstraint, ARRAY, JSON, DateTime, func, Float
 from sqlalchemy.dialects                    import postgresql
 
 
@@ -97,6 +97,7 @@ class KitsaIESplit(Base):
     criteria_type               = Column(String, primary_key=True)
     criteria_id                 = Column(Integer, primary_key=True)
     criteria_text               = Column(String)
+    criteria_weight             = Column(Float)
     query_mapping_relation      = Column(String)
     query_mapping_description   = Column(String)
     criteria_info               = Column(postgresql.JSONB, default={})
