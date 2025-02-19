@@ -55,6 +55,8 @@ class PatientProcedure(Base):
     sequence_number             = mapped_column(String, primary_key=True)
     date_performed              = mapped_column(String)
     surgeon                     = mapped_column(String)
+    taxonomy_code               = mapped_column(String)
+    taxonomy_code_desc          = mapped_column(String)
 
 
 class PatientProfile(Base):
@@ -126,6 +128,8 @@ class PatientProviderInteraction(Base):
     patient_guid                = mapped_column(String, primary_key=True)
     provider_role               = mapped_column(String, primary_key=True)
     provider_name               = mapped_column(String)
+    taxonomy_code               = mapped_column(String)
+    taxonomy_code_desc          = mapped_column(String)
 
 
 class PatientTestResult(Base):
@@ -145,6 +149,8 @@ class PatientTestResult(Base):
     received_time               = mapped_column(String, primary_key=True)
     result_time                 = mapped_column(String, primary_key=True)
     provider_name               = mapped_column(String)
+    taxonomy_code               = mapped_column(String)
+    taxonomy_code_desc          = mapped_column(String)
 
 
 class PatientVitalSigns(Base):
@@ -176,6 +182,8 @@ class PatientDrug(Base):
     start_date                  = mapped_column(String, primary_key=True)
     date_given                  = mapped_column(String, primary_key=True)
     provider_name               = mapped_column(String, primary_key=True)
+    taxonomy_code               = mapped_column(String)
+    taxonomy_code_desc          = mapped_column(String)
 
 
 class PatientNote(Base):
