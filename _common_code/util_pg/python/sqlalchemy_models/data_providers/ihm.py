@@ -55,6 +55,7 @@ class PatientProcedure(Base):
     sequence_number             = mapped_column(String, primary_key=True)
     date_performed              = mapped_column(String)
     surgeon                     = mapped_column(String)
+    cpt                         = mapped_column(String)
     taxonomy_code               = mapped_column(String)
     taxonomy_code_desc          = mapped_column(String)
 
