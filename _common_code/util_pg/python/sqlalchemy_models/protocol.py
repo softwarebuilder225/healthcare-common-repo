@@ -107,6 +107,9 @@ class Scenario(Base):
     ethnicity                   = Column(ARRAY(String), default=[])
     criteria                    = Column(String)
 
+    eligible_patients_num       = Column(Integer)
+    eligible_patients_perc      = Column(Float)
+
     results                     = Column(postgresql.JSONB, default={})
     status                      = Column(postgresql.JSONB, default={})
 
