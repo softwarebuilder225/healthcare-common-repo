@@ -129,13 +129,14 @@ class Scenario(Base):
 
 class ScenarioRelevantProtocols(Base):
     __tablename__ = 'kitsa_protocol_scenario_relevant_id'
-    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'scenario_id', 'protocol_version_id', name='uq_kitsa_scenario_relevant_id'), {'schema': 'kitsa'})
+    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'scenario_id', 'protocol_id', 'protocol_version_id', name='uq_kitsa_scenario_relevant_id'), {'schema': 'kitsa'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
     org_id                      = Column(String, primary_key=True)
     trial_id                    = Column(String, primary_key=True)
 
     scenario_id                 = Column(Integer, primary_key=True)
+    protocol_id                 = Column(Integer, primary_key=True)
     protocol_version_id         = Column(Integer, primary_key=True)
 
     notes                       = Column(String)
