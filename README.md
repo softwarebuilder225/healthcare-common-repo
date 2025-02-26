@@ -100,3 +100,7 @@ cdk deploy -c stage=stg --all
 ```
 cdk deploy -c stage=prd --all
 ```
+
+```
+cdk deploy -c stage=operations --all
+```

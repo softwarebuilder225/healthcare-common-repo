@@ -20,9 +20,11 @@ elif stage == "stg":
     allowed_origins = "'https://stg.kitsa.ai'"
 elif stage == "prd":
     allowed_origins = "'https://my.kitsa.ai'"
+elif stage == "operations":
+    allowed_origins = "'https://kitsa.site'"    
 
 
-if stage in ['dev', 'stg', 'prd']:
+if stage in ['dev', 'stg', 'prd', 'operations']:
 
     environment = Environment(account=app.node.try_get_context("account_id_" + stage)
                              ,region=app.node.try_get_context("default_region_" + stage)
