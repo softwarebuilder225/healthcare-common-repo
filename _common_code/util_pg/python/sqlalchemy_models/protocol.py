@@ -66,6 +66,10 @@ class SponsorTrials(Base):
     target_demographic          = Column(String)
     endpoints                   = Column(postgresql.JSONB, default={})
 
+    study_phase                 = Column(String)
+    brief_summaries             = Column(String)
+    conditions                  = Column(ARRAY(String), default=[])
+    interventions               = Column(postgresql.JSONB, default={})
 
     gender                      = Column(ARRAY(String), default=[])
     minimum_age                 = Column(String)
@@ -107,6 +111,11 @@ class Scenario(Base):
     ethnicity                   = Column(ARRAY(String), default=[])
     criteria                    = Column(String)
 
+    study_phase                 = Column(String)
+    brief_summaries             = Column(String)
+    conditions                  = Column(ARRAY(String), default=[])
+    interventions               = Column(postgresql.JSONB, default={})
+
     eligible_patients_num       = Column(Integer)
     eligible_patients_perc      = Column(Float)
 
@@ -118,7 +127,6 @@ class Scenario(Base):
 
     trial_documentation         = Column(ARRAY(postgresql.JSONB))
     additional_info             = Column(postgresql.JSONB, default={})
-
 
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
