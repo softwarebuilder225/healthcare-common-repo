@@ -139,7 +139,10 @@ medications_subquery = (
         MyVolunteersMedications.volunteer_id,
         func.json_agg(
             func.json_build_object(
-                'med_name',         MyVolunteersMedications.med_name,
+                'med_name', MyVolunteersMedications.med_name,
+                'med_start_date', MyVolunteersMedications.med_start_date,
+                'med_status', MyVolunteersMedications.med_status,
+                'med_dosage', MyVolunteersMedications.med_dosage,
             )
         ).label('med_results')
     )
@@ -147,7 +150,6 @@ medications_subquery = (
               MyVolunteersMedications.volunteer_id)
     .alias('med_results_agg')
 )
-
 
 vital_signs_subquery = (
     select(
@@ -175,7 +177,10 @@ conditions_subquery = (
         MyVolunteersConditions.volunteer_id,
         func.json_agg(
             func.json_build_object(
-                'con_name',         MyVolunteersConditions.con_name,
+                'con_name'      , MyVolunteersConditions.con_name,
+                'con_start_date', MyVolunteersConditions.con_start_date,
+                'con_status'    , MyVolunteersConditions.con_status,
+                'con_type'      , MyVolunteersConditions.con_type,
             )
         ).label('con_results')
     )
