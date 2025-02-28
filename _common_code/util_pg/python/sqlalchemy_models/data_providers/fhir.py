@@ -1,5 +1,5 @@
 from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy import Boolean, Column, Integer, String, Text, Date, DateTime, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, Column, Integer, String, Text, Date, DateTime, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 
 
@@ -15,9 +15,10 @@ class KitsaFhirPatient(Base):
     )
 
     # Primary key columns
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
     org_id          = Column(String, primary_key=True)
     ehr             = Column(String, primary_key=True)
-    id              = Column(String, primary_key=True)
+    volunteer_id    = Column(String, primary_key=True)
 
     # Other columns
     identifier      = Column(JSONB)
@@ -27,8 +28,33 @@ class KitsaFhirPatient(Base):
     name            = Column(JSONB)
     active          = Column(Boolean)
     telecom         = Column(JSONB)
+    source_id       = Column(String)
     communication   = Column(JSONB)
     birth_date      = Column(Date)
+
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class KitsaFhirPatientAddress(Base):
+    __tablename__ = 'kitsa_fhir_patient_address'
+    __table_args__ = (
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_patient_address'),
+        {'schema': 'fhir'}
+    )
+
+    # Primary key columns
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
+    org_id          = Column(String, primary_key=True)
+    ehr             = Column(String, primary_key=True)
+    volunteer_id    = Column(String, primary_key=True)
+    internal_id     = Column(Integer, primary_key=True)
+
+    # Other columns
+    period_start    = Column(DateTime(timezone=True))
+    city            = Column(String)
+    line            = Column(JSONB)
+    postal_code     = Column(String)
+    state           = Column(String)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -41,21 +67,22 @@ class KitsaFhirCarePlan(Base):
     )
 
     # Primary key columns
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
     org_id          = Column(String, primary_key=True)
     ehr             = Column(String, primary_key=True)
     volunteer_id    = Column(String, primary_key=True)
     internal_id     = Column(Integer, primary_key=True)
-    
+
     # Other columns
-    id                      = Column(String)            # Do we need to set it as primary key instead of the internal_id?
+    created                 = Column(DateTime(timezone=True))
     subject_reference       = Column(String)
     subject_display         = Column(String)
+    source_id               = Column(String)
     text_div                = Column(Text)
     text_status             = Column(String)
     category_coding_code    = Column(JSONB)
     intent                  = Column(String)
     status                  = Column(String)
-    created                 = Column(DateTime(timezone=True))
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -63,23 +90,24 @@ class KitsaFhirCarePlan(Base):
 class KitsaFhirCondition(Base):
     __tablename__ = 'kitsa_fhir_condition'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'id', name='uq_kitsa_fhir_condition'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_condition'),
         {'schema': 'fhir'}
     )
 
     # Primary key columns
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
     org_id          = Column(String, primary_key=True)
     ehr             = Column(String, primary_key=True)
     volunteer_id    = Column(String, primary_key=True)
-    # internal_id     = Column(Integer, primary_key=True)
-    id              = Column(String, primary_key=True)        # Do we need to set it as primary key instead of the internal_id?
+    internal_id     = Column(Integer, primary_key=True)
     
     # Other columns
-    code_coding_code            = Column(String)
-    code_coding_display         = Column(String)
+    code_coding                 = Column(JSONB)
     subject_reference           = Column(String)
+    subject_display             = Column(String)
     recorded_date               = Column(DateTime(timezone=True))
     encounter_reference         = Column(String)
+    source_id                   = Column(String)
     category_coding_code        = Column(JSONB)
     clinical_status_coding_code = Column(JSONB)
     onset_date_time             = Column(DateTime(timezone=True))
@@ -90,26 +118,28 @@ class KitsaFhirCondition(Base):
 class KitsaFhirDiagnosticReport(Base):
     __tablename__ = 'kitsa_fhir_diagnostic_report'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'id', name='uq_kitsa_fhir_diagnostic_report'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_diagnostic_report'),
         {'schema': 'fhir'}
     )
 
     # Primary key columns
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
     org_id          = Column(String, primary_key=True)
     ehr             = Column(String, primary_key=True)
     volunteer_id    = Column(String, primary_key=True)
-    # internal_id     = Column(Integer, primary_key=True)
-    id              = Column(String, primary_key=True)        # Do we need to set it as primary key instead of the internal_id?
-    
+    internal_id     = Column(Integer, primary_key=True)
+
     # Other columns
+    result_reference        = Column(JSONB)
     code_text               = Column(String)
     effective_date_time     = Column(DateTime(timezone=True))
-    subject_reference       = Column(String)                      # This can be used to detect the volunteer_id and no need to store.
+    subject_reference       = Column(String)
+    subject_display         = Column(String)
+    source_id               = Column(String)
     encounter_reference     = Column(String)
     category_coding_code    = Column(JSONB)
     issued                  = Column(DateTime(timezone=True))
     status                  = Column(String)
-    result_reference    = Column(JSONB)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -117,62 +147,53 @@ class KitsaFhirDiagnosticReport(Base):
 class KitsaFhirDocumentReference(Base):
     __tablename__ = 'kitsa_fhir_document_reference'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'id', name='uq_kitsa_fhir_diagnostic_report'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_document_reference'),
         {'schema': 'fhir'}
     )
 
     # Primary key columns
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
     org_id          = Column(String, primary_key=True)
     ehr             = Column(String, primary_key=True)
     volunteer_id    = Column(String, primary_key=True)
-    # internal_id     = Column(Integer, primary_key=True)
-    id              = Column(String, primary_key=True)        # Do we need to set it as primary key instead of the internal_id?
-    
-    # Other columns
-    date                        = Column(DateTime(timezone=True))
-    custodian_reference         = Column(String)
-    author_reference            = Column(String)
-    type_coding_code            = Column(JSONB)
-    content                     = Column(JSONB)
-    # Do we have to store all the content below in content field?
-    # [
-    #     {
-    #     "attachment": {
-    #         "data": "U1NBbUlFUWdRV0p6WTJWemN3PT0=",
-    #         "contentType": "text/plain"
-    #     },
-    #     "format": {
-    #         "code": "urn:ihe:iti:xds:2017:mimeTypeSufficient",
-    #         "system": "http://ihe.net/fhir/ValueSet/IHE.FormatCode.codesystem",
-    #         "display": "mimeType Sufficient"
-    #     }
-    #     }
-    # ]
-    context_period_start            = Column(DateTime(timezone=True))
-    context_period_end              = Column(DateTime(timezone=True))
-    context_encounter_reference     = Column(JSONB)
-    category_coding_code            = Column(JSONB)
-    status                          = Column(String)
+    internal_id     = Column(Integer, primary_key=True)
 
-    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+    # Other columns
+    date                = Column(DateTime(timezone=True))
+    identifier_value    = Column(JSONB)
+    custodian_reference = Column(String)
+    author_reference    = Column(String)
+    subject_reference   = Column(String)
+    subject_display     = Column(String)
+    type_coding         = Column(JSONB)
+    content             = Column(JSONB)
+
+    context_period_start        = Column(DateTime(timezone=True))
+    context_period_end          = Column(DateTime(timezone=True))
+    context_encounter_reference = Column(JSONB)
+    source_id                   = Column(String)
+    category_coding_code        = Column(JSONB)
+    status                      = Column(String)
+    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
 class KitsaFhirMedication(Base):
     __tablename__ = 'kitsa_fhir_medication'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'id', name='uq_kitsa_fhir_medication'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_medication'),
         {'schema': 'fhir'}
     )
 
     # Primary key columns
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
     org_id          = Column(String, primary_key=True)
     ehr             = Column(String, primary_key=True)
     volunteer_id    = Column(String, primary_key=True)
-    id              = Column(String, primary_key=True)
+    internal_id     = Column(Integer, primary_key=True)
 
     # Other columns
-    code_coding_code        = Column(String)
-    code_coding_display     = Column(String)
+    code_coding     = Column(JSONB)
+    source_id       = Column(String)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -180,25 +201,29 @@ class KitsaFhirMedication(Base):
 class KitsaFhirMedicationRequest(Base):
     __tablename__ = 'kitsa_fhir_medication_request'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'id', name='uq_kitsa_fhir_medication_request'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_medication_request'),
         {'schema': 'fhir'}
     )
 
     # Primary key columns
-    org_id                              = Column(String, primary_key=True)
-    ehr                                 = Column(String, primary_key=True)
-    volunteer_id                        = Column(String, primary_key=True)
-    medication_reference_reference      = Column(String, primary_key=True)
-    id                                  = Column(String, primary_key=True)
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
+    org_id          = Column(String, primary_key=True)
+    ehr             = Column(String, primary_key=True)
+    volunteer_id    = Column(String, primary_key=True)
+    internal_id     = Column(Integer, primary_key=True)
 
     # Other columns
-    requester_reference         = Column(String)
-    reported_boolean            = Column(Boolean)
-    authored_on                 = Column(DateTime(timezone=True))
-    dosage_instruction          = Column(JSONB)
-    encounter_reference         = Column(String)
-    intent                      = Column(String)
-    status                      = Column(String)
+    requester_reference                 = Column(String)
+    medication_reference_reference      = Column(String)
+    reported_boolean                    = Column(Boolean)
+    authored_on                         = Column(DateTime(timezone=True))
+    dosage_instruction                  = Column(JSONB)
+    subject_reference                   = Column(String)
+    subject_display                     = Column(String)
+    encounter_reference                 = Column(String)
+    source_id                           = Column(String)
+    intent                              = Column(String)
+    status                              = Column(String)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -206,25 +231,28 @@ class KitsaFhirMedicationRequest(Base):
 class KitsaFhirObservation(Base):
     __tablename__ = 'kitsa_fhir_observation'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'id', name='uq_kitsa_fhir_observation'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_observation'),
         {'schema': 'fhir'}
     )
 
     # Primary key columns
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
     org_id          = Column(String, primary_key=True)
     ehr             = Column(String, primary_key=True)
     volunteer_id    = Column(String, primary_key=True)
-    id              = Column(String, primary_key=True)
+    internal_id     = Column(Integer, primary_key=True)
 
     # Other columns
-    code_coding_code        = Column(String)
-    code_coding_display     = Column(String)
+    component               = Column(JSONB)
+    code_coding             = Column(JSONB)
     effective_date_time     = Column(Date)
+    subject_reference       = Column(String)
+    subject_display         = Column(String)
+    source_id               = Column(String)
     category_coding_code    = Column(JSONB)
     status                  = Column(String)
     value_quantity_unit     = Column(String)
     value_quantity_code     = Column(String)
     value_quantity_value    = Column(String)
-    component               = Column(JSONB)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
