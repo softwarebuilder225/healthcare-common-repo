@@ -192,8 +192,9 @@ class KitsaFhirMedication(Base):
     internal_id     = Column(Integer, primary_key=True)
 
     # Other columns
-    code_coding     = Column(JSONB)
-    source_id       = Column(String)
+    code_coding_code        = Column(String)
+    code_coding_display     = Column(String)
+    source_id               = Column(String)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
