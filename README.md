@@ -102,5 +102,9 @@ cdk deploy -c stage=prd --all
 ```
 
 ```
+cdk deploy -c stage=web --all
+```
+
+```
 cdk deploy -c stage=operations --all
 ```
