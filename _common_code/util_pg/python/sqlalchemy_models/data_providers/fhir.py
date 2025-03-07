@@ -21,9 +21,12 @@ class KitsaFhirPatient(Base):
     volunteer_id    = Column(String, primary_key=True)
 
     # Other columns
-    identifier      = Column(JSONB)
-    extension       = Column(JSONB)
-    address         = Column(JSONB)
+    mrn             = Column(String)
+    internal_id     = Column(String)
+    race            = Column(String)
+    ethnicity       = Column(String)
+    birthsex        = Column(String)
+    gender_identity = Column(String)
     gender          = Column(String)
     name            = Column(JSONB)
     active          = Column(Boolean)
@@ -83,6 +86,7 @@ class KitsaFhirCarePlan(Base):
     category_coding_code    = Column(JSONB)
     intent                  = Column(String)
     status                  = Column(String)
+    other_info              = Column(JSONB)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -103,16 +107,18 @@ class KitsaFhirCondition(Base):
     
     # Other columns
     code_coding                 = Column(JSONB)
+    verification_status_coding  = Column(JSONB)
     subject_reference           = Column(String)
     subject_display             = Column(String)
     recorded_date               = Column(DateTime(timezone=True))
     encounter_reference         = Column(String)
     source_id                   = Column(String)
-    category_coding_code        = Column(JSONB)
-    clinical_status_coding_code = Column(JSONB)
+    category_coding             = Column(JSONB)
+    clinical_status_coding      = Column(JSONB)
     onset_date_time             = Column(DateTime(timezone=True))
+    other_info                  = Column(JSONB)
 
-    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
 class KitsaFhirDiagnosticReport(Base):
@@ -130,16 +136,17 @@ class KitsaFhirDiagnosticReport(Base):
     internal_id     = Column(Integer, primary_key=True)
 
     # Other columns
-    result_reference        = Column(JSONB)
+    result                  = Column(JSONB)
     code_text               = Column(String)
     effective_date_time     = Column(DateTime(timezone=True))
     subject_reference       = Column(String)
     subject_display         = Column(String)
     source_id               = Column(String)
     encounter_reference     = Column(String)
-    category_coding_code    = Column(JSONB)
+    category                = Column(JSONB)
     issued                  = Column(DateTime(timezone=True))
     status                  = Column(String)
+    other_info              = Column(JSONB)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -160,21 +167,23 @@ class KitsaFhirDocumentReference(Base):
 
     # Other columns
     date                = Column(DateTime(timezone=True))
-    identifier_value    = Column(JSONB)
+    identifier          = Column(JSONB)
     custodian_reference = Column(String)
-    author_reference    = Column(String)
+    author              = Column(JSONB)
     subject_reference   = Column(String)
     subject_display     = Column(String)
     type_coding         = Column(JSONB)
     content             = Column(JSONB)
 
-    context_period_start        = Column(DateTime(timezone=True))
-    context_period_end          = Column(DateTime(timezone=True))
-    context_encounter_reference = Column(JSONB)
-    source_id                   = Column(String)
-    category_coding_code        = Column(JSONB)
-    status                      = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+    context_period_start    = Column(DateTime(timezone=True))
+    context_period_end      = Column(DateTime(timezone=True))
+    context_encounter       = Column(JSONB)
+    source_id               = Column(String)
+    category                = Column(JSONB)
+    status                  = Column(String)
+    other_info              = Column(JSONB)
+
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
 class KitsaFhirMedication(Base):
@@ -194,6 +203,7 @@ class KitsaFhirMedication(Base):
     # Other columns
     code_coding     = Column(JSONB)
     source_id       = Column(String)
+    other_info      = Column(JSONB)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -224,6 +234,7 @@ class KitsaFhirMedicationRequest(Base):
     source_id                           = Column(String)
     intent                              = Column(String)
     status                              = Column(String)
+    other_info                          = Column(JSONB)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -249,10 +260,11 @@ class KitsaFhirObservation(Base):
     subject_reference       = Column(String)
     subject_display         = Column(String)
     source_id               = Column(String)
-    category_coding_code    = Column(JSONB)
+    category                = Column(JSONB)
     status                  = Column(String)
     value_quantity_unit     = Column(String)
     value_quantity_code     = Column(String)
     value_quantity_value    = Column(String)
+    other_info              = Column(JSONB)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
