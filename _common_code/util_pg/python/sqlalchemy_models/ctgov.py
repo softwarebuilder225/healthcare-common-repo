@@ -248,6 +248,7 @@ class TrialFinderDashboard(Base):
     phase               = Column(String)
     lead_sponsor        = Column(String)
     conditions          = Column(ARRAY(String), default=[])
+    trial_identifier    = Column(ARRAY(String), default=[])
     facility_dashboard  = Column(ARRAY(String), default=[])
     sponsors            = Column(ARRAY(String), default=[])
     facilities          = Column(ARRAY(String), default=[])
