@@ -233,8 +233,8 @@ class IDInformation(Base):
     nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
     id_source                   = Column(String, primary_key=True)
     id_value                    = Column(String, primary_key=True)
-    id_type                     = Column(String)
-    id_type_description         = Column(String)
+    id_type                     = Column(String, primary_key=True)
+    id_type_description         = Column(String, primary_key=True)
     id_link                     = Column(String)
 
 
