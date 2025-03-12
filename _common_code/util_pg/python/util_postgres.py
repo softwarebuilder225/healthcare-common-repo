@@ -308,7 +308,7 @@ def handle_local_connection_sync(
 
         # Get credentials and parameters
         secret_manager_arn = get_cached_parameter(
-            f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/rds_pg/rds_pg_secret_arn'
+            f'/{project_name}/{stage}/portal/cdk/rds_pgdb/secret_arn'
         )
         secret = get_cached_secret(secret_manager_arn)
         
@@ -316,7 +316,7 @@ def handle_local_connection_sync(
         ssh_key_path = f"{dir_path}/{get_cached_parameter(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_pem_file')}.pem"
         ssh_host = get_cached_parameter(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_public_dns_name')
         ssh_username = get_cached_parameter(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_username')
-        rds_pg_proxy_endpoint = get_cached_parameter(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/rds_pg/rds_pg_db_proxy_endpoint')
+        rds_pg_proxy_endpoint = get_cached_parameter(f'/{project_name}/{stage}/portal/cdk/rds_pgdb/proxy_endpoint')
 
         # Establish SSH tunnel
         server = SSHTunnelForwarder(
