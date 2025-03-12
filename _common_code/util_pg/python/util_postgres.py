@@ -407,9 +407,9 @@ def process_event_rds(*args):
 
                 try:
                     # Get RDS credentials and endpoint using Lambda extension
-                    secret_manager_arn = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/rds_pg/rds_pg_secret_arn')
+                    secret_manager_arn = get_parameter_value(f'/{project_name}/{stage}/portal/cdk/rds_pgdb/secret_arn')
                     secret = get_secret_value(secret_manager_arn)
-                    rds_pg_proxy_endpoint = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/rds_pg/rds_pg_db_proxy_endpoint')
+                    rds_pg_proxy_endpoint = get_parameter_value(f'/{project_name}/{stage}/portal/cdk/rds_pgdb/proxy_endpoint')
 
                 except Exception as e:
                     logger.error(f"Failed to retrieve database credentials: {str(e)}")
@@ -482,7 +482,7 @@ async def handle_local_connection_async(
         try:
             # Get RDS credentials
             secret_manager_arn = get_cached_parameter(
-                f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/rds_pg/rds_pg_secret_arn'
+                f'/{project_name}/{stage}/portal/cdk/rds_pgdb/secret_arn'
             )
             secret = get_cached_secret(secret_manager_arn)
             
@@ -491,7 +491,7 @@ async def handle_local_connection_async(
             ssh_key_path = f"{dir_path}/{get_cached_parameter(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_pem_file')}.pem"
             ssh_host = get_cached_parameter(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_public_dns_name')
             ssh_username = get_cached_parameter(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_username')
-            rds_pg_proxy_endpoint = get_cached_parameter(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/rds_pg/rds_pg_db_proxy_endpoint')
+            rds_pg_proxy_endpoint = get_cached_parameter(f'/{project_name}/{stage}/portal/cdk/rds_pgdb/proxy_endpoint')
 
         except Exception as e:
             logger.error(f"Failed to retrieve configuration parameters: {str(e)}")
@@ -642,11 +642,11 @@ def async_process_event_rds(*args):
                 try:
                     # Get RDS credentials and endpoint
                     secret_manager_arn = get_parameter_value(
-                        f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/rds_pg/rds_pg_secret_arn'
+                        f'/{project_name}/{stage}/portal/cdk/rds_pgdb/secret_arn'
                     )
                     secret = get_secret_value(secret_manager_arn)
                     rds_pg_proxy_endpoint = get_parameter_value(
-                        f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/rds_pg/rds_pg_db_proxy_endpoint'
+                        f'/{project_name}/{stage}/portal/cdk/rds_pgdb/proxy_endpoint'
                     )
 
                     # Get or create async database engine
