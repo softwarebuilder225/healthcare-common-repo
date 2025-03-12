@@ -390,7 +390,7 @@ class MyVolunteersDataStore(Base):
     data_id                     = Column(String, primary_key=True)
     data_date                   = Column(DateTime, server_default=func.now(), onupdate=func.now())
     upload_date                 = Column(DateTime, server_default=func.now(), onupdate=func.now())
-    data_type                   = Column(ARRAY(postgresql.JSONB), default=[])
+    data_type                   = Column(ARRAY(String), default=[])
     data_location               = Column(String)
     data_description            = Column(String)
     ocr_done                    = Column(Boolean)
