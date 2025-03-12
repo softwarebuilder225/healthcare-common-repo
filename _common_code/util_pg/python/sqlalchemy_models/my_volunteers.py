@@ -378,3 +378,30 @@ class MyVolunteersProblems(Base):
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    
+
+class MyVolunteersDataStore(Base):
+    __tablename__ = 'kitsa_my_volunteers_data_store'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'data_id', name='uq_kitsa_my_volunteers_data_store'), {'schema': 'kitsa'})
+
+    id                          = Column(Integer, primary_key=True, autoincrement=True)
+    org_id                      = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
+    volunteer_id                = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
+    data_id                     = Column(String, primary_key=True)
+    data_date                   = Column(DateTime, server_default=func.now(), onupdate=func.now())
+    upload_date                 = Column(DateTime, server_default=func.now(), onupdate=func.now())
+    data_type                   = Column(ARRAY(postgresql.JSONB), default=[])
+    data_location               = Column(String)
+    data_description            = Column(String)
+    ocr_done                    = Column(Boolean)
+
+    notes                       = Column(String)
+    tags                        = Column(ARRAY(String), default=[])
+
+    additional_info             = Column(postgresql.JSONB, default={})
+
+    last_updated_user_id        = Column(String)
+    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
