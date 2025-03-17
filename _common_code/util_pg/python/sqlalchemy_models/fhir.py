@@ -239,6 +239,30 @@ class KitsaFhirMedicationRequest(Base):
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
+class KitsaFhirMedicationAdministration(Base):
+    __tablename__ = 'kitsa_fhir_medication_administration'
+    __table_args__ = (
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_medication_administration'),
+        {'schema': 'fhir'}
+    )
+
+    # Primary key columns
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
+    org_id          = Column(String, primary_key=True)
+    ehr             = Column(String, primary_key=True)
+    volunteer_id    = Column(String, primary_key=True)
+    internal_id     = Column(Integer, primary_key=True)
+
+    # Other columns
+    medication              = Column(String)
+    dosage                  = Column(JSONB)
+    recorded                = Column(DateTime(timezone=True))
+    occurrence_date_time    = Column(String)
+    other_info              = Column(JSONB)
+
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
 class KitsaFhirObservation(Base):
     __tablename__ = 'kitsa_fhir_observation'
     __table_args__ = (
@@ -266,5 +290,22 @@ class KitsaFhirObservation(Base):
     value_quantity_code     = Column(String)
     value_quantity_value    = Column(String)
     other_info              = Column(JSONB)
+
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class KitsaFhirPatientNotes(Base):
+    __tablename__ = 'kitsa_fhir_patient_notes'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'clinical_notes_display_id', name='uq_fhir_kitsa_fhir_patient_notes'), {'schema': 'fhir'})
+
+    id                          = Column(Integer, primary_key=True, autoincrement=True)
+    org_id                      = Column(String, primary_key=True)
+    volunteer_id                = Column(String, primary_key=True)
+    clinical_notes_id           = Column(String)
+    clinical_notes_display_id   = Column(Integer, primary_key=True)
+    clinical_notes_type         = Column(String)
+    clinical_notes_date         = Column(String)
+    clinical_notes_text         = Column(String)
+    clinical_notes_text_hash    = Column(String)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
