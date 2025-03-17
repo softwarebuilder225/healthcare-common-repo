@@ -257,16 +257,47 @@ class KitsaFhirMedicationAdministration(Base):
     medication              = Column(String)
     dosage                  = Column(JSONB)
     recorded                = Column(DateTime(timezone=True))
-    occurrence_date_time    = Column(String)
+    occurrence_date_time    = Column(DateTime(timezone=True))
     other_info              = Column(JSONB)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
-class KitsaFhirObservation(Base):
-    __tablename__ = 'kitsa_fhir_observation'
+class KitsaFhirObservationVitalSign(Base):
+    __tablename__ = 'kitsa_fhir_observation_vs'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_observation'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_observation_vs'),
+        {'schema': 'fhir'}
+    )
+
+    # Primary key columns
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
+    org_id          = Column(String, primary_key=True)
+    ehr             = Column(String, primary_key=True)
+    volunteer_id    = Column(String, primary_key=True)
+    internal_id     = Column(Integer, primary_key=True)
+
+    # Other columns
+    component               = Column(JSONB)
+    code_coding             = Column(JSONB)
+    effective_date_time     = Column(Date)
+    subject_reference       = Column(String)
+    subject_display         = Column(String)
+    source_id               = Column(String)
+    category                = Column(JSONB)
+    status                  = Column(String)
+    value_quantity_unit     = Column(String)
+    value_quantity_code     = Column(String)
+    value_quantity_value    = Column(String)
+    other_info              = Column(JSONB)
+
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class KitsaFhirObservationLabResult(Base):
+    __tablename__ = 'kitsa_fhir_observation_lb'
+    __table_args__ = (
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_observation_lb'),
         {'schema': 'fhir'}
     )
 
