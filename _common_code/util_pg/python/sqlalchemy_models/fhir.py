@@ -113,7 +113,7 @@ class KitsaFhirCondition(Base):
     recorded_date               = Column(DateTime(timezone=True))
     encounter_reference         = Column(String)
     source_id                   = Column(String)
-    category_coding             = Column(JSONB)
+    category                    = Column(JSONB)
     clinical_status_coding      = Column(JSONB)
     onset_date_time             = Column(DateTime(timezone=True))
     other_info                  = Column(JSONB)
