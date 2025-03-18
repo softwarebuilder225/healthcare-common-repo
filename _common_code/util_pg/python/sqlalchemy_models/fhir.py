@@ -320,6 +320,7 @@ class KitsaFhirObservationLabResult(Base):
     value_quantity_unit     = Column(String)
     value_quantity_code     = Column(String)
     value_quantity_value    = Column(String)
+    reference_range         = Column(String)
     other_info              = Column(JSONB)
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
@@ -339,4 +340,30 @@ class KitsaFhirPatientNotes(Base):
     clinical_notes_text         = Column(String)
     clinical_notes_text_hash    = Column(String)
 
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class KitsaFhirPatientProcedure(Base):
+    __tablename__ = 'kitsa_fhir_patient_procedure'
+    __table_args__ = (
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_kitsa_fhir_patient_procedure'),
+        {'schema': 'fhir'}
+    )
+
+    # Primary key columns (similar to your other FHIR models)
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
+    org_id          = Column(String, primary_key=True)
+    ehr             = Column(String, primary_key=True)
+    volunteer_id    = Column(String, primary_key=True)
+    internal_id     = Column(Integer, primary_key=True)
+
+    # Procedure-specific columns
+    status                  = Column(String)  # "completed", "in-progress", etc.
+    code_coding             = Column(JSONB)
+    code_text               = Column(String)
+    subject_reference       = Column(String)
+    subject_display         = Column(String)
+    performed_date_time     = Column(DateTime(timezone=True))
+    other_info              = Column(JSONB)
+    
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
