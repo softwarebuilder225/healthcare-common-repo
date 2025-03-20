@@ -368,3 +368,36 @@ class KitsaFhirPatientProcedure(Base):
     other_info              = Column(JSONB)
     
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class KitsaFhirAllergyIntolerance(Base):
+    __tablename__ = 'kitsa_fhir_allergy_intolerance'
+    __table_args__ = (
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_kitsa_fhir_allergy_intolerance'),
+        {'schema': 'fhir'}
+    )
+
+    # Primary key columns
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
+    org_id          = Column(String, primary_key=True)
+    ehr             = Column(String, primary_key=True)
+    volunteer_id    = Column(String, primary_key=True)
+    internal_id     = Column(Integer, primary_key=True)
+
+    # Other columns
+    clinical_status_coding      = Column(JSONB)
+    verification_status_coding  = Column(JSONB)
+    code_coding                 = Column(JSONB)
+    code_text                   = Column(String)
+    patient_reference           = Column(String)
+    patient_display             = Column(String)
+    reaction                    = Column(JSONB)
+    source_id                   = Column(String)
+    category                    = Column(JSONB)
+    criticality                 = Column(String)
+    recorded_date               = Column(DateTime(timezone=True))
+    onset_date_time             = Column(DateTime(timezone=True))
+    last_occurrence_date        = Column(DateTime(timezone=True))
+    other_info                  = Column(JSONB)
+
+    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
