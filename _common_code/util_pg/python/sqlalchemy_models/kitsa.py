@@ -39,7 +39,7 @@ class KitsaStudies(Base):
     trial_status                = Column(String)
     status                      = Column(String)
     notes                       = Column(String)
-    tags                        = Column(ARRAY(String), default=[])
+    tags                        = Column(ARRAY(String), server_default='{}')
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 

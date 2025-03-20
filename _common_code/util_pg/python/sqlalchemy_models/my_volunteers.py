@@ -1,36 +1,56 @@
-from sqlalchemy.orm         import DeclarativeBase
-from sqlalchemy             import Column, String, Index, Boolean, Integer, Numeric, ForeignKey, UniqueConstraint, ARRAY, JSON, BigInteger, DateTime, func, Float
-from sqlalchemy.dialects    import postgresql
+from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy import Column, String, Boolean, Integer, UniqueConstraint, ARRAY, BigInteger, DateTime, Date, func, Float, Text
+from sqlalchemy.dialects.postgresql import JSONB
 
 
 class Base(DeclarativeBase):
     pass
 
+# -------------------------------
+# Base My Volunteer Tables
+# -------------------------------
 
 class MyVolunteers(Base):
-    __tablename__ = 'kitsa_my_volunteers'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', name='uq_kitsa_my_volunteers_org_id_volunteer_id'), {'schema': 'kitsa'})
+    __tablename__ = 'my_volunteers'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', name='uq_my_volunteers_org_id_volunteer_id'), {'schema': 'patschema'})
 
-    id                          = Column(Integer, primary_key=True, autoincrement=True)
+    # Primary key columns
     org_id                      = Column(String, primary_key=True)
     volunteer_id                = Column(String, primary_key=True)
-    name                        = Column(postgresql.JSONB, default={})
+    ehr                         = Column(String)
+
+    # Derived from fhir.fhir_patient
+    race                        = Column(String)
+    ethnicity                   = Column(String)    
+    birthsex                    = Column(String)
     gender                      = Column(String)
-    birth_date                  = Column(String)
+    name                        = Column(JSONB, server_default='{}')
+    active                      = Column(Boolean)
+    source_id                   = Column(String)    
+    birth_date                  = Column(Date)
+
+    # Derived from other sources
     age                         = Column(Integer)
-    deceased                    = Column(String)
-    display_demographic_details = Column(postgresql.JSONB, default={})
+    deceased                    = Column(Boolean)
+    do_not_contact              = Column(Boolean)
+    volunteer_list_names        = Column(ARRAY(String), server_default='{}')
     volunteer_status            = Column(String)
-    display_smart_match_status  = Column(postgresql.JSONB, default={})
-    display_enrollment_status   = Column(postgresql.JSONB, default={})
+ 
+    # My Volunteers specific fields
+    display_demographic_details = Column(JSONB, server_default='{}')
+    display_smart_match_status  = Column(JSONB, server_default='{}')
+    display_enrollment_status   = Column(JSONB, server_default='{}')
     key_trial                   = Column(String)
-    notes                       = Column(String)
-    observations                = Column(ARRAY(postgresql.JSONB), default=[])
-    additional_info             = Column(postgresql.JSONB, default={})
     last_seen_datetime          = Column(DateTime)
     closest_facility            = Column(Float)
-    all_assigned_trials         = Column(ARRAY(String), default=[])
-    volunteer_list_names        = Column(ARRAY(String), default=[])
+    all_assigned_trials         = Column(ARRAY(String), server_default='{}')
+    
+    observations                = Column(ARRAY(JSONB), server_default='{}')
+    notes                       = Column(String)
+    tags                        = Column(ARRAY(String), server_default='{}')
+    additional_info             = Column(JSONB, server_default='{}')
+
+    # Metadata
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -39,56 +59,103 @@ class MyVolunteers(Base):
 
 
 class MyVolunteersAddress(Base):
-    __tablename__ = 'kitsa_my_volunteers_address'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'address_type', name='uq_kitsa_my_volunteers_address'), {'schema': 'kitsa'})
+    __tablename__ = 'my_volunteers_address'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'address_type', name='uq_my_volunteers_address'), {'schema': 'patschema'})
 
-    id                          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                      = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id                = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
+    # Primary key columns
+    org_id                      = Column(String, primary_key=True)
+    volunteer_id                = Column(String, primary_key=True)
+    ehr                         = Column(String)
+
     address_type                = Column(String, primary_key=True)
+
+    # Address fields
     facility_name_id            = Column(String)
-    line                        = Column(ARRAY(String), default=[])
+    line                        = Column(ARRAY(String), server_default='{}')
     city                        = Column(String)
     district                    = Column(String)
     state                       = Column(String)
     postal_code                 = Column(String)
     country_value               = Column(String)
     country_label               = Column(String)
+    
+    # Metadata
+    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+# -------------------------------
+# My Volunteer Portal Tables
+# -------------------------------
+
+# Table to store My Volunteer Uploaded Data - Reports
+class MyVolunteersDataStore(Base):
+    __tablename__ = 'my_volunteers_data_store'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'data_id', name='uq_my_volunteers_data_store'), {'schema': 'patschema'})
+
+    org_id                      = Column(String, primary_key=True)
+    volunteer_id                = Column(String, primary_key=True)
+    data_id                     = Column(String, primary_key=True)
+
+    data_date                   = Column(DateTime, server_default=func.now(), onupdate=func.now())
+    upload_date                 = Column(DateTime, server_default=func.now(), onupdate=func.now())
+    data_type                   = Column(ARRAY(String), server_default='{}')
+    data_location               = Column(String)
+    data_description            = Column(String)
+    ocr_done                    = Column(Boolean)
+
+    notes                       = Column(String)
+    tags                        = Column(ARRAY(String), server_default='{}')
+
+    additional_info             = Column(JSONB, server_default='{}')
+
+    last_updated_user_id        = Column(String)
+    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
 
-class MyVolunteersNotes(Base):
-    __tablename__ = 'kitsa_my_volunteers_notes'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'clinical_notes_display_id', name='uq_kitsa_my_volunteers_notes'), {'schema': 'kitsa'})
 
-    id                          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                      = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id                = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
-    clinical_notes_id           = Column(String)
-    clinical_notes_display_id   = Column(Integer, primary_key=True)
-    clinical_notes_type         = Column(String)
-    clinical_notes_date         = Column(String)
-    clinical_notes_text         = Column(String)
-    clinical_notes_text_hash    = Column(String)
+# Table for Volunteer Workflow Activities
+class MyVolunteersActivity(Base):
+    __tablename__ = 'my_volunteers_activity'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'activity_id', 'activity_type', name='uq_my_volunteers_activity'), {'schema': 'patschema'})
+
+    # Primary key columns
+    org_id                      = Column(String, primary_key=True)
+    volunteer_id                = Column(String, primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
+    activity_id                 = Column(BigInteger, primary_key=True)
+    activity_type               = Column(String, primary_key=True)
+    activity_detail             = Column(JSONB, server_default='{}')
+
+    notes                       = Column(String)
+    tags                        = Column(ARRAY(String), server_default='{}')
+
+    # Metadata
+    last_updated_user_id        = Column(String)
+    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
 
 class EnrollmentStatus(Base):
-    __tablename__ = 'kitsa_enrollment_status'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'stage_id', 'stage_status_id', name='uq_kitsa_enrollment_status'), {'schema': 'kitsa'})
+    __tablename__ = 'my_volunteers_enrollment_status'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'stage_id', 'stage_status_id', name='uq_my_volunteers_enrollment_status'), {'schema': 'patschema'})
 
-    id                          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                      = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id                = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
+    # Primary key columns
+    org_id                      = Column(String, primary_key=True)
+    volunteer_id                = Column(String, primary_key=True)
     nct_id                      = Column(String, primary_key=True)
-    eligibility_version_id      = Column(Integer)
-    job_id                      = Column(Integer)
     stage_id                    = Column(String, primary_key=True)
     stage_status_id             = Column(String, primary_key=True)
+    
+    # Enrollment fields
+    eligibility_version_id      = Column(Integer)
+    job_id                      = Column(Integer)
     stage_order                 = Column(Integer)
     stage_title                 = Column(String)
     stage_status_order          = Column(Integer)
@@ -97,25 +164,8 @@ class EnrollmentStatus(Base):
     init_stage_status           = Column(Boolean)
     exit_stage_status           = Column(Boolean)
     current_stage               = Column(Boolean)
-    last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
-
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
-
-
-class MyVolunteersActivity(Base):
-    __tablename__ = 'kitsa_my_volunteers_activity'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'activity_id', 'activity_type', 'activity_detail', name='uq_kitsa_my_volunteers_activity'), {'schema': 'kitsa'})
-
-    id                          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                      = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id                = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
-    nct_id                      = Column(String, primary_key=True)
-    activity_id                 = Column(BigInteger, primary_key=True)
-    activity_type               = Column(String, primary_key=True)
-    activity_detail             = Column(postgresql.JSONB, default={}, primary_key=True)
-
+    
+    # Metadata
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -123,285 +173,367 @@ class MyVolunteersActivity(Base):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
     
 
-class MyVolunteersLabResults(Base):
-    __tablename__ = 'kitsa_my_volunteers_lab_results'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'lb_id', name='uq_kitsa_my_volunteers_lab_results'), {'schema': 'kitsa'})
+# -------------------------------
+# Data Mapped from FHIR Tablles
+# -------------------------------
 
-    id                      = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                  = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id            = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
+class MyVolunteersCarePlan(Base):
+    __tablename__ = 'my_volunteers_care_plan'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_care_plan'), {'schema': 'patschema'})
 
-    lb_id                   = Column(String, primary_key=True)
-    lb_code                 = Column(String)
-    lb_name                 = Column(String)
-    lb_start_date           = Column(DateTime)
-    lb_end_date             = Column(DateTime)
+    # Primary key columns
+    org_id                  = Column(String, primary_key=True)
+    volunteer_id            = Column(String, primary_key=True)
 
-    lb_result_value         = Column(String)
-    lb_result_unit          = Column(String)
-    lb_status               = Column(String)  # normal, abnormal, critical
+    # IDs from FHIR Model
+    ehr                     = Column(String, primary_key=True)
+    internal_id             = Column(Integer, primary_key=True)  
+    source_id               = Column(String)
 
-    lb_ref_range            = Column(String)
-    lb_ref_range_low        = Column(String)
-    lb_ref_range_high       = Column(String)
-    lb_severity             = Column(String)
+    # Care plan fields - derived from KitsaFhirCarePlan
+    care_plan_text          = Column(Text)
+    created_date            = Column(DateTime(timezone=True))
+    care_plan_category      = Column(String)
+    care_plan_status        = Column(String)
+    care_plan_intent        = Column(String)
 
-    lb_type                 = Column(String)
-    lb_provider             = Column(String)
-    lb_other_info           = Column(postgresql.JSONB, default={})
-    notes                   = Column(String)
+    # Metadata
+    care_plan_other_info    = Column(JSONB, server_default='{}')
+
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
     
 
-class MyVolunteersMedicalHistory(Base):
-    __tablename__ = 'kitsa_my_volunteers_medical_history'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'mh_id', name='uq_kitsa_my_volunteers_medical_history'), {'schema': 'kitsa'})
 
-    id                      = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                  = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id            = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
+class MyVolunteersConditions(Base):
+    __tablename__ = 'my_volunteers_condition'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_condition'), {'schema': 'patschema'})
 
-    mh_id                   = Column(String, primary_key=True)
-    mh_code                 = Column(String)
-    mh_name                 = Column(String)
-    mh_start_date           = Column(DateTime)
-    mh_end_date             = Column(DateTime, nullable=True)
+    # Primary key columns
+    org_id                  = Column(String, primary_key=True)
+    volunteer_id            = Column(String, primary_key=True)
 
-    mh_status               = Column(String)  # active, resolved, ongoing
-    mh_severity             = Column(String)
+    # IDs from FHIR Model
+    ehr                     = Column(String, primary_key=True)
+    internal_id             = Column(Integer, primary_key=True)  
+    source_id               = Column(String)
 
-    mh_other_info           = Column(postgresql.JSONB, default={})
-    notes                   = Column(String)
-    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
-
-class MyVolunteersPathologyReport(Base):
-    __tablename__ = 'kitsa_my_volunteers_pathology_report'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'par_id', name='uq_kitsa_my_volunteers_pathology_report'), {'schema': 'kitsa'})
-
-    id                      = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                  = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id            = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
-
-    par_id                  = Column(String, primary_key=True)
-    par_code                = Column(String)
-    par_name                = Column(String)
-    par_start_date          = Column(DateTime)
-    par_end_date            = Column(DateTime)
-
-    par_result_value        = Column(String)
-    par_result_unit         = Column(String)
-    par_status              = Column(String)
-
-    par_diagnosis           = Column(String)
-
-    par_type                = Column(String)
-    par_provider            = Column(String)
-    par_other_info          = Column(postgresql.JSONB, default={})
-    notes                   = Column(String)
-    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
-
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    # Condition fields - derived from KitsaFhirCondition
+    condition_code                = Column(String) 
+    condition_name                = Column(String)
+    condition_start_date          = Column(DateTime)
+    condition_end_date            = Column(DateTime)
     
-
-class MyVolunteersDiagnosis(Base):
-    __tablename__ = 'kitsa_my_volunteers_diagnosis'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'dig_id', name='uq_kitsa_my_volunteers_diagnosis'), {'schema': 'kitsa'})
-
-    id                      = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                  = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id            = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
-
-    dig_id                  = Column(String, primary_key=True)
-    dig_code                = Column(String)  # ICD-10 or similar
-    dig_name                = Column(String)
-    dig_start_date          = Column(DateTime)
-    dig_end_date            = Column(DateTime)
-
-    dig_status              = Column(String)  # active, resolved, recurring
-
-    dig_type                = Column(String)  # primary, secondary
-    dig_provider            = Column(String)
-    dig_other_info          = Column(postgresql.JSONB, default={})
-    notes                   = Column(String)
+    condition_category            = Column(String)
+    condition_status              = Column(String)  # active, resolved, recurring
+    condition_severity            = Column(String)
+    
+    condition_other_info          = Column(JSONB, server_default='{}')
+    
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+
+class MyVolunteersDiagnosticReport(Base):
+    __tablename__ = 'my_volunteers_diagnostic_report'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_diagnostic_report'), {'schema': 'patschema'})
+
+    # Primary key columns
+    org_id                  = Column(String, primary_key=True)
+    volunteer_id            = Column(String, primary_key=True)
+
+    # IDs from FHIR Model
+    ehr                     = Column(String, primary_key=True)
+    internal_id             = Column(Integer, primary_key=True)  
+    source_id               = Column(String)
+
+
+    # Diagnostic report fields - derived from KitsaFhirDiagnosticReport
+    report_name             = Column(String)
+    report_start_date       = Column(DateTime(timezone=True))
+    report_end_date         = Column(DateTime(timezone=True))
+    report_category         = Column(String)
+    report_status           = Column(String)
+
+    report_type             = Column(String)
+    report_url              = Column(String)
+    report_title            = Column(String)
+    report_size             = Column(String)
+    report_identifier       = Column(String)
+    report_custodian        = Column(String)
+    report_author           = Column(String)
     
+    report_other_info       = Column(JSONB, server_default='{}')
+    
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+
+class MyVolunteersDocumentReference(Base):
+    __tablename__ = 'my_volunteers_document_reference'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_document_reference'), {'schema': 'patschema'})
+
+
+    # Primary key columns
+    org_id                  = Column(String, primary_key=True)
+    volunteer_id            = Column(String, primary_key=True)
+
+    # IDs from FHIR Model
+    ehr                     = Column(String, primary_key=True)
+    internal_id             = Column(Integer, primary_key=True)
+    source_id               = Column(String)
+
+
+    # Document reference fields - derived from KitsaFhirDocumentReference
+    doc_content             = Column(Text)
+    doc_start_date          = Column(DateTime(timezone=True))
+    doc_end_date            = Column(DateTime(timezone=True))
+
+    doc_category            = Column(String)
+    doc_status              = Column(String)
+
+    doc_type                = Column(String)
+    doc_url                 = Column(String)
+    doc_title               = Column(String)
+    doc_size                = Column(String)
+    doc_identifier          = Column(String)
+    doc_custodian           = Column(String)
+    doc_author              = Column(String)
+        
+    doc_other_info          = Column(JSONB, server_default='{}')
+    
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
 
 class MyVolunteersMedications(Base):
-    __tablename__ = 'kitsa_my_volunteers_medications'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'med_id', name='uq_kitsa_my_volunteers_medications'), {'schema': 'kitsa'})
+    __tablename__ = 'my_volunteers_medication'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_medications'), {'schema': 'patschema'})
 
-    id                      = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                  = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id            = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
 
-    med_id                  = Column(String, primary_key=True)
+    # Primary key columns
+    org_id                  = Column(String, primary_key=True)
+    volunteer_id            = Column(String, primary_key=True)
+
+    # IDs from FHIR Model
+    ehr                     = Column(String, primary_key=True)
+    internal_id             = Column(Integer, primary_key=True)  
+    source_id               = Column(String)
+
+
+    # Medication fields - derived from KitsaFhirMedicationRequest
+    med_code                = Column(String)  
     med_name                = Column(String)
-    med_code                = Column(String)
+    med_other_name          = Column(String)
     med_start_date          = Column(DateTime)
     med_end_date            = Column(DateTime)
 
-    med_status              = Column(String)
-
-    med_other_name          = Column(String)
-    med_dosage              = Column(String)
+    med_dosage              = Column(String) 
     med_frequency           = Column(String)
     med_route               = Column(String)
     med_reason              = Column(String)
 
-    med_type                = Column(String)
-    med_provider            = Column(String)
-    med_other_info          = Column(postgresql.JSONB, default={})
-    notes                   = Column(String)
+    med_category            = Column(String)
+    med_status              = Column(String)
+    med_intent              = Column(String)  # Added from FHIR model
+    
+    # Added from FHIR models
+    med_reference           = Column(String)
+    
+    med_other_info          = Column(JSONB, server_default='{}')
+    
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
-    
-    
+
+
 class MyVolunteersVitalSigns(Base):
-    __tablename__ = 'kitsa_my_volunteers_vital_signs'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'vs_id', name='uq_kitsa_my_volunteers_vital_signs'), {'schema': 'kitsa'})
+    __tablename__ = 'my_volunteers_observation_vs'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_vital_signs'), {'schema': 'patschema'})
 
-    id                      = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                  = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id            = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
 
-    vs_id                   = Column(String, primary_key=True)
+    # Primary key columns
+    org_id                  = Column(String, primary_key=True)
+    volunteer_id            = Column(String, primary_key=True)
+
+    # IDs from FHIR Model
+    ehr                     = Column(String, primary_key=True)
+    internal_id             = Column(Integer, primary_key=True)  
+    source_id               = Column(String)
+
+
+    # Vital sign fields - derived from KitsaFhirObservationVitalSign
+    vs_code                 = Column(String)  
     vs_name                 = Column(String)
-    vs_code                 = Column(String)
     vs_start_date           = Column(DateTime)
     vs_end_date             = Column(DateTime)
-
+    
     vs_result_value         = Column(String)
     vs_result_unit          = Column(String)
-    vs_status               = Column(String)
-    vs_severity             = Column(String)
+    vs_ref_range            = Column(String)
+    vs_ref_range_low        = Column(String)
+    vs_ref_range_high       = Column(String)
 
     vs_position             = Column(String)  # sitting, standing, etc.
     vs_method               = Column(String)
 
-    vs_type                 = Column(String)
-    vs_provider             = Column(String)
-    vs_other_info           = Column(postgresql.JSONB, default={})
-    notes                   = Column(String)
-    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
-
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
-
-class MyVolunteersConditions(Base):
-    __tablename__ = 'kitsa_my_volunteers_conditions'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'con_id', name='uq_kitsa_my_volunteers_conditions'), {'schema': 'kitsa'})
-
-    id                      = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                  = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id            = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
-
-    con_id                  = Column(String, primary_key=True)
-    con_code                = Column(String)
-    con_name                = Column(String)
-    con_start_date          = Column(DateTime)
-    con_end_date            = Column(DateTime)
+    vs_category             = Column(String)
+    vs_status               = Column(String)
+    vs_severity             = Column(String)
     
-    con_status              = Column(String)  # active, resolved, recurring
-    con_severity            = Column(String)
-
-    con_type                = Column(String)
-    con_other_info          = Column(postgresql.JSONB, default={})
-    notes                   = Column(String)
+    
+    vs_other_info           = Column(JSONB, server_default='{}')
+    
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+
+
+class MyVolunteersLabResults(Base):
+    __tablename__ = 'my_volunteers_observation_lb'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_lab_results'), {'schema': 'patschema'})
+
+
+    # Primary key columns
+    org_id                  = Column(String, primary_key=True)
+    volunteer_id            = Column(String, primary_key=True)
+
+    # IDs from FHIR Model
+    ehr                     = Column(String, primary_key=True)
+    internal_id             = Column(Integer, primary_key=True)  
+    source_id               = Column(String)
+
+
+    # Lab result fields - derived from KitsaFhirObservationLabResult
+    lb_code                 = Column(String)  
+    lb_name                 = Column(String)
+    lb_start_date           = Column(DateTime)
+    lb_end_date             = Column(DateTime)
+    
+    lb_result_value         = Column(String)
+    lb_result_unit          = Column(String)
+    lb_ref_range            = Column(String)
+    lb_ref_range_low        = Column(String)
+    lb_ref_range_high       = Column(String)
+
+    lb_category             = Column(String)  # Added from FHIR model    
+    lb_status               = Column(String)  # normal, abnormal, critical
+    lb_severity             = Column(String)
+    
+    lb_other_info           = Column(JSONB, server_default='{}')
+    
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+
+class MyVolunteersNotes(Base):
+    __tablename__ = 'my_volunteers_patient_notes'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_notes'), {'schema': 'patschema'})
+
+
+    # Primary key columns
+    org_id                  = Column(String, primary_key=True)
+    volunteer_id            = Column(String, primary_key=True)
+
+    # IDs from FHIR Model
+    ehr                     = Column(String, primary_key=True)
+    internal_id             = Column(Integer, primary_key=True)  
+    source_id               = Column(String)
+
+    
+    # Notes fields - from KitsaFhirPatientNotes
+    clinical_notes_text         = Column(Text)
+    clinical_notes_date         = Column(String)
+    clinical_notes_category     = Column(String)
+    clinical_notes_text_hash    = Column(String)
+    
+    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
 
 
 class MyVolunteersProcedures(Base):
-    __tablename__ = 'kitsa_my_volunteers_procedures'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'proc_id', name='uq_kitsa_my_volunteers_procedures'), {'schema': 'kitsa'})
+    __tablename__ = 'my_volunteers_procedure'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_procedure'), {'schema': 'patschema'})
 
-    id                      = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                  = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id            = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
 
-    proc_id                 = Column(String, primary_key=True)
-    proc_code               = Column(String)  # CPT or similar
-    proc_name               = Column(String)
-    proc_start_date         = Column(DateTime)
+    # Primary key columns
+    org_id                  = Column(String, primary_key=True)
+    volunteer_id            = Column(String, primary_key=True)
+
+    # IDs from FHIR Model
+    ehr                     = Column(String, primary_key=True)
+    internal_id             = Column(Integer, primary_key=True)  
+    source_id               = Column(String)
+
+    # Procedure fields - derived from KitsaFhirPatientProcedure
+    proc_code               = Column(String)  
+    proc_name               = Column(String)  # Maps to code_text
+    proc_start_date         = Column(DateTime(timezone=True))  # Maps to performed_date_time
     proc_end_date           = Column(DateTime)
-
+    
     proc_result_value       = Column(String)
     proc_result_unit        = Column(String)
+
+    proc_category           = Column(String)
     proc_status             = Column(String)  # completed, scheduled, cancelled
     proc_severity           = Column(String)
-
-    proc_provider           = Column(String)
-    proc_type               = Column(String)
-    proc_other_info         = Column(postgresql.JSONB, default={})
-    notes                   = Column(String)
-    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
-
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
-
-class MyVolunteersProblems(Base):
-    __tablename__ = 'kitsa_my_volunteers_problems'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'prob_id', name='uq_kitsa_my_volunteers_problems'), {'schema': 'kitsa'})
-
-    id                      = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                  = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id            = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
-
-    prob_id                 = Column(String, primary_key=True)
-    prob_code               = Column(String)
-    prob_name               = Column(String)
-    prob_start_date         = Column(DateTime)
-    prob_end_date           = Column(DateTime)
-
-    prob_status             = Column(String)  # active, resolved, chronic
-    prob_severity           = Column(String)
-
-    prob_provider           = Column(String)
-    prob_type               = Column(String)
-    prob_other_info         = Column(postgresql.JSONB, default={})
-    notes                   = Column(String)
-    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
-
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
     
+    proc_other_info         = Column(JSONB, server_default='{}')
+    
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
-class MyVolunteersDataStore(Base):
-    __tablename__ = 'kitsa_my_volunteers_data_store'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'data_id', name='uq_kitsa_my_volunteers_data_store'), {'schema': 'kitsa'})
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
-    id                          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                      = Column(String, ForeignKey(MyVolunteers.org_id), primary_key=True)
-    volunteer_id                = Column(String, ForeignKey(MyVolunteers.volunteer_id), primary_key=True)
-    data_id                     = Column(String, primary_key=True)
-    data_date                   = Column(DateTime, server_default=func.now(), onupdate=func.now())
-    upload_date                 = Column(DateTime, server_default=func.now(), onupdate=func.now())
-    data_type                   = Column(ARRAY(String), default=[])
-    data_location               = Column(String)
-    data_description            = Column(String)
-    ocr_done                    = Column(Boolean)
 
-    notes                       = Column(String)
-    tags                        = Column(ARRAY(String), default=[])
+class MyVolunteersMedicalHistory(Base):
+    __tablename__ = 'my_volunteers_medical_history'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_medical_history'), {'schema': 'patschema'})
 
-    additional_info             = Column(postgresql.JSONB, default={})
 
-    last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+    # Primary key columns
+    org_id                  = Column(String, primary_key=True)
+    volunteer_id            = Column(String, primary_key=True)
+
+    # IDs from FHIR Model
+    ehr                     = Column(String, primary_key=True)
+    internal_id             = Column(Integer, primary_key=True)  
+    source_id               = Column(String)
+
+    mh_code                 = Column(String)  
+    mh_name                 = Column(String)
+    mh_start_date           = Column(DateTime)
+    mh_end_date             = Column(DateTime, nullable=True)
+    
+    mh_category             = Column(String)
+    mh_status               = Column(String)  # active, resolved, ongoing
+    mh_severity             = Column(String)
+        
+    mh_other_info           = Column(JSONB, server_default='{}')
+    
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}

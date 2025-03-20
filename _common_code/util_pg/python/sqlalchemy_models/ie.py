@@ -16,8 +16,8 @@ class QueryRegistry(Base):
     query_heading                   = Column(String)
     query_text                      = Column(String)
     query_text_hash                 = Column(String)
-    query_info                      = Column(postgresql.JSONB, default={})
-    query_run_mechanism             = Column(postgresql.JSONB, default={})
+    query_info                      = Column(postgresql.JSONB, server_default='{}')
+    query_run_mechanism             = Column(postgresql.JSONB, server_default='{}')
     last_updated_user_id            = Column(String)
     last_updated_timestamp          = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -64,7 +64,7 @@ class IESource(Base):
     query_registered_yn         = Column(Boolean)
     query_dnf_yn                = Column(Boolean)
     criteria_final_yn           = Column(Boolean)
-    status                      = Column(postgresql.JSONB, default={})
+    status                      = Column(postgresql.JSONB, server_default='{}')
 
     criteria                    = Column(String)
     gender                      = Column(String)
@@ -79,7 +79,7 @@ class IESource(Base):
     older_adult                 = Column(String)
 
     notes                       = Column(String)
-    tags                        = Column(ARRAY(String), default=[])
+    tags                        = Column(ARRAY(String), server_default='{}')
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -100,8 +100,8 @@ class KitsaIESplit(Base):
     criteria_weight             = Column(Float)
     query_mapping_relation      = Column(String)
     query_mapping_description   = Column(String)
-    criteria_info               = Column(postgresql.JSONB, default={})
-    criteria_run_mechanism      = Column(postgresql.JSONB, default={})
+    criteria_info               = Column(postgresql.JSONB, server_default='{}')
+    criteria_run_mechanism      = Column(postgresql.JSONB, server_default='{}')
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 

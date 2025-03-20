@@ -16,11 +16,11 @@ class SiteOrgRelation(Base):
     id                        = Column(Integer, primary_key=True, autoincrement=True)
     org_id                    = Column(String, ForeignKey(Org.org_id), primary_key=True)
     parent_org_id             = Column(String, ForeignKey(Org.org_id), primary_key=True)
-    form_id                   = Column(ARRAY(Integer), default=[])
-    form_status               = Column(postgresql.JSONB, default={})
+    form_id                   = Column(ARRAY(Integer), server_default='{}')
+    form_status               = Column(postgresql.JSONB, server_default='{}')
     completed                 = Column(Boolean)
     facility_name_id          = Column(String)
-    notes                     = Column(ARRAY(postgresql.JSONB), default=[])
+    notes                     = Column(ARRAY(postgresql.JSONB), server_default='{}')
     last_updated_user_id      = Column(String)
     last_updated_timestamp    = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -36,7 +36,7 @@ class SiteQsResponses(Base):
     org_id                      = Column(String, primary_key=True)
     form_id                     = Column(Integer, primary_key=True)
     form_name                   = Column(String)    
-    response                    = Column(postgresql.JSONB, default={})
+    response                    = Column(postgresql.JSONB, server_default='{}')
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -53,7 +53,7 @@ class SiteQsRegistry(Base):
     category                    = Column(String)
     subcategory                 = Column(String)
     qstext                      = Column(String)
-    properties                  = Column(postgresql.JSONB, default={})
+    properties                  = Column(postgresql.JSONB, server_default='{}')
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
