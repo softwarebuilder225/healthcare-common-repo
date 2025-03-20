@@ -53,7 +53,7 @@ class MasterGeoDetails(Base):
     
     geocoding_provider  = Column(String)
     precise             = Column(Boolean)
-    geocoding_details   = Column(postgresql.JSONB, default={})
+    geocoding_details   = Column(postgresql.JSONB, server_default='{}')
 
 
 class MissingMasterGeoDetails(Base):

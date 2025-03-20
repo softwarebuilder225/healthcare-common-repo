@@ -49,7 +49,7 @@ class InsitesDashboard(Base):
     zip                 = Column(String)
     country             = Column(String)
 
-    conditions          = Column(ARRAY(String), default=[])
+    conditions          = Column(ARRAY(String), server_default='{}')
 
     total_patients          = Column(Integer)
     total_eligible_patients = Column(Integer)
