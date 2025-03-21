@@ -363,7 +363,6 @@ class KitsaFhirPatientProcedure(Base):
     code_text               = Column(String)
     subject_reference       = Column(String)
     subject_display         = Column(String)
-    source_id               = Column(String)
     performed_date_time     = Column(DateTime(timezone=True))
     other_info              = Column(JSONB)
     
