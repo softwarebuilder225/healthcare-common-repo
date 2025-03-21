@@ -1,4 +1,6 @@
 import base64
+
+from datetime                           import date, datetime
 from typing                             import Any, Dict
 
 from sqlalchemy.future                  import select
@@ -7,7 +9,8 @@ from sqlalchemy                         import and_, desc
 
 from sqlalchemy_models.fhir import (
     KitsaFhirMedication, KitsaFhirMedicationRequest, KitsaFhirCondition, KitsaFhirObservationVitalSign, KitsaFhirCarePlan,
-    KitsaFhirDiagnosticReport, KitsaFhirDocumentReference,
+    KitsaFhirDiagnosticReport, KitsaFhirDocumentReference, KitsaFhirMedicationAdministration, KitsaFhirObservationLabResult,
+    KitsaFhirPatientProcedure, KitsaFhirAllergyIntolerance,
 )
 
 
@@ -56,6 +59,33 @@ def get_medications(session, org_id: str, volunteer_id: str) -> list[dict]:
     } for item in medication_requests]
 
 
+def get_medication_administration(session, org_id: str, volunteer_id: str) -> list[dict]:
+    conditions_result = session.execute(
+        select(
+            KitsaFhirMedicationAdministration.medication,
+            KitsaFhirMedicationAdministration.dosage,
+            KitsaFhirMedicationAdministration.recorded,
+            KitsaFhirMedicationAdministration.occurrence_date_time,
+            KitsaFhirMedicationAdministration.other_info,
+        ).where(
+            KitsaFhirMedicationAdministration.volunteer_id==volunteer_id,
+            KitsaFhirMedicationAdministration.org_id == org_id
+        ).order_by(
+            desc(KitsaFhirMedicationAdministration.recorded)
+        )
+    )
+    conditions = conditions_result.fetchall()
+
+    return [{
+        'medication': item.medication,
+        'dosage': item.dosage,
+        'recorded': item.recorded.strftime('%Y-%m-%d')
+            if isinstance(item.recorded, (date, datetime)) else None,
+        'occurrence_date_time': item.occurrence_date_time.strftime('%Y-%m-%d')
+            if isinstance(item.occurrence_date_time, (date, datetime)) else None,
+        'other_info': item.other_info,
+
+    } for item in conditions]
 
 
 def get_conditions(session, org_id: str, volunteer_id: str) -> list[dict]:
@@ -126,6 +156,41 @@ def get_observations_vs(session, org_id: str, volunteer_id: str, diagnostic_repo
         'value_quantity_value': item.value_quantity_value,
     } for item in observations]
 
+
+
+def get_observations_lb(session, org_id: str, volunteer_id: str, diagnostic_report_dict: Dict[str, str] = {}) -> list[dict]:
+    observations_result = session.execute(
+        select(
+            KitsaFhirObservationLabResult.component,
+            KitsaFhirObservationLabResult.code_coding,
+            KitsaFhirObservationLabResult.effective_date_time,
+            KitsaFhirObservationLabResult.source_id,
+            KitsaFhirObservationLabResult.category,
+            KitsaFhirObservationLabResult.status,
+            KitsaFhirObservationLabResult.value_quantity_unit,
+            KitsaFhirObservationLabResult.value_quantity_code,
+            KitsaFhirObservationLabResult.value_quantity_value,
+        ).where(
+            KitsaFhirObservationLabResult.volunteer_id==volunteer_id,
+            KitsaFhirObservationLabResult.org_id == org_id
+        ).order_by(
+            desc(KitsaFhirObservationLabResult.effective_date_time)
+        )
+    )
+    observations = observations_result.fetchall()
+
+    return [{
+        'doc_reference': diagnostic_report_dict.get(item.source_id),
+        'component': item.component,
+        'code_coding': ','.join([it.get('display') for it in item.code_coding if it.get('display')]) if item.code_coding else '',
+        'effective_date_time': item.effective_date_time.strftime('%Y-%m-%d') if item.effective_date_time else None,
+        'source_id': item.source_id,
+        'category': ','.join([it.get('coding', [{}])[0].get('code') for it in item.category]),
+        'status': item.status,
+        'value_quantity_unit': item.value_quantity_unit,
+        'value_quantity_code': item.value_quantity_code,
+        'value_quantity_value': item.value_quantity_value,
+    } for item in observations]
 
 
 
@@ -222,3 +287,80 @@ def get_document_references(session, org_id: str, volunteer_id: str) -> list[dic
         'category': item.category,
         'status': item.status,
     } for item in doc_references]
+
+
+def get_patient_procedure(session, org_id: str, volunteer_id: str):
+    procedure_result = session.execute(
+        select(
+            KitsaFhirPatientProcedure.status,
+            KitsaFhirPatientProcedure.code_coding,
+            KitsaFhirPatientProcedure.code_text,
+            KitsaFhirPatientProcedure.subject_reference,
+            KitsaFhirPatientProcedure.subject_display,
+            KitsaFhirPatientProcedure.performed_date_time,
+            KitsaFhirPatientProcedure.other_info,
+        ).where(
+            KitsaFhirPatientProcedure.volunteer_id==volunteer_id,
+            KitsaFhirPatientProcedure.org_id == org_id
+        ).order_by(
+            desc(KitsaFhirPatientProcedure.performed_date_time)
+        )
+    )
+    procedures = procedure_result.fetchall()
+
+    return [{
+        'status': item.status,
+        'code_coding': item.code_coding,
+        'code_text': item.code_text,
+        'subject_reference': item.subject_reference,
+        'subject_display': item.subject_display,
+        'performed_date_time': item.performed_date_time,
+        'other_info': item.other_info,
+    } for item in procedures]
+
+
+def get_allergy_intolerance(session, org_id: str, volunteer_id: str):
+    procedure_result = session.execute(
+        select(
+            KitsaFhirAllergyIntolerance.clinical_status_coding,
+            KitsaFhirAllergyIntolerance.verification_status_coding,
+            KitsaFhirAllergyIntolerance.code_coding,
+            KitsaFhirAllergyIntolerance.code_text,
+            KitsaFhirAllergyIntolerance.patient_reference,
+            KitsaFhirAllergyIntolerance.patient_display,
+            KitsaFhirAllergyIntolerance.reaction,
+            KitsaFhirAllergyIntolerance.source_id,
+            KitsaFhirAllergyIntolerance.category,
+            KitsaFhirAllergyIntolerance.criticality,
+            KitsaFhirAllergyIntolerance.recorded_date,
+            KitsaFhirAllergyIntolerance.onset_date_time,
+            KitsaFhirAllergyIntolerance.last_occurrence_date,
+            KitsaFhirAllergyIntolerance.other_info,
+        ).where(
+            KitsaFhirAllergyIntolerance.volunteer_id==volunteer_id,
+            KitsaFhirAllergyIntolerance.org_id == org_id
+        ).order_by(
+            desc(KitsaFhirAllergyIntolerance.recorded_date)
+        )
+    )
+    procedures = procedure_result.fetchall()
+
+    return [{
+        'clinical_status_coding': item.clinical_status_coding,
+        'verification_status_coding': item.verification_status_coding,
+        'code_coding': item.code_coding,
+        'code_text': item.code_text,
+        'patient_reference': item.patient_reference,
+        'patient_display': item.patient_display,
+        'reaction': item.reaction,
+        'source_id': item.source_id,
+        'category': item.category,
+        'criticality': item.criticality,
+        'recorded_date': item.recorded_date.strftime('%Y-%m-%d')
+            if isinstance(item.recorded_date, (date, datetime)) else None,
+        'onset_date_time': item.onset_date_time.strftime('%Y-%m-%d')
+            if isinstance(item.onset_date_time, (date, datetime)) else None,
+        'last_occurrence_date': item.last_occurrence_date.strftime('%Y-%m-%d')
+            if isinstance(item.last_occurrence_date, (date, datetime)) else None,
+        'other_info': item.other_info,
+    } for item in procedures]
