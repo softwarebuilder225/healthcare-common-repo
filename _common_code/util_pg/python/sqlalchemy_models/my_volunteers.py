@@ -70,15 +70,17 @@ class MyVolunteersAddress(Base):
     address_type                = Column(String, primary_key=True)
 
     # Address fields
-    facility_name_id            = Column(String)
     line                        = Column(ARRAY(String), server_default='{}')
     city                        = Column(String)
     district                    = Column(String)
     state                       = Column(String)
     postal_code                 = Column(String)
-    country_value               = Column(String)
-    country_label               = Column(String)
-    
+    iso_country_code            = Column(String)
+
+    location_id                 = Column(String)
+    latitude                    = Column(Float)
+    longitude                   = Column(Float)
+
     # Metadata
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
