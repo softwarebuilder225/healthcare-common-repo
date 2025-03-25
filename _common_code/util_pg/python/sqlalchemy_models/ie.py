@@ -1,5 +1,5 @@
 from sqlalchemy.orm                         import DeclarativeBase
-from sqlalchemy                             import Column, String, Index, Boolean, Integer, Numeric, ForeignKey, UniqueConstraint, ARRAY, JSON, DateTime, func, Float
+from sqlalchemy                             import Column, String, Index, Boolean, Integer, Numeric, UniqueConstraint, ARRAY, JSON, DateTime, func, Float
 from sqlalchemy.dialects                    import postgresql
 
 

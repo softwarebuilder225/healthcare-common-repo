@@ -1,7 +1,7 @@
 from sqlalchemy.orm                     import DeclarativeBase
 from pgvector.sqlalchemy                import Vector
 from sqlalchemy_models.my_volunteers    import MyVolunteersNotes
-from sqlalchemy                         import Column, String, Boolean, Integer, ForeignKey, UniqueConstraint, ARRAY, DateTime, func
+from sqlalchemy                         import Column, String, Boolean, Integer, UniqueConstraint, ARRAY, DateTime, func
 
 
 class Base(DeclarativeBase):
@@ -27,13 +27,13 @@ class QueryRegistryEmbeddings(Base):
 
 
 class MyVolunteersNotesEmbeddings(Base):
-    __tablename__ = 'kitsa_my_volunteers_notes_embeddings'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'clinical_notes_display_id', 'chunk_id', 'embedding_model_name', name='uq_kitsa_my_volunteers_notes_embeddings'), {'schema': 'kitsa'})
+    __tablename__ = 'my_volunteers_patient_notes_embeddings'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', 'embedding_model_name', 'chunk_id', name='uq_kitsa_my_volunteers_notes_embeddings'), {'schema': 'patschema'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                      = Column(String, ForeignKey(MyVolunteersNotes.org_id), primary_key=True)
-    volunteer_id                = Column(String, ForeignKey(MyVolunteersNotes.volunteer_id), primary_key=True)
-    clinical_notes_display_id   = Column(Integer, ForeignKey(MyVolunteersNotes.clinical_notes_display_id), primary_key=True)
+    org_id                      = Column(String,  primary_key=True)
+    volunteer_id                = Column(String,  primary_key=True)
+    clinical_notes_display_id   = Column(Integer, primary_key=True)
     clinical_notes_token_count  = Column(Integer)
     clinical_notes_text_hash    = Column(String)
     chunk_id                    = Column(Integer, primary_key=True)

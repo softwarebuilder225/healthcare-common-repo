@@ -1,5 +1,5 @@
 from sqlalchemy.orm import relationship, DeclarativeBase
-from sqlalchemy import Column, Integer, String, ForeignKey, Index, ARRAY, Boolean, Float, Date
+from sqlalchemy import Column, Integer, String, Index, ARRAY, Boolean, Float, Date
 
 
 class Base(DeclarativeBase):
@@ -43,7 +43,7 @@ class Eligibilities(Base):
     __tablename__ = 'ctgov_eligibilities'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     gender                      = Column(String)
     criteria                    = Column(String)
     minimum_age                 = Column(String)
@@ -61,7 +61,7 @@ class Sponsors(Base):
     __tablename__ = 'ctgov_sponsors'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String,primary_key=True)
     name                        = Column(String, primary_key=True)
     agency_class                = Column(String)
     lead_or_collaborator        = Column(String)
@@ -71,7 +71,7 @@ class Conditions(Base):
     __tablename__ = 'ctgov_conditions'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     conditions                  = Column(String, primary_key=True)
 
 
@@ -79,7 +79,7 @@ class Facilities(Base):
     __tablename__ = 'ctgov_facilities'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     facility_id                 = Column(Integer, primary_key=True)
     facility_name_id            = Column(String)
     geom_id                     = Column(Integer)
@@ -97,7 +97,7 @@ class BriefSummaries(Base):
     __tablename__ = 'ctgov_brief_summaries'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     brief_summaries             = Column(String)
 
 
@@ -105,7 +105,7 @@ class FacilityInvestigators(Base):
     __tablename__ = 'ctgov_facility_investigators'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     facility_id                 = Column(Integer, primary_key=True)
     facility_name_id            = Column(String, primary_key=True)
     role                        = Column(String, primary_key=True)
@@ -116,7 +116,7 @@ class FacilityContacts(Base):
     __tablename__ = 'ctgov_facility_contacts'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     facility_id                 = Column(Integer, primary_key=True)
     contact_type                = Column(String, primary_key=True)
     name                        = Column(String, primary_key=True)
@@ -130,7 +130,7 @@ class CentralContacts(Base):
     __tablename__ = 'ctgov_central_contacts'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     contact_type                = Column(String, primary_key=True)
     name                        = Column(String, primary_key=True)
     phone                       = Column(String)
@@ -143,7 +143,7 @@ class Designs(Base):
     __tablename__ = 'ctgov_designs'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                          = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                          = Column(String, primary_key=True)
     allocation                      = Column(String)
     intervention_model              = Column(String)
     observational_model             = Column(String)
@@ -162,7 +162,7 @@ class DesignOutcomes(Base):
     __tablename__ = 'ctgov_design_outcomes'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     design_outcome_id           = Column(Integer, primary_key=True)
     outcome_type                = Column(String)
     measure                     = Column(String)
@@ -175,7 +175,7 @@ class DesignGroups(Base):
     __tablename__ = 'ctgov_design_groups'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     design_group_id             = Column(Integer, primary_key=True)
     group_type                  = Column(String)
     title                       = Column(String)
@@ -186,7 +186,7 @@ class DesignGroupInterventions(Base):
     __tablename__ = 'ctgov_design_group_interventions'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     design_group_id             = Column(Integer, primary_key=True)
     intervention_id             = Column(Integer, primary_key=True)
 
@@ -195,7 +195,7 @@ class BrowseConditions(Base):
     __tablename__ = 'ctgov_browse_conditions'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     additional_conditions       = Column(String, primary_key=True)
 
 
@@ -203,7 +203,7 @@ class Interventions(Base):
     __tablename__ = 'ctgov_interventions'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     intervention_id             = Column(Integer, primary_key=True)
     intervention_type           = Column(String)
     name                        = Column(String)
@@ -214,7 +214,7 @@ class BrowseInterventions(Base):
     __tablename__ = 'ctgov_browse_interventions'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     additional_interventions    = Column(String, primary_key=True)
 
 
@@ -222,7 +222,7 @@ class Keywords(Base):
     __tablename__ = 'ctgov_keywords'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     keywords                    = Column(String, primary_key=True)
 
 
@@ -230,7 +230,7 @@ class IDInformation(Base):
     __tablename__ = 'ctgov_id_information'
     __table_args__ = {'schema': 'kitsa'}
 
-    nct_id                      = Column(String, ForeignKey("kitsa.ctgov_studies.nct_id"), primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     id_source                   = Column(String, primary_key=True)
     id_value                    = Column(String, primary_key=True)
     id_type                     = Column(String, primary_key=True)

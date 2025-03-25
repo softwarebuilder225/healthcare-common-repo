@@ -1,5 +1,5 @@
 from sqlalchemy.orm         import DeclarativeBase, relationship
-from sqlalchemy             import Column, String, Text, Date, DateTime, Boolean, Integer, Numeric, ForeignKey, UniqueConstraint, Index
+from sqlalchemy             import Column, String, Text, Date, DateTime, Boolean, Integer, Numeric, UniqueConstraint, Index
 from sqlalchemy.dialects    import postgresql
 
 
@@ -92,7 +92,7 @@ class IdInformation(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     id_source                   = Column(String)
     id_value                    = Column(String)
     id_type                     = Column(String)
@@ -108,7 +108,7 @@ class Interventions(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     intervention_type           = Column(String)
     name                        = Column(String)
     description                 = Column(Text)
@@ -122,7 +122,7 @@ class Keywords(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     name                        = Column(String)
     downcase_name               = Column(String)
 
@@ -135,7 +135,7 @@ class Facilities(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     status                      = Column(String)
     name                        = Column(String)
     city                        = Column(String)
@@ -154,8 +154,8 @@ class FacilityContacts(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
-    facility_id                 = Column(Integer, ForeignKey('ctgov.facilities.id'))
+    nct_id                      = Column(String)
+    facility_id                 = Column(Integer)
     contact_type                = Column(String)
     name                        = Column(String)
     email                       = Column(String)
@@ -171,7 +171,7 @@ class Eligibilities(Base):
     __table_args__ = (UniqueConstraint('nct_id', name='uq_eligibilities_nct_id'), {'schema': 'ctgov'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     sampling_method             = Column(String)
     gender                      = Column(String)
     minimum_age                 = Column(String)
@@ -194,7 +194,7 @@ class DesignOutcomes(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     outcome_type                = Column(String)
     measure                     = Column(Text)
     time_frame                  = Column(Text)
@@ -210,7 +210,7 @@ class BriefSummaries(Base):
     __table_args__ = (UniqueConstraint('nct_id', name='uq_brief_summaries_nct_id'), {'schema': 'ctgov'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     description                 = Column(Text)
 
     def as_dict(self):
@@ -222,7 +222,7 @@ class BrowseConditions(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     mesh_term                   = Column(String)
     downcase_mesh_term          = Column(String)
     mesh_type                   = Column(String)
@@ -236,7 +236,7 @@ class Sponsors(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     agency_class                = Column(String)
     lead_or_collaborator        = Column(String)
     name                        = Column(String)
@@ -250,7 +250,7 @@ class CentralContacts(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     contact_type                = Column(String)
     name                        = Column(String)
     phone                       = Column(String)
@@ -267,7 +267,7 @@ class BrowseInterventions(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     mesh_term                   = Column(String)
     downcase_mesh_term          = Column(String)
     mesh_type                   = Column(String)
@@ -281,7 +281,7 @@ class Conditions(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     name                        = Column(String)
     downcase_name               = Column(String)
 
@@ -294,7 +294,7 @@ class DesignGroups(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     group_type                  = Column(String)
     title                       = Column(String)
     description                 = Column(Text)
@@ -308,9 +308,9 @@ class DesignGroupInterventions(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
-    design_group_id             = Column(Integer, ForeignKey('ctgov.design_groups.id'))
-    intervention_id             = Column(Integer, ForeignKey('ctgov.interventions.id'))
+    nct_id                      = Column(String)
+    design_group_id             = Column(Integer)
+    intervention_id             = Column(Integer)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -321,8 +321,8 @@ class FacilityInvestigators(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
-    facility_id                 = Column(Integer, ForeignKey('ctgov.facilities.id'))
+    nct_id                      = Column(String)
+    facility_id                 = Column(Integer)
     role                        = Column(String)
     name                        = Column(String)
 
@@ -335,7 +335,7 @@ class Designs(Base):
     __table_args__ = (UniqueConstraint('nct_id', name='uq_designs_nct_id'), {'schema': 'ctgov'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id'))
+    nct_id                      = Column(String)
     allocation                  = Column(String)
     intervention_model          = Column(String)
     observational_model         = Column(String)
