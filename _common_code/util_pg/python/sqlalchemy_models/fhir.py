@@ -8,9 +8,9 @@ class Base(DeclarativeBase):
 
 
 class KitsaFhirPatient(Base):
-    __tablename__ = 'kitsa_fhir_patient'
+    __tablename__ = 'fhir_patient'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', name='uq_kitsa_fhir_patient'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_patient'),
         {'schema': 'fhir'}
     )
 
@@ -18,7 +18,7 @@ class KitsaFhirPatient(Base):
     org_id          = Column(String, primary_key=True)
     ehr             = Column(String, primary_key=True)
     volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(String)
+    internal_id     = Column(Integer, primary_key=True)
     source_id       = Column(String)
 
     # Other columns
@@ -39,9 +39,9 @@ class KitsaFhirPatient(Base):
 
 
 class KitsaFhirPatientAddress(Base):
-    __tablename__ = 'kitsa_fhir_patient_address'
+    __tablename__ = 'fhir_patient_address'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_patient_address'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_patient_address'),
         {'schema': 'fhir'}
     )
 
@@ -64,9 +64,9 @@ class KitsaFhirPatientAddress(Base):
 
 
 class KitsaFhirCarePlan(Base):
-    __tablename__ = 'kitsa_fhir_care_plan'
+    __tablename__ = 'fhir_care_plan'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_care_plan'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_care_plan'),
         {'schema': 'fhir'}
     )
 
@@ -92,9 +92,9 @@ class KitsaFhirCarePlan(Base):
 
 
 class KitsaFhirCondition(Base):
-    __tablename__ = 'kitsa_fhir_condition'
+    __tablename__ = 'fhir_condition'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_condition'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_condition'),
         {'schema': 'fhir'}
     )
 
@@ -121,9 +121,9 @@ class KitsaFhirCondition(Base):
 
 
 class KitsaFhirDiagnosticReport(Base):
-    __tablename__ = 'kitsa_fhir_diagnostic_report'
+    __tablename__ = 'fhir_diagnostic_report'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_diagnostic_report'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_diagnostic_report'),
         {'schema': 'fhir'}
     )
 
@@ -150,9 +150,9 @@ class KitsaFhirDiagnosticReport(Base):
 
 
 class KitsaFhirDocumentReference(Base):
-    __tablename__ = 'kitsa_fhir_document_reference'
+    __tablename__ = 'fhir_document_reference'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_document_reference'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_document_reference'),
         {'schema': 'fhir'}
     )
 
@@ -184,9 +184,9 @@ class KitsaFhirDocumentReference(Base):
 
 
 class KitsaFhirMedication(Base):
-    __tablename__ = 'kitsa_fhir_medication'
+    __tablename__ = 'fhir_medication'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_medication'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_medication'),
         {'schema': 'fhir'}
     )
 
@@ -205,9 +205,9 @@ class KitsaFhirMedication(Base):
 
 
 class KitsaFhirMedicationRequest(Base):
-    __tablename__ = 'kitsa_fhir_medication_request'
+    __tablename__ = 'fhir_medication_request'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_medication_request'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_medication_request'),
         {'schema': 'fhir'}
     )
 
@@ -235,9 +235,9 @@ class KitsaFhirMedicationRequest(Base):
 
 
 class KitsaFhirMedicationAdministration(Base):
-    __tablename__ = 'kitsa_fhir_medication_administration'
+    __tablename__ = 'fhir_medication_administration'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_medication_administration'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_medication_administration'),
         {'schema': 'fhir'}
     )
 
@@ -259,9 +259,9 @@ class KitsaFhirMedicationAdministration(Base):
 
 
 class KitsaFhirObservationVitalSign(Base):
-    __tablename__ = 'kitsa_fhir_observation_vs'
+    __tablename__ = 'fhir_observation_vs'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_observation_vs'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_observation_vs'),
         {'schema': 'fhir'}
     )
 
@@ -289,9 +289,9 @@ class KitsaFhirObservationVitalSign(Base):
 
 
 class KitsaFhirObservationLabResult(Base):
-    __tablename__ = 'kitsa_fhir_observation_lb'
+    __tablename__ = 'fhir_observation_lb'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_observation_lb'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_observation_lb'),
         {'schema': 'fhir'}
     )
 
@@ -320,8 +320,8 @@ class KitsaFhirObservationLabResult(Base):
 
 
 class KitsaFhirPatientNotes(Base):
-    __tablename__ = 'kitsa_fhir_patient_notes'
-    __table_args__ = (UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_patient_notes'), {'schema': 'fhir'})
+    __tablename__ = 'fhir_patient_notes'
+    __table_args__ = (UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_patient_notes'), {'schema': 'fhir'})
 
     org_id                      = Column(String, primary_key=True)
     ehr                         = Column(String, primary_key=True)
@@ -339,9 +339,9 @@ class KitsaFhirPatientNotes(Base):
 
 
 class KitsaFhirPatientProcedure(Base):
-    __tablename__ = 'kitsa_fhir_patient_procedure'
+    __tablename__ = 'fhir_patient_procedure'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_patient_procedure'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_patient_procedure'),
         {'schema': 'fhir'}
     )
 
@@ -365,9 +365,9 @@ class KitsaFhirPatientProcedure(Base):
 
 
 class KitsaFhirAllergyIntolerance(Base):
-    __tablename__ = 'kitsa_fhir_allergy_intolerance'
+    __tablename__ = 'fhir_allergy_intolerance'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_kitsa_fhir_allergy_intolerance'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_allergy_intolerance'),
         {'schema': 'fhir'}
     )
 
