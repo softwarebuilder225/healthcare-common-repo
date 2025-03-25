@@ -1,5 +1,5 @@
 from sqlalchemy.orm import relationship, DeclarativeBase, mapped_column
-from sqlalchemy import create_engine, Column, Integer, String, ForeignKey, Index
+from sqlalchemy import create_engine, Column, Integer, String, Index
 
 
 class Base(DeclarativeBase):

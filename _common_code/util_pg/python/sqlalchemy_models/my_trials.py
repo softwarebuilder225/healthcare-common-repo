@@ -1,5 +1,5 @@
 from sqlalchemy.orm         import DeclarativeBase, relationship
-from sqlalchemy             import Column, String, Index, Boolean, Integer, Numeric, ForeignKey, UniqueConstraint, ARRAY, JSON, Float, DateTime, func
+from sqlalchemy             import Column, String, Index, Boolean, Integer, Numeric, UniqueConstraint, ARRAY, JSON, Float, DateTime, func
 from sqlalchemy.dialects    import postgresql
 
 
@@ -60,8 +60,8 @@ class MyTrialsFacilities(Base):
     __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'facility_name_id', name='uq_kitsa_my_trials_facilities'), {'schema': 'kitsa'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                      = Column(String, ForeignKey(MyTrials.org_id), primary_key=True)
-    nct_id                      = Column(String, ForeignKey(MyTrials.nct_id), primary_key=True)
+    org_id                      = Column(String, primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     facility_name_id            = Column(String, primary_key=True)
     name                        = Column(String)
     address1                    = Column(String)
@@ -82,8 +82,8 @@ class MyTrialsFacilityInvestigators(Base):
     __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'facility_name_id', 'role', 'name', name='uq_kitsa_my_trials_facility_investigators'), {'schema': 'kitsa'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                      = Column(String, ForeignKey(MyTrials.org_id), primary_key=True)
-    nct_id                      = Column(String, ForeignKey(MyTrials.nct_id), primary_key=True)
+    org_id                      = Column(String,  primary_key=True)
+    nct_id                      = Column(String,  primary_key=True)
     facility_id                 = Column(String)
     facility_name_id            = Column(String, primary_key=True)
     role                        = Column(String, primary_key=True)
@@ -98,8 +98,8 @@ class MyTrialsFacilityContacts(Base):
     __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'facility_name_id', 'contact_type', 'name', name='uq_kitsa_my_trials_facility_contacts'), {'schema': 'kitsa'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                      = Column(String, ForeignKey(MyTrials.org_id), primary_key=True)
-    nct_id                      = Column(String, ForeignKey(MyTrials.nct_id), primary_key=True)
+    org_id                      = Column(String, primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     facility_id                 = Column(String)
     facility_name_id            = Column(String, primary_key=True)
     contact_type                = Column(String, primary_key=True)
@@ -117,8 +117,8 @@ class MyTrialsCentralContacts(Base):
     __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'contact_type', 'name', name='uq_kitsa_my_trials_central_contacts'), {'schema': 'kitsa'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                      = Column(String, ForeignKey(MyTrials.org_id), primary_key=True)
-    nct_id                      = Column(String, ForeignKey(MyTrials.nct_id), primary_key=True)
+    org_id                      = Column(String, primary_key=True)
+    nct_id                      = Column(String, primary_key=True)
     contact_type                = Column(String, primary_key=True)
     name                        = Column(String, primary_key=True)
     email                       = Column(String)
