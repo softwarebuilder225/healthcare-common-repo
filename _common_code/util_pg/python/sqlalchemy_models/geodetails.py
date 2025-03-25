@@ -30,6 +30,8 @@ class GeoDetails(Base):
     
     geocoding_provider  = Column(String)
     precise             = Column(Boolean)
+    geocoding_details   = Column(postgresql.JSONB, server_default='{}')
+
 
 
 

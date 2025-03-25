@@ -1,5 +1,5 @@
 from sqlalchemy.orm             import DeclarativeBase, relationship
-from sqlalchemy                 import Column, String, Integer, ForeignKey, UniqueConstraint, ARRAY, DateTime, Boolean
+from sqlalchemy                 import Column, String, Integer, UniqueConstraint, ARRAY, DateTime, Boolean
 from sqlalchemy.dialects        import postgresql
 from sqlalchemy.sql             import func
 from sqlalchemy_models.users    import Org
@@ -14,8 +14,8 @@ class SiteOrgRelation(Base):
     __table_args__ = (UniqueConstraint('org_id', 'parent_org_id', name='uq_kitsa_site_org_relation'), {'schema': 'kitsa'})
 
     id                        = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                    = Column(String, ForeignKey(Org.org_id), primary_key=True)
-    parent_org_id             = Column(String, ForeignKey(Org.org_id), primary_key=True)
+    org_id                    = Column(String,  primary_key=True)
+    parent_org_id             = Column(String,  primary_key=True)
     form_id                   = Column(ARRAY(Integer), server_default='{}')
     form_status               = Column(postgresql.JSONB, server_default='{}')
     completed                 = Column(Boolean)
