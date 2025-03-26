@@ -14,9 +14,11 @@ class MyVolunteers(Base):
     __tablename__ = 'my_volunteers'
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', name='uq_my_volunteers_org_id_volunteer_id'), {'schema': 'patschema'})
 
-    # Primary key columns
-    org_id                      = Column(String, primary_key=True)
-    volunteer_id                = Column(String, primary_key=True)
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                      = Column(String, nullable=False)
+    volunteer_id                = Column(String, nullable=False)
     ehr                         = Column(String)
 
     # Derived from fhir.fhir_patient
@@ -62,12 +64,11 @@ class MyVolunteersAddress(Base):
     __tablename__ = 'my_volunteers_address'
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'address_type', name='uq_my_volunteers_address'), {'schema': 'patschema'})
 
-    # Primary key columns
-    org_id                      = Column(String, primary_key=True)
-    volunteer_id                = Column(String, primary_key=True)
-    ehr                         = Column(String)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    address_type                = Column(String, primary_key=True)
+    org_id                      = Column(String, nullable=False)
+    volunteer_id                = Column(String, nullable=False)
+    address_type                = Column(String, nullable=False)
 
     # Address fields
     line                        = Column(ARRAY(String), server_default='{}')
@@ -96,9 +97,11 @@ class MyVolunteersDataStore(Base):
     __tablename__ = 'my_volunteers_data_store'
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'data_id', name='uq_my_volunteers_data_store'), {'schema': 'patschema'})
 
-    org_id                      = Column(String, primary_key=True)
-    volunteer_id                = Column(String, primary_key=True)
-    data_id                     = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                      = Column(String, nullable=False)
+    volunteer_id                = Column(String, nullable=False)
+    data_id                     = Column(String, nullable=False)
 
     data_date                   = Column(DateTime, server_default=func.now(), onupdate=func.now())
     upload_date                 = Column(DateTime, server_default=func.now(), onupdate=func.now())
@@ -125,12 +128,13 @@ class MyVolunteersActivity(Base):
     __tablename__ = 'my_volunteers_activity'
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'activity_id', 'activity_type', name='uq_my_volunteers_activity'), {'schema': 'patschema'})
 
-    # Primary key columns
-    org_id                      = Column(String, primary_key=True)
-    volunteer_id                = Column(String, primary_key=True)
-    nct_id                      = Column(String, primary_key=True)
-    activity_id                 = Column(BigInteger, primary_key=True)
-    activity_type               = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                      = Column(String, nullable=False)
+    volunteer_id                = Column(String, nullable=False)
+    nct_id                      = Column(String, nullable=False)
+    activity_id                 = Column(BigInteger, nullable=False)
+    activity_type               = Column(String, nullable=False)
     activity_detail             = Column(JSONB, server_default='{}')
 
     notes                       = Column(String)
@@ -148,12 +152,13 @@ class EnrollmentStatus(Base):
     __tablename__ = 'my_volunteers_enrollment_status'
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'stage_id', 'stage_status_id', name='uq_my_volunteers_enrollment_status'), {'schema': 'patschema'})
 
-    # Primary key columns
-    org_id                      = Column(String, primary_key=True)
-    volunteer_id                = Column(String, primary_key=True)
-    nct_id                      = Column(String, primary_key=True)
-    stage_id                    = Column(String, primary_key=True)
-    stage_status_id             = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                      = Column(String, nullable=False)
+    volunteer_id                = Column(String, nullable=False)
+    nct_id                      = Column(String, nullable=False)
+    stage_id                    = Column(String, nullable=False)
+    stage_status_id             = Column(String, nullable=False)
     
     # Enrollment fields
     eligibility_version_id      = Column(Integer)
@@ -183,13 +188,14 @@ class MyVolunteersCarePlan(Base):
     __tablename__ = 'my_volunteers_care_plan'
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_care_plan'), {'schema': 'patschema'})
 
-    # Primary key columns
-    org_id                  = Column(String, primary_key=True)
-    volunteer_id            = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                  = Column(String, nullable=False)
+    volunteer_id            = Column(String, nullable=False)
 
     # IDs from FHIR Model
-    ehr                     = Column(String, primary_key=True)
-    internal_id             = Column(Integer, primary_key=True)  
+    ehr                     = Column(String, nullable=False)
+    internal_id             = Column(Integer, nullable=False)  
     source_id               = Column(String)
 
     # Care plan fields - derived from KitsaFhirCarePlan
@@ -213,13 +219,14 @@ class MyVolunteersConditions(Base):
     __tablename__ = 'my_volunteers_condition'
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_condition'), {'schema': 'patschema'})
 
-    # Primary key columns
-    org_id                  = Column(String, primary_key=True)
-    volunteer_id            = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                  = Column(String, nullable=False)
+    volunteer_id            = Column(String, nullable=False)
 
     # IDs from FHIR Model
-    ehr                     = Column(String, primary_key=True)
-    internal_id             = Column(Integer, primary_key=True)  
+    ehr                     = Column(String, nullable=False)
+    internal_id             = Column(Integer, nullable=False)  
     source_id               = Column(String)
 
 
@@ -246,13 +253,14 @@ class MyVolunteersDiagnosticReport(Base):
     __tablename__ = 'my_volunteers_diagnostic_report'
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_diagnostic_report'), {'schema': 'patschema'})
 
-    # Primary key columns
-    org_id                  = Column(String, primary_key=True)
-    volunteer_id            = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                  = Column(String, nullable=False)
+    volunteer_id            = Column(String, nullable=False)
 
     # IDs from FHIR Model
-    ehr                     = Column(String, primary_key=True)
-    internal_id             = Column(Integer, primary_key=True)  
+    ehr                     = Column(String, nullable=False)
+    internal_id             = Column(Integer, nullable=False)  
     source_id               = Column(String)
 
 
@@ -285,13 +293,14 @@ class MyVolunteersDocumentReference(Base):
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_document_reference'), {'schema': 'patschema'})
 
 
-    # Primary key columns
-    org_id                  = Column(String, primary_key=True)
-    volunteer_id            = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                  = Column(String, nullable=False)
+    volunteer_id            = Column(String, nullable=False)
 
     # IDs from FHIR Model
-    ehr                     = Column(String, primary_key=True)
-    internal_id             = Column(Integer, primary_key=True)
+    ehr                     = Column(String, nullable=False)
+    internal_id             = Column(Integer, nullable=False)
     source_id               = Column(String)
 
 
@@ -325,13 +334,14 @@ class MyVolunteersMedications(Base):
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_medications'), {'schema': 'patschema'})
 
 
-    # Primary key columns
-    org_id                  = Column(String, primary_key=True)
-    volunteer_id            = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                  = Column(String, nullable=False)
+    volunteer_id            = Column(String, nullable=False)
 
     # IDs from FHIR Model
-    ehr                     = Column(String, primary_key=True)
-    internal_id             = Column(Integer, primary_key=True)  
+    ehr                     = Column(String, nullable=False)
+    internal_id             = Column(Integer, nullable=False)  
     source_id               = Column(String)
 
 
@@ -367,13 +377,14 @@ class MyVolunteersVitalSigns(Base):
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_vital_signs'), {'schema': 'patschema'})
 
 
-    # Primary key columns
-    org_id                  = Column(String, primary_key=True)
-    volunteer_id            = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                  = Column(String, nullable=False)
+    volunteer_id            = Column(String, nullable=False)
 
     # IDs from FHIR Model
-    ehr                     = Column(String, primary_key=True)
-    internal_id             = Column(Integer, primary_key=True)  
+    ehr                     = Column(String, nullable=False)
+    internal_id             = Column(Integer, nullable=False)  
     source_id               = Column(String)
 
 
@@ -412,13 +423,14 @@ class MyVolunteersLabResults(Base):
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_lab_results'), {'schema': 'patschema'})
 
 
-    # Primary key columns
-    org_id                  = Column(String, primary_key=True)
-    volunteer_id            = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                  = Column(String, nullable=False)
+    volunteer_id            = Column(String, nullable=False)
 
     # IDs from FHIR Model
-    ehr                     = Column(String, primary_key=True)
-    internal_id             = Column(Integer, primary_key=True)  
+    ehr                     = Column(String, nullable=False)
+    internal_id             = Column(Integer, nullable=False)  
     source_id               = Column(String)
 
 
@@ -452,13 +464,14 @@ class MyVolunteersNotes(Base):
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_notes'), {'schema': 'patschema'})
 
 
-    # Primary key columns
-    org_id                  = Column(String, primary_key=True)
-    volunteer_id            = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                  = Column(String, nullable=False)
+    volunteer_id            = Column(String, nullable=False)
 
     # IDs from FHIR Model
-    ehr                     = Column(String, primary_key=True)
-    internal_id             = Column(Integer, primary_key=True)  
+    ehr                     = Column(String, nullable=False)
+    internal_id             = Column(Integer, nullable=False)  
     source_id               = Column(String)
 
     
@@ -480,13 +493,14 @@ class MyVolunteersProcedures(Base):
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_procedure'), {'schema': 'patschema'})
 
 
-    # Primary key columns
-    org_id                  = Column(String, primary_key=True)
-    volunteer_id            = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                  = Column(String, nullable=False)
+    volunteer_id            = Column(String, nullable=False)
 
     # IDs from FHIR Model
-    ehr                     = Column(String, primary_key=True)
-    internal_id             = Column(Integer, primary_key=True)  
+    ehr                     = Column(String, nullable=False)
+    internal_id             = Column(Integer, nullable=False)  
     source_id               = Column(String)
 
     # Procedure fields - derived from KitsaFhirPatientProcedure
@@ -515,13 +529,14 @@ class MyVolunteersMedicalHistory(Base):
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_medical_history'), {'schema': 'patschema'})
 
 
-    # Primary key columns
-    org_id                  = Column(String, primary_key=True)
-    volunteer_id            = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                  = Column(String, nullable=False)
+    volunteer_id            = Column(String, nullable=False)
 
     # IDs from FHIR Model
-    ehr                     = Column(String, primary_key=True)
-    internal_id             = Column(Integer, primary_key=True)  
+    ehr                     = Column(String, nullable=False)
+    internal_id             = Column(Integer, nullable=False)  
     source_id               = Column(String)
 
     mh_code                 = Column(String)  

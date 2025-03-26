@@ -1,7 +1,7 @@
 from sqlalchemy.orm                     import DeclarativeBase
 from pgvector.sqlalchemy                import Vector
 from sqlalchemy_models.my_volunteers    import MyVolunteersNotes
-from sqlalchemy                         import Column, String, Boolean, Integer, UniqueConstraint, ARRAY, DateTime, func
+from sqlalchemy                         import Column, String, Boolean, Integer, UniqueConstraint, ARRAY, DateTime, func, BigInteger
 
 
 class Base(DeclarativeBase):
@@ -30,18 +30,22 @@ class MyVolunteersNotesEmbeddings(Base):
     __tablename__ = 'my_volunteers_patient_notes_embeddings'
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', 'embedding_model_name', 'chunk_id', name='uq_kitsa_my_volunteers_notes_embeddings'), {'schema': 'patschema'})
 
-    id                          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id                      = Column(String,  primary_key=True)
-    volunteer_id                = Column(String,  primary_key=True)
-    clinical_notes_display_id   = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                      = Column(String,  nullable=False)
+    volunteer_id                = Column(String,  nullable=False)
+    ehr                         = Column(String,  nullable=False)
+
+    internal_id                 = Column(Integer, nullable=False)
+    embedding_model_name        = Column(String, nullable=False)
+    chunk_id                    = Column(Integer, nullable=False)
+
     clinical_notes_token_count  = Column(Integer)
     clinical_notes_text_hash    = Column(String)
-    chunk_id                    = Column(Integer, primary_key=True)
     chunk_text                  = Column(String)
     chunk_start                 = Column(Integer)
     chunk_token_count           = Column(Integer)
     chunk_embeddings_1024       = Column(Vector(1024))
-    embedding_model_name        = Column(String, primary_key=True)
     embedding_model_length      = Column(Integer)
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
