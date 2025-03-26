@@ -1,3 +1,10 @@
+
+from alembic import op
+import sqlalchemy as sa
+from sqlalchemy import text, inspect
+import hashlib
+
+
 def create_table_safely(table_name, columns, constraints, schema):
     """
     Safely creates a table if it doesn't already exist in the specified schema.
@@ -8,8 +15,6 @@ def create_table_safely(table_name, columns, constraints, schema):
         constraints (list): List of SQLAlchemy Constraint objects
         schema (str): Schema name where the table should be created
     """
-    from sqlalchemy import inspect
-    from alembic import op
     
     inspector = inspect(op.get_bind())
     tables = inspector.get_table_names(schema=schema)
@@ -28,3 +33,226 @@ def create_table_safely(table_name, columns, constraints, schema):
             raise
     else:
         print(f"Table {table_name} already exists in schema {schema}, skipping")
+
+
+def create_index_if_not_exists(index_name, table_name, columns, schema=None, **kwargs):
+    """
+    Create an index only if it doesn't already exist.
+    
+    Parameters:
+    - index_name: Name of the index to create
+    - table_name: Name of the table to create the index on
+    - columns: List of column names to include in the index
+    - schema: Optional schema name
+    - **kwargs: Additional parameters to pass to create_index (like postgresql_using)
+    """
+    # Check if index exists
+    query = text(f"""
+        SELECT EXISTS (
+            SELECT 1
+            FROM pg_indexes 
+            WHERE indexname = '{index_name}'
+            AND tablename = '{table_name}'
+            {"AND schemaname = '" + schema + "'" if schema else ""}
+        )
+    """)
+    
+    # Execute the query
+    exists = op.get_bind().execute(query).scalar()
+    
+    if not exists:
+        # Create the index only if it doesn't exist
+        op.create_index(index_name, table_name, columns, schema=schema, **kwargs)
+        print(f"Created index {schema+'.' if schema else ''}{index_name} on table {schema+'.' if schema else ''}{table_name}")
+    else:
+        print(f"Index {schema+'.' if schema else ''}{index_name} already exists on table {schema+'.' if schema else ''}{table_name}, skipping")
+
+
+def get_unique_constraints_and_indexes(schemas=None):
+    """
+    Get all unique constraints and existing indexes for all tables in the given schemas.
+    
+    Args:
+        schemas (list, optional): List of schema names to check. If None, checks all schemas.
+    
+    Returns:
+        dict: Dictionary with unique constraints and existing indexes by table
+    """
+    # Get database connection
+    conn = op.get_bind()
+    
+    # Build schema filter
+    schema_filter = "TRUE"
+    params = {}
+    if schemas:
+        schema_filter = "nsp.nspname = ANY(:schemas)"
+        params = {"schemas": schemas}
+    
+    # Query to get all unique constraints
+    constraint_query = f"""
+    SELECT 
+        nsp.nspname AS schema_name,
+        rel.relname AS table_name,
+        con.conname AS constraint_name,
+        array_agg(att.attname ORDER BY array_position(con.conkey, att.attnum)) AS column_names
+    FROM 
+        pg_constraint con
+        JOIN pg_class rel ON rel.oid = con.conrelid
+        JOIN pg_namespace nsp ON nsp.oid = rel.relnamespace
+        JOIN pg_attribute att ON att.attrelid = rel.oid AND att.attnum = ANY(con.conkey)
+    WHERE 
+        con.contype = 'u'
+        AND {schema_filter}
+    GROUP BY 
+        nsp.nspname, rel.relname, con.conname;
+    """
+    
+    # Revised query to get all existing indexes - fixed column references
+    index_query = f"""
+    SELECT 
+        schemaname AS schema_name,
+        t.relname AS table_name,
+        i.relname AS index_name,
+        array_agg(a.attname ORDER BY array_position(ix.indkey, a.attnum)) AS column_names
+    FROM 
+        pg_index ix
+        JOIN pg_class i ON i.oid = ix.indexrelid
+        JOIN pg_class t ON t.oid = ix.indrelid
+        JOIN pg_namespace n ON n.oid = t.relnamespace
+        JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ANY(ix.indkey)
+    WHERE 
+        n.nspname = ANY(ARRAY(SELECT nspname FROM pg_namespace WHERE {schema_filter}))
+        AND i.relkind = 'i'
+        AND ix.indisprimary = false
+    GROUP BY 
+        schemaname, t.relname, i.relname;
+    """
+    
+    # Execute the queries
+    constraints_result = conn.execute(sa.text(constraint_query), params)
+    
+    # Process unique constraints
+    result = {}
+    for row in constraints_result:
+        key = f"{row.schema_name}.{row.table_name}"
+        if key not in result:
+            result[key] = {"unique_constraints": [], "existing_indexes": []}
+        
+        result[key]["unique_constraints"].append({
+            "name": row.constraint_name,
+            "columns": row.column_names
+        })
+    
+    # The index query needs to be modified because the original has an error
+    # Let's use a simpler and more reliable query for indexes
+    index_query = f"""
+    SELECT
+        n.nspname AS schema_name,
+        t.relname AS table_name,
+        i.relname AS index_name,
+        array_agg(a.attname ORDER BY k.i) AS column_names
+    FROM
+        pg_index ix
+        JOIN pg_class i ON i.oid = ix.indexrelid
+        JOIN pg_class t ON t.oid = ix.indrelid
+        JOIN pg_namespace n ON n.oid = t.relnamespace
+        JOIN LATERAL unnest(ix.indkey) WITH ORDINALITY AS k(attnum, i) ON TRUE
+        JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum
+    WHERE
+        n.nspname = ANY(ARRAY(SELECT nspname FROM pg_namespace WHERE {schema_filter}))
+        AND i.relkind = 'i'
+        AND NOT ix.indisprimary
+    GROUP BY
+        n.nspname, t.relname, i.relname;
+    """
+    
+    # Execute the improved index query
+    indexes_result = conn.execute(sa.text(index_query), params)
+    
+    # Process existing indexes
+    for row in indexes_result:
+        key = f"{row.schema_name}.{row.table_name}"
+        if key not in result:
+            result[key] = {"unique_constraints": [], "existing_indexes": []}
+        
+        result[key]["existing_indexes"].append({
+            "name": row.index_name,
+            "columns": row.column_names
+        })
+    
+    return result
+
+
+def create_indexes_for_unique_constraints(constraints_and_indexes, specific_table=None, specific_schema=None):
+    """
+    Create individual and composite indexes for unique constraint columns if they don't exist yet.
+    
+    Args:
+        constraints_and_indexes (dict): Dictionary from get_unique_constraints_and_indexes
+        specific_table (str, optional): Only process this specific table
+        specific_schema (str, optional): Only process tables in this specific schema
+    """
+    for table_key, data in constraints_and_indexes.items():
+        schema_name, table_name = table_key.split(".")
+        
+        # Skip if not matching specific schema/table filter
+        if specific_schema and schema_name != specific_schema:
+            continue
+        if specific_table and table_name != specific_table:
+            continue
+        
+        # Get existing index columns as tuples for comparison
+        existing_index_columns = [tuple(idx["columns"]) for idx in data["existing_indexes"]]
+        
+        # Process each unique constraint
+        for constraint in data["unique_constraints"]:
+            constraint_name = constraint["name"]
+            column_names = constraint["columns"]
+            
+            print(f"Processing unique constraint {constraint_name} on {table_key}")
+            
+            # Create individual indexes for each column
+            for column in column_names:
+                if (column,) not in existing_index_columns:
+                    index_name = f"idx_{table_name}_{column}"
+                    
+                    # Truncate if too long (PostgreSQL limit is 63 bytes)
+                    if len(index_name) > 60:
+                        # Keep a portion of the table name and column to maintain readability
+                        table_prefix = table_name[:20]
+                        col_suffix = column[:20]
+                        index_name = f"idx_{table_prefix}_{col_suffix}"
+                    
+                    op.create_index(
+                        index_name,
+                        table_name,
+                        [column],
+                        schema=schema_name
+                    )
+                    print(f"Created index {index_name} on {table_key}.{column}")
+            
+            # Create composite index if it doesn't exist yet
+            if tuple(column_names) not in existing_index_columns:
+                # For composite indexes with many columns, use a hash to keep the name short
+                if len(column_names) > 3:
+                    # Create a hash of the column names
+                    columns_str = "_".join(column_names)
+                    hash_suffix = hashlib.md5(columns_str.encode()).hexdigest()[:8]
+                    comp_index_name = f"idx_{table_name}_comp_{hash_suffix}"
+                else:
+                    # For fewer columns, we can use the column names
+                    comp_index_name = f"idx_{table_name}_{'_'.join(column_names)}"
+                
+                # Ensure name isn't too long
+                if len(comp_index_name) > 60:
+                    table_prefix = table_name[:20]
+                    hash_suffix = hashlib.md5(columns_str.encode()).hexdigest()[:8]
+                    comp_index_name = f"idx_{table_prefix}_comp_{hash_suffix}"
+                
+                op.create_index(
+                    comp_index_name,
+                    table_name,
+                    column_names,
+                    schema=schema_name
+                )
+                print(f"Created composite index {comp_index_name} on {table_key} for {len(column_names)} columns")

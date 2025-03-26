@@ -1,6 +1,5 @@
 from sqlalchemy.orm                         import DeclarativeBase
-from sqlalchemy                             import Column, String, Index, Boolean, Integer, Numeric, UniqueConstraint, Float, ARRAY, JSON, DateTime, func
-from sqlalchemy_models.my_volunteers        import MyVolunteers
+from sqlalchemy                             import Column, String, Boolean, Integer, Numeric, UniqueConstraint, Float, ARRAY, JSON, DateTime, func, BigInteger
 from sqlalchemy.dialects                    import postgresql
 
 
@@ -10,13 +9,15 @@ class Base(DeclarativeBase):
 
 class SmartMatch(Base):
     __tablename__ = 'kitsa_smart_match'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'eligibility_version_id', 'job_id', name='uq_kitsa_smart_match'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'version_id', 'job_id', name='uq_kitsa_smart_match'), {'schema': 'smart_match'})
 
-    org_id                          = Column(String, primary_key=True)
-    volunteer_id                    = Column(String, primary_key=True)
-    nct_id                          = Column(String, primary_key=True)
-    eligibility_version_id          = Column(Integer, primary_key=True)
-    job_id                          = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                          = Column(String, nullable=False)
+    volunteer_id                    = Column(String, nullable=False)
+    nct_id                          = Column(String, nullable=False)
+    version_id                      = Column(Integer, nullable=False)
+    job_id                          = Column(Integer, nullable=False)
 
     closest_facility                = Column(String)
     smart_match_score               = Column(Integer)
@@ -50,16 +51,18 @@ class SmartMatch(Base):
 
 class SmartMatchDetails(Base):
     __tablename__ = 'kitsa_smart_match_details'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'eligibility_version_id', 'job_id', 'criteria_type', 'criteria_id', name='uq_kitsa_smart_match_details'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'version_id', 'job_id', 'criteria_type', 'criteria_id', name='uq_kitsa_smart_match_details'), {'schema': 'smart_match'})
 
-    org_id                      = Column(String, primary_key=True)
-    volunteer_id                = Column(String, primary_key=True)
-    nct_id                      = Column(String, primary_key=True)
-    eligibility_version_id      = Column(Integer, primary_key=True)
-    job_id                      = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    criteria_type               = Column(String, primary_key=True)
-    criteria_id                 = Column(Integer, primary_key=True)
+    org_id                      = Column(String, nullable=False)
+    volunteer_id                = Column(String, nullable=False)
+    nct_id                      = Column(String, nullable=False)
+    version_id                  = Column(Integer, nullable=False)
+    job_id                      = Column(Integer, nullable=False)
+
+    criteria_type               = Column(String, nullable=False)
+    criteria_id                 = Column(Integer, nullable=False)
     criteria_weight             = Column(Float)
     criteria_text               = Column(String)
 
@@ -82,12 +85,14 @@ class SmartMatchDetails(Base):
 
 class SmartMatchJobs(Base):
     __tablename__ = 'kitsa_smart_match_jobs'
-    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'eligibility_version_id', 'job_id', name='uq_kitsa_smart_match_jobs'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'job_id', name='uq_kitsa_smart_match_jobs'), {'schema': 'smart_match'})
 
-    org_id                      = Column(String, primary_key=True)
-    nct_id                      = Column(String, primary_key=True)
-    eligibility_version_id      = Column(Integer, primary_key=True)
-    job_id                      = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                      = Column(String, nullable=False)
+    nct_id                      = Column(String, nullable=False)
+    version_id                  = Column(Integer, nullable=False)
+    job_id                      = Column(Integer, nullable=False)
 
     volunteer_list_names        = Column(ARRAY(String), server_default='{}')
     status                      = Column(String)
@@ -115,21 +120,23 @@ class SmartMatchJobs(Base):
 
 class SmartMatchRelevantInfo(Base):
     __tablename__ = 'kitsa_smart_match_relevant_info'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'eligibility_version_id', 
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'version_id', 
                                        'criteria_type', 'criteria_id', 'query_id', 'relevant_info_type', 'relevant_info_display_id', 'relevant_chunk_id', 
                                        name='uq_kitsa_smart_match_relevant_info'), {'schema': 'smart_match'})
 
-    org_id                      = Column(String, primary_key=True)
-    volunteer_id                = Column(String, primary_key=True)
-    nct_id                      = Column(String, primary_key=True)
-    eligibility_version_id      = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    criteria_type               = Column(String, primary_key=True)
-    criteria_id                 = Column(Integer, primary_key=True)
-    query_id                    = Column(Integer, primary_key=True)
-    relevant_info_type          = Column(String, primary_key=True)
-    relevant_info_display_id    = Column(Integer, primary_key=True)
-    relevant_chunk_id           = Column(Integer, primary_key=True)
+    org_id                      = Column(String, nullable=False)
+    volunteer_id                = Column(String, nullable=False)
+    nct_id                      = Column(String, nullable=False)
+    version_id      = Column(Integer, nullable=False)
+
+    criteria_type               = Column(String, nullable=False)
+    criteria_id                 = Column(Integer, nullable=False)
+    query_id                    = Column(Integer, nullable=False)
+    relevant_info_type          = Column(String, nullable=False)
+    relevant_info_display_id    = Column(Integer, nullable=False)
+    relevant_chunk_id           = Column(Integer, nullable=False)
 
     embedding_model_name        = Column(String)
     knn_rank                    = Column(Integer)
@@ -144,16 +151,18 @@ class SmartMatchRelevantInfo(Base):
 
 class SmartMatchStatus(Base):
     __tablename__ = 'kitsa_smart_match_status'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'eligibility_version_id', 'job_id', 'stage_id', 'stage_status_id', name='uq_kitsa_smart_match_status'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'version_id', 'job_id', 'stage_id', 'stage_status_id', name='uq_kitsa_smart_match_status'), {'schema': 'smart_match'})
 
-    org_id                      = Column(String, primary_key=True)
-    volunteer_id                = Column(String, primary_key=True)
-    nct_id                      = Column(String, primary_key=True)
-    eligibility_version_id      = Column(Integer, primary_key=True)
-    job_id                      = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    stage_id                    = Column(String, primary_key=True)
-    stage_status_id             = Column(String, primary_key=True)
+    org_id                      = Column(String, nullable=False)
+    volunteer_id                = Column(String, nullable=False)
+    nct_id                      = Column(String, nullable=False)
+    version_id                  = Column(Integer, nullable=False)
+    job_id                      = Column(Integer, nullable=False)
+
+    stage_id                    = Column(String, nullable=False)
+    stage_status_id             = Column(String, nullable=False)
     stage_order                 = Column(Integer)
     stage_title                 = Column(String)
 
@@ -174,13 +183,15 @@ class SmartMatchStatus(Base):
 
 class SmartMatchFacility(Base):
     __tablename__ = 'kitsa_smart_match_facility'
-    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'eligibility_version_id', 'volunteer_id', 'kitsa_facility_id', name='uq_kitsa_smart_match_facility'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'volunteer_id', 'kitsa_facility_id', name='uq_kitsa_smart_match_facility'), {'schema': 'smart_match'})
 
-    org_id                      = Column(String, primary_key=True)
-    nct_id                      = Column(String, primary_key=True)
-    eligibility_version_id      = Column(Integer, primary_key=True)
-    volunteer_id                = Column(String, primary_key=True)
-    kitsa_facility_id            = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                      = Column(String, nullable=False)
+    nct_id                      = Column(String, nullable=False)
+    version_id                  = Column(Integer, nullable=False)
+    volunteer_id                = Column(String, nullable=False)
+    kitsa_facility_id           = Column(String, nullable=False)
     eligible                    = Column(Boolean)
     enrolled                    = Column(Boolean)
 
@@ -194,21 +205,23 @@ class LlmResults(Base):
                                        'group_id', 'subgroup_id', 'embedding_model_name', 'llm_model_name', 
                                        'criteria_type', 'criteria_id', 'query_id', 'criterion_text', name='uq_kitsa_smart_match_llm_results'), {'schema': 'smart_match'})
 
-    org_id                      = Column(String, primary_key=True)
-    nct_id                      = Column(String, primary_key=True)
-    version_id                  = Column(Integer, primary_key=True)
-    job_id                      = Column(Integer, primary_key=True)
-    volunteer_id                = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    group_id                    = Column(Integer, primary_key=True)
-    subgroup_id                 = Column(Integer, primary_key=True)
-    embedding_model_name        = Column(String, primary_key=True)
-    llm_model_name              = Column(String, primary_key=True)
+    org_id                      = Column(String, nullable=False)
+    nct_id                      = Column(String, nullable=False)
+    version_id                  = Column(Integer, nullable=False)
+    job_id                      = Column(Integer, nullable=False)
+    volunteer_id                = Column(String, nullable=False)
 
-    criteria_type               = Column(String, primary_key=True)
-    criteria_id                 = Column(Integer, primary_key=True)
-    criterion_text              = Column(String, primary_key=True)
-    query_id                    = Column(Integer, primary_key=True)
+    group_id                    = Column(Integer, nullable=False)
+    subgroup_id                 = Column(Integer, nullable=False)
+    embedding_model_name        = Column(String, nullable=False)
+    llm_model_name              = Column(String, nullable=False)
+
+    criteria_type               = Column(String, nullable=False)
+    criteria_id                 = Column(Integer, nullable=False)
+    criterion_text              = Column(String, nullable=False)
+    query_id                    = Column(Integer, nullable=False)
 
     rationale                   = Column(String)
     is_met                      = Column(String)
@@ -226,11 +239,13 @@ class SmartMatchInterimCode(Base):
     __tablename__ = 'kitsa_smart_match_interim_code'
     __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'criteria_id', 'criteria_type', name='uq_kitsa_smart_match_interim_code'), {'schema': 'smart_match'})
 
-    org_id                      = Column(String, primary_key=True)
-    nct_id                      = Column(String, primary_key=True)
-    version_id                  = Column(Integer, primary_key=True)    
-    criteria_id                 = Column(Integer, primary_key=True)
-    criteria_type               = Column(String, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                      = Column(String, nullable=False)
+    nct_id                      = Column(String, nullable=False)
+    version_id                  = Column(Integer, nullable=False)    
+    criteria_id                 = Column(Integer, nullable=False)
+    criteria_type               = Column(String, nullable=False)
     criteria_heading            = Column(String)
     criteria_text               = Column(String)
     criteria_code               = Column(postgresql.JSONB, server_default='{}')
