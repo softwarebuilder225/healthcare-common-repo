@@ -235,15 +235,42 @@ class LlmResults(Base):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
     
 
-class SmartMatchInterimCode(Base):
-    __tablename__ = 'kitsa_smart_match_interim_code'
-    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'criteria_id', 'criteria_type', name='uq_kitsa_smart_match_interim_code'), {'schema': 'smart_match'})
+class SmartMatchInterimLocalCode(Base):
+    __tablename__ = 'kitsa_smart_match_interim_local_code'
+    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'execution_type', 'criteria_id', 'criteria_type', name='uq_kitsa_smart_match_interim_local_code'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                      = Column(String, nullable=False)
     nct_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)    
+    execution_type              = Column(String, nullable=False)
+
+    criteria_id                 = Column(Integer, nullable=False)
+    criteria_type               = Column(String, nullable=False)
+    criteria_heading            = Column(String)
+    criteria_text               = Column(String)
+    criteria_code               = Column(postgresql.JSONB, server_default='{}')
+
+    tags                        = Column(ARRAY(String), server_default='{}')
+    notes                       = Column(String)
+    additional_info             = Column(postgresql.JSONB, server_default='{}')
+
+    last_updated_user_id        = Column(String)
+    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+
+class SmartMatchInterimGlobalCode(Base):
+    __tablename__ = 'kitsa_smart_match_interim_global_code'
+    __table_args__ = (UniqueConstraint('nct_id', 'version_id', 'execution_type', 'criteria_id', 'criteria_type', name='uq_kitsa_smart_match_interim_global_code'), {'schema': 'smart_match'})
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    nct_id                      = Column(String, nullable=False)
+    version_id                  = Column(Integer, nullable=False)    
+    execution_type              = Column(String, nullable=False)
+
     criteria_id                 = Column(Integer, nullable=False)
     criteria_type               = Column(String, nullable=False)
     criteria_heading            = Column(String)
