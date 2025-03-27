@@ -35,10 +35,6 @@ class Studies(Base):
     is_unapproved_device        = Column(Boolean)
     source_class                = Column(String)
 
-    eligibility = relationship("Eligibilities", backref="studies")
-    sponsor = relationship("Sponsors", backref="studies")
-
-
 class Eligibilities(Base):
     __tablename__ = 'ctgov_eligibilities'
     __table_args__ = {'schema': 'kitsa'}
