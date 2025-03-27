@@ -200,7 +200,7 @@ class MyVolunteersCarePlan(Base):
 
     # Care plan fields - derived from KitsaFhirCarePlan
     care_plan_text          = Column(Text)
-    created_date            = Column(DateTime(timezone=True))
+    created_date            = Column(DateTime)
     care_plan_category      = Column(String)
     care_plan_status        = Column(String)
     care_plan_intent        = Column(String)
@@ -266,8 +266,8 @@ class MyVolunteersDiagnosticReport(Base):
 
     # Diagnostic report fields - derived from KitsaFhirDiagnosticReport
     report_name             = Column(String)
-    report_start_date       = Column(DateTime(timezone=True))
-    report_end_date         = Column(DateTime(timezone=True))
+    report_start_date       = Column(DateTime)
+    report_end_date         = Column(DateTime)
     report_category         = Column(String)
     report_status           = Column(String)
 
@@ -306,8 +306,8 @@ class MyVolunteersDocumentReference(Base):
 
     # Document reference fields - derived from KitsaFhirDocumentReference
     doc_content             = Column(Text)
-    doc_start_date          = Column(DateTime(timezone=True))
-    doc_end_date            = Column(DateTime(timezone=True))
+    doc_start_date          = Column(DateTime)
+    doc_end_date            = Column(DateTime)
 
     doc_category            = Column(String)
     doc_status              = Column(String)
@@ -506,7 +506,7 @@ class MyVolunteersProcedures(Base):
     # Procedure fields - derived from KitsaFhirPatientProcedure
     proc_code               = Column(String)  
     proc_name               = Column(String)  # Maps to code_text
-    proc_start_date         = Column(DateTime(timezone=True))  # Maps to performed_date_time
+    proc_start_date         = Column(DateTime)  # Maps to performed_date_time
     proc_end_date           = Column(DateTime)
     
     proc_result_value       = Column(String)
@@ -542,7 +542,7 @@ class MyVolunteersMedicalHistory(Base):
     mh_code                 = Column(String)  
     mh_name                 = Column(String)
     mh_start_date           = Column(DateTime)
-    mh_end_date             = Column(DateTime, nullable=True)
+    mh_end_date             = Column(DateTime)
     
     mh_category             = Column(String)
     mh_status               = Column(String)  # active, resolved, ongoing
@@ -554,3 +554,38 @@ class MyVolunteersMedicalHistory(Base):
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    
+
+class MyVolunteersAllergyIntolerance(Base):
+    __tablename__ = 'my_volunteers_allergy_intolerance'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_allergy_intolerance'), {'schema': 'patschema'})
+
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                  = Column(String, nullable=False)
+    volunteer_id            = Column(String, nullable=False)
+
+    # IDs from FHIR Model
+    ehr                     = Column(String, nullable=False)
+    internal_id             = Column(Integer, nullable=False)
+    source_id               = Column(String)
+
+    alrgint_code                 = Column(String)  
+    alrgint_name                 = Column(String)
+    alrgint_start_date           = Column(DateTime)
+    alrgint_end_date             = Column(DateTime)
+
+    alrgint_reaction             = Column(String)
+
+    alrgint_category             = Column(String)
+    alrgint_status               = Column(String)
+    alrgint_severity             = Column(String)
+        
+    alrgint_other_info           = Column(JSONB, server_default='{}')
+    
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    

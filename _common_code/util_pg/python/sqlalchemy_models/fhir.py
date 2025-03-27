@@ -14,15 +14,18 @@ class KitsaFhirPatient(Base):
         {'schema': 'fhir'}
     )
 
-    # Identifier columns
-    org_id          = Column(String, primary_key=True)
-    ehr             = Column(String, primary_key=True)
-    volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id          = Column(String, nullable=False)
+    ehr             = Column(String, nullable=False)
+    volunteer_id    = Column(String, nullable=False)
+    internal_id     = Column(Integer, nullable=False)
     source_id       = Column(String)
 
     # Other columns
     mrn             = Column(String)
+    birth_date      = Column(Date)
+    age             = Column(Integer)
     race            = Column(String)
     ethnicity       = Column(String)
     birthsex        = Column(String)
@@ -32,7 +35,6 @@ class KitsaFhirPatient(Base):
     active          = Column(Boolean)
     telecom         = Column(JSONB)
     communication   = Column(JSONB)
-    birth_date      = Column(Date)
 
     other_info              = Column(JSONB)
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
@@ -45,11 +47,12 @@ class KitsaFhirPatientAddress(Base):
         {'schema': 'fhir'}
     )
 
-    # Identifier columns
-    org_id          = Column(String, primary_key=True)
-    ehr             = Column(String, primary_key=True)
-    volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id          = Column(String, nullable=False)
+    ehr             = Column(String, nullable=False)
+    volunteer_id    = Column(String, nullable=False)
+    internal_id     = Column(Integer, nullable=False)
     source_id       = Column(String)
 
     # Other columns
@@ -58,6 +61,7 @@ class KitsaFhirPatientAddress(Base):
     line             = Column(JSONB)
     postal_code      = Column(String)
     state            = Column(String)
+    iso_country_code = Column(String)
 
     other_info              = Column(JSONB)
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
@@ -70,11 +74,12 @@ class KitsaFhirCarePlan(Base):
         {'schema': 'fhir'}
     )
 
-    # Identifier columns
-    org_id          = Column(String, primary_key=True)
-    ehr             = Column(String, primary_key=True)
-    volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id          = Column(String, nullable=False)
+    ehr             = Column(String, nullable=False)
+    volunteer_id    = Column(String, nullable=False)
+    internal_id     = Column(Integer, nullable=False)
     source_id       = Column(String)
 
     # Other columns
@@ -98,11 +103,12 @@ class KitsaFhirCondition(Base):
         {'schema': 'fhir'}
     )
 
-    # Identifier columns
-    org_id          = Column(String, primary_key=True)
-    ehr             = Column(String, primary_key=True)
-    volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id          = Column(String, nullable=False)
+    ehr             = Column(String, nullable=False)
+    volunteer_id    = Column(String, nullable=False)
+    internal_id     = Column(Integer, nullable=False)
     source_id       = Column(String)
     
     # Other columns
@@ -127,11 +133,12 @@ class KitsaFhirDiagnosticReport(Base):
         {'schema': 'fhir'}
     )
 
-    # Identifier columns
-    org_id          = Column(String, primary_key=True)
-    ehr             = Column(String, primary_key=True)
-    volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id          = Column(String, nullable=False)
+    ehr             = Column(String, nullable=False)
+    volunteer_id    = Column(String, nullable=False)
+    internal_id     = Column(Integer, nullable=False)
     source_id       = Column(String)
 
     # Other columns
@@ -156,11 +163,12 @@ class KitsaFhirDocumentReference(Base):
         {'schema': 'fhir'}
     )
 
-    # Identifier columns
-    org_id          = Column(String, primary_key=True)
-    ehr             = Column(String, primary_key=True)
-    volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id          = Column(String, nullable=False)
+    ehr             = Column(String, nullable=False)
+    volunteer_id    = Column(String, nullable=False)
+    internal_id     = Column(Integer, nullable=False)
     source_id       = Column(String)
 
     # Other columns
@@ -190,11 +198,12 @@ class KitsaFhirMedication(Base):
         {'schema': 'fhir'}
     )
 
-    # Identifier columns
-    org_id          = Column(String, primary_key=True)
-    ehr             = Column(String, primary_key=True)
-    volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id          = Column(String, nullable=False)
+    ehr             = Column(String, nullable=False)
+    volunteer_id    = Column(String, nullable=False)
+    internal_id     = Column(Integer, nullable=False)
     source_id       = Column(String)
 
     # Other columns
@@ -211,11 +220,12 @@ class KitsaFhirMedicationRequest(Base):
         {'schema': 'fhir'}
     )
 
-    # Identifier columns
-    org_id          = Column(String, primary_key=True)
-    ehr             = Column(String, primary_key=True)
-    volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id          = Column(String, nullable=False)
+    ehr             = Column(String, nullable=False)
+    volunteer_id    = Column(String, nullable=False)
+    internal_id     = Column(Integer, nullable=False)
     source_id       = Column(String)
 
     # Other columns
@@ -241,11 +251,12 @@ class KitsaFhirMedicationAdministration(Base):
         {'schema': 'fhir'}
     )
 
-    # Identifier columns
-    org_id          = Column(String, primary_key=True)
-    ehr             = Column(String, primary_key=True)
-    volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id          = Column(String, nullable=False)
+    ehr             = Column(String, nullable=False)
+    volunteer_id    = Column(String, nullable=False)
+    internal_id     = Column(Integer, nullable=False)
     source_id       = Column(String)
 
     # Other columns
@@ -265,11 +276,12 @@ class KitsaFhirObservationVitalSign(Base):
         {'schema': 'fhir'}
     )
 
-    # Identifier columns
-    org_id          = Column(String, primary_key=True)
-    ehr             = Column(String, primary_key=True)
-    volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id          = Column(String, nullable=False)
+    ehr             = Column(String, nullable=False)
+    volunteer_id    = Column(String, nullable=False)
+    internal_id     = Column(Integer, nullable=False)
     source_id       = Column(String)
 
     # Other columns
@@ -295,11 +307,12 @@ class KitsaFhirObservationLabResult(Base):
         {'schema': 'fhir'}
     )
 
-    # Identifier columns
-    org_id          = Column(String, primary_key=True)
-    ehr             = Column(String, primary_key=True)
-    volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id          = Column(String, nullable=False)
+    ehr             = Column(String, nullable=False)
+    volunteer_id    = Column(String, nullable=False)
+    internal_id     = Column(Integer, nullable=False)
     source_id       = Column(String)
 
     # Other columns
@@ -323,10 +336,12 @@ class KitsaFhirPatientNotes(Base):
     __tablename__ = 'fhir_patient_notes'
     __table_args__ = (UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_patient_notes'), {'schema': 'fhir'})
 
-    org_id                      = Column(String, primary_key=True)
-    ehr                         = Column(String, primary_key=True)
-    volunteer_id                = Column(String, primary_key=True)
-    internal_id                 = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                      = Column(String, nullable=False)
+    ehr                         = Column(String, nullable=False)
+    volunteer_id                = Column(String, nullable=False)
+    internal_id                 = Column(Integer, nullable=False)
     source_id                   = Column(String)
 
     clinical_notes_type         = Column(String)
@@ -345,11 +360,12 @@ class KitsaFhirPatientProcedure(Base):
         {'schema': 'fhir'}
     )
 
-    # Identifier columns (similar to your other FHIR models)
-    org_id          = Column(String, primary_key=True)
-    ehr             = Column(String, primary_key=True)
-    volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id          = Column(String, nullable=False)
+    ehr             = Column(String, nullable=False)
+    volunteer_id    = Column(String, nullable=False)
+    internal_id     = Column(Integer, nullable=False)
     source_id       = Column(String)
 
     # Procedure-specific columns
@@ -371,11 +387,12 @@ class KitsaFhirAllergyIntolerance(Base):
         {'schema': 'fhir'}
     )
 
-    # Identifier columns
-    org_id          = Column(String, primary_key=True)
-    ehr             = Column(String, primary_key=True)
-    volunteer_id    = Column(String, primary_key=True)
-    internal_id     = Column(Integer, primary_key=True)
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id          = Column(String, nullable=False)
+    ehr             = Column(String, nullable=False)
+    volunteer_id    = Column(String, nullable=False)
+    internal_id     = Column(Integer, nullable=False)
     source_id       = Column(String)
 
     # Other columns
