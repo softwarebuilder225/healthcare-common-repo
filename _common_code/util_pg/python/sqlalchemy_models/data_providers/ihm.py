@@ -1,9 +1,7 @@
-from sqlalchemy.orm import relationship, DeclarativeBase, mapped_column
+from sqlalchemy.orm import relationship, mapped_column
 from sqlalchemy import create_engine, Column, Integer, String, Index
 
-
-class Base(DeclarativeBase):
-    pass
+from ..base import Base
 
 
 class PatientBMI(Base):

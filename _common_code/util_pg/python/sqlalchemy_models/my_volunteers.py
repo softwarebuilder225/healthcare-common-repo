@@ -1,10 +1,7 @@
-from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy import Column, String, Boolean, Integer, UniqueConstraint, ARRAY, BigInteger, DateTime, Date, func, Float, Text
 from sqlalchemy.dialects.postgresql import JSONB
 
-
-class Base(DeclarativeBase):
-    pass
+from .base import Base
 
 # -------------------------------
 # Base My Volunteer Tables
@@ -55,9 +52,6 @@ class MyVolunteers(Base):
     # Metadata
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
-
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
 
 class MyVolunteersAddress(Base):

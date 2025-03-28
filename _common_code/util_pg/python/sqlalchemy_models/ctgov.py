@@ -1,9 +1,6 @@
-from sqlalchemy.orm import relationship, DeclarativeBase
 from sqlalchemy import Column, Integer, String, Index, ARRAY, Boolean, Float, Date
 
-
-class Base(DeclarativeBase):
-    pass
+from .base import Base
 
 
 class Studies(Base):
