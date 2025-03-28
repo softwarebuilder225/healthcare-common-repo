@@ -32,7 +32,7 @@ class InsitesDashboard(Base):
     __table_args__ = {'schema': 'kitsa'}
 
     nct_id                  = Column(String, primary_key=True)
-    eligibility_version_id  = Column(Integer, primary_key=True)
+    version_id              = Column(Integer, primary_key=True)
     facility_name_id        = Column(String, primary_key=True)
     geom                    = Column(Geometry(geometry_type='POINT', srid=4326))
 
@@ -63,7 +63,7 @@ class InsitesStatisticsIE(Base):
     __table_args__ = {'schema': 'kitsa'}
 
     nct_id                  = Column(String,  primary_key=True)
-    eligibility_version_id  = Column(Integer, primary_key=True)
+    version_id              = Column(Integer, primary_key=True)
     criteria_type           = Column(String,  primary_key=True)
     criteria_id             = Column(Integer, primary_key=True)
     match                   = Column(String,  primary_key=True)
