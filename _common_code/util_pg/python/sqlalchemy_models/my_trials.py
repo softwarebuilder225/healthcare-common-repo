@@ -13,7 +13,7 @@ class MyTrials(Base):
     nct_id                          = Column(String, primary_key=True)
     trial_source                    = Column(String)
     brief_title                     = Column(String)
-    active_eligibility_version_id   = Column(Integer)
+    active_version_id               = Column(Integer)
     conditions                      = Column(ARRAY(String), server_default='{}')
     all_keywords                    = Column(ARRAY(String), server_default='{}')
     enrollment_target               = Column(Integer)
