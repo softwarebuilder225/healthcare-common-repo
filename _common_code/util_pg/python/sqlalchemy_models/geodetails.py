@@ -1,12 +1,8 @@
 from geoalchemy2    import Geometry
-from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy     import Column, Integer, String, Index, Float, Boolean, ARRAY
 from sqlalchemy.dialects  import postgresql
 
-
-
-class Base(DeclarativeBase):
-    pass
+from .base import Base
 
 
 class GeoDetails(Base):

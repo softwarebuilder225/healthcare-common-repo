@@ -1,10 +1,7 @@
-from sqlalchemy.orm                         import DeclarativeBase
 from sqlalchemy                             import Column, String, Boolean, Integer, Numeric, UniqueConstraint, Float, ARRAY, JSON, DateTime, func, BigInteger
 from sqlalchemy.dialects                    import postgresql
 
-
-class Base(DeclarativeBase):
-    pass
+from .base import Base
 
 
 class SmartMatch(Base):

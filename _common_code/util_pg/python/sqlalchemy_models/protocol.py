@@ -1,11 +1,9 @@
 import datetime
-from sqlalchemy.orm         import DeclarativeBase, relationship
+
 from sqlalchemy             import Column, String, Integer, UniqueConstraint, DateTime, func, ARRAY, Float
 from sqlalchemy.dialects    import postgresql
 
-
-class Base(DeclarativeBase):
-    pass
+from .base import Base
 
 
 class ProtocolRepository(Base):
@@ -42,6 +40,7 @@ class ProtocolRepository(Base):
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
+        # NOTE: We can remove this
         result = {}
         for c in self.__table__.columns:
             value = getattr(self, c.name)

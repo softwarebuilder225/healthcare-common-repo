@@ -1,24 +1,7 @@
-from datetime import date, datetime
-
-from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy import Column, String, Boolean, Integer, UniqueConstraint, ARRAY, BigInteger, DateTime, Date, func, Float, Text
 from sqlalchemy.dialects.postgresql import JSONB
 
-
-class Base(DeclarativeBase):
-    def as_dict(self):
-        result = {}
-        for c in self.__table__.columns:
-            original_value = getattr(self, c.name)
-
-            if isinstance(original_value, date):
-                result[c.name] = original_value.strftime('%Y-%m-%d')
-            elif isinstance(original_value, datetime):
-                result[c.name] = original_value.strftime('%Y-%m-%d %H:%M:%S')
-            else:
-                result[c.name] = original_value
-
-        return result
+from .base import Base
 
 # -------------------------------
 # Base My Volunteer Tables
@@ -96,6 +79,9 @@ class MyVolunteersAddress(Base):
     # Metadata
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
 # -------------------------------
 # My Volunteer Portal Tables
 # -------------------------------
@@ -126,6 +112,9 @@ class MyVolunteersDataStore(Base):
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
 
 
 # Table for Volunteer Workflow Activities
@@ -148,6 +137,9 @@ class MyVolunteersActivity(Base):
     # Metadata
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
 
 class EnrollmentStatus(Base):
@@ -178,6 +170,9 @@ class EnrollmentStatus(Base):
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    
 
 # -------------------------------
 # Data Mapped from FHIR Tablles
@@ -209,6 +204,10 @@ class MyVolunteersCarePlan(Base):
 
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    
+
 
 class MyVolunteersConditions(Base):
     __tablename__ = 'my_volunteers_condition'
@@ -238,6 +237,10 @@ class MyVolunteersConditions(Base):
     condition_other_info          = Column(JSONB, server_default='{}')
     
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
 
 
 class MyVolunteersDiagnosticReport(Base):
@@ -273,6 +276,10 @@ class MyVolunteersDiagnosticReport(Base):
     report_other_info       = Column(JSONB, server_default='{}')
     
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
 
 
 class MyVolunteersDocumentReference(Base):
@@ -310,6 +317,10 @@ class MyVolunteersDocumentReference(Base):
     doc_other_info          = Column(JSONB, server_default='{}')
     
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
 
 
 class MyVolunteersMedications(Base):
@@ -350,6 +361,9 @@ class MyVolunteersMedications(Base):
     med_other_info          = Column(JSONB, server_default='{}')
     
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
 
 class MyVolunteersVitalSigns(Base):
@@ -392,6 +406,11 @@ class MyVolunteersVitalSigns(Base):
     
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+
 
 class MyVolunteersLabResults(Base):
     __tablename__ = 'my_volunteers_observation_lb'
@@ -429,6 +448,10 @@ class MyVolunteersLabResults(Base):
     
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
 
 class MyVolunteersNotes(Base):
     __tablename__ = 'my_volunteers_patient_notes'
@@ -453,6 +476,10 @@ class MyVolunteersNotes(Base):
     clinical_notes_text_hash    = Column(String)
     
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
 
 
 class MyVolunteersProcedures(Base):
@@ -487,6 +514,9 @@ class MyVolunteersProcedures(Base):
     
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
 
 class MyVolunteersMedicalHistory(Base):
     __tablename__ = 'my_volunteers_medical_history'
@@ -516,6 +546,9 @@ class MyVolunteersMedicalHistory(Base):
     
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    
 
 class MyVolunteersAllergyIntolerance(Base):
     __tablename__ = 'my_volunteers_allergy_intolerance'
@@ -546,3 +579,7 @@ class MyVolunteersAllergyIntolerance(Base):
     alrgint_other_info           = Column(JSONB, server_default='{}')
     
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    

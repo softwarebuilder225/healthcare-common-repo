@@ -1,10 +1,7 @@
 from geoalchemy2            import Geometry
-from sqlalchemy.orm         import DeclarativeBase
 from sqlalchemy             import Column, String, Index, Boolean, ARRAY, Integer, Float
 
-
-class Base(DeclarativeBase):
-    pass
+from .base import Base
 
 
 class KitsaMatchResults(Base):
