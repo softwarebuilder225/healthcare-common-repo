@@ -1,10 +1,7 @@
-from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy import BigInteger, Boolean, Column, Integer, String, Text, Date, DateTime, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 
-
-class Base(DeclarativeBase):
-    pass
+from .base import Base
 
 
 class KitsaFhirPatient(Base):

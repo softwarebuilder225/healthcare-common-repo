@@ -1,12 +1,9 @@
-from sqlalchemy.orm             import DeclarativeBase, relationship
 from sqlalchemy                 import Column, String, Integer, UniqueConstraint, ARRAY, DateTime, Boolean
 from sqlalchemy.dialects        import postgresql
 from sqlalchemy.sql             import func
 from sqlalchemy_models.users    import Org
 
-
-class Base(DeclarativeBase):
-    pass
+from .base import Base
 
 
 class SiteOrgRelation(Base):

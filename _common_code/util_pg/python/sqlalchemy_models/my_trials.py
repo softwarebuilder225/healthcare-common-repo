@@ -1,10 +1,7 @@
-from sqlalchemy.orm         import DeclarativeBase, relationship
 from sqlalchemy             import Column, String, Index, Boolean, Integer, Numeric, UniqueConstraint, ARRAY, JSON, Float, DateTime, func
 from sqlalchemy.dialects    import postgresql
 
-
-class Base(DeclarativeBase):
-    pass
+from .base import Base
 
 
 class MyTrials(Base):
