@@ -155,7 +155,7 @@ class EnrollmentStatus(Base):
     stage_status_id             = Column(String, nullable=False)
     
     # Enrollment fields
-    eligibility_version_id      = Column(Integer)
+    version_id                  = Column(Integer)
     job_id                      = Column(Integer)
     stage_order                 = Column(Integer)
     stage_title                 = Column(String)

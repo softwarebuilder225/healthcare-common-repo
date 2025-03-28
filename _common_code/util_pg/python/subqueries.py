@@ -40,7 +40,7 @@ def relevant_notes_subquery(nct_id, version_id, criteria_type, criteria_id):
                 SmartMatchRelevantInfo.volunteer_id == MyVolunteersNotes.volunteer_id,
                 SmartMatchRelevantInfo.relevant_info_display_id == MyVolunteersNotes.clinical_notes_display_id,
                 SmartMatchRelevantInfo.nct_id == nct_id,
-                SmartMatchRelevantInfo.eligibility_version_id == version_id,
+                SmartMatchRelevantInfo.version_id == version_id,
                 SmartMatchRelevantInfo.criteria_type == criteria_type,
                 SmartMatchRelevantInfo.criteria_id == criteria_id,
                 SmartMatchRelevantInfo.relevant_info_type == 'notes'
