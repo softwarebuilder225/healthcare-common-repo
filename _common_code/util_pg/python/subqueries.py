@@ -3,8 +3,8 @@ from sqlalchemy                         import text, desc, func, delete, and_, u
 
 from sqlalchemy_models.smart_match      import SmartMatchRelevantInfo
 
-from sqlalchemy_models.my_volunteers    import (MyVolunteersLabResults, MyVolunteersMedicalHistory, MyVolunteersPathologyReport, MyVolunteersMedications, MyVolunteersVitalSigns,
-                                                MyVolunteersDiagnosis, MyVolunteersNotes, MyVolunteersProblems, MyVolunteersProcedures, MyVolunteersConditions)
+from sqlalchemy_models.my_volunteers    import (MyVolunteersLabResults, MyVolunteersMedications, MyVolunteersVitalSigns,
+                                                MyVolunteersNotes, MyVolunteersProcedures, MyVolunteersConditions)
 
 
 
@@ -14,7 +14,7 @@ clinical_notes_subquery = (
         MyVolunteersNotes.volunteer_id,
         func.json_agg(
             func.json_build_object(
-                'clinical_notes_display_id' , MyVolunteersNotes.clinical_notes_display_id,
+                'clinical_notes_display_id' , MyVolunteersNotes.internal_id,
                 'clinical_notes_date'       , MyVolunteersNotes.clinical_notes_date,
                 'clinical_notes_text'       , MyVolunteersNotes.clinical_notes_text,
             )
@@ -67,36 +67,6 @@ lab_results_subquery = (
     .group_by(MyVolunteersLabResults.org_id, 
               MyVolunteersLabResults.volunteer_id)
     .alias('lb_results_agg')
-)
-
-medical_history_subquery = (
-    select(
-        MyVolunteersMedicalHistory.org_id,
-        MyVolunteersMedicalHistory.volunteer_id,
-        func.json_agg(
-            func.json_build_object(
-                'mh_name',         MyVolunteersMedicalHistory.mh_name,
-            )
-        ).label('mh_results')
-    )
-    .group_by(MyVolunteersMedicalHistory.org_id, 
-              MyVolunteersMedicalHistory.volunteer_id)
-    .alias('mh_results_agg')
-)
-
-pathology_report_subquery = (
-    select(
-        MyVolunteersPathologyReport.org_id,
-        MyVolunteersPathologyReport.volunteer_id,
-        func.json_agg(
-            func.json_build_object(
-                'par_name',         MyVolunteersPathologyReport.par_name,
-            )
-        ).label('par_results')
-    )
-    .group_by(MyVolunteersPathologyReport.org_id, 
-              MyVolunteersPathologyReport.volunteer_id)
-    .alias('par_results_agg')
 )
 
 
@@ -177,10 +147,10 @@ conditions_subquery = (
         MyVolunteersConditions.volunteer_id,
         func.json_agg(
             func.json_build_object(
-                'con_name'      , MyVolunteersConditions.con_name,
-                'con_start_date', MyVolunteersConditions.con_start_date,
-                'con_status'    , MyVolunteersConditions.con_status,
-                'con_type'      , MyVolunteersConditions.con_type,
+                'condition_name'       , MyVolunteersConditions.condition_name,
+                'condition_start_date' , MyVolunteersConditions.condition_start_date,
+                'condition_status'     , MyVolunteersConditions.condition_status,
+                'condition_category'   , MyVolunteersConditions.condition_category,
             )
         ).label('con_results')
     )
@@ -204,20 +174,4 @@ procedures_subquery = (
     .group_by(MyVolunteersProcedures.org_id, 
               MyVolunteersProcedures.volunteer_id)
     .alias('proc_results_agg')
-)
-
-
-problems_subquery = (
-    select(
-        MyVolunteersProblems.org_id,
-        MyVolunteersProblems.volunteer_id,
-        func.json_agg(
-            func.json_build_object(
-                'prob_name',         MyVolunteersProblems.prob_name,
-            )
-        ).label('prob_results')
-    )
-    .group_by(MyVolunteersProblems.org_id, 
-              MyVolunteersProblems.volunteer_id)
-    .alias('prob_results_agg')
 )
