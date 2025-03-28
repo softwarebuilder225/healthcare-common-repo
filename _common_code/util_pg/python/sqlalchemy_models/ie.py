@@ -1,10 +1,7 @@
-from sqlalchemy.orm                         import DeclarativeBase
-from sqlalchemy                             import Column, String, Index, Boolean, Integer, Numeric, UniqueConstraint, ARRAY, JSON, DateTime, func, Float
-from sqlalchemy.dialects                    import postgresql
+from sqlalchemy             import Column, String, Index, Boolean, Integer, Numeric, UniqueConstraint, ARRAY, JSON, DateTime, func, Float
+from sqlalchemy.dialects    import postgresql
 
-
-class Base(DeclarativeBase):
-    pass
+from .base import Base
 
 
 class QueryRegistry(Base):

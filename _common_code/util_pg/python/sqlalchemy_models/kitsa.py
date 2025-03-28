@@ -1,9 +1,6 @@
-from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy import Column, Integer, String, Boolean, Float, Date, UniqueConstraint, DateTime, func, ARRAY
 
-
-class Base(DeclarativeBase):
-    pass
+from .base import Base
 
 
 class KitsaStudies(Base):

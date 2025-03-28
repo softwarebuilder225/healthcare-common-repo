@@ -1,9 +1,6 @@
-from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy import Column, Integer, String, Index, ARRAY, UniqueConstraint
 
-
-class Base(DeclarativeBase):
-    pass
+from ..base import Base
 
 
 class PatientProfile(Base):
