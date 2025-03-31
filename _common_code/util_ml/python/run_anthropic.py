@@ -4,8 +4,7 @@ import anthropic
 
 from util_postgres import publish_error_message
 
-MODEL_ID                = "anthropic.claude-3-sonnet-20240229-v1:0"
-ANTHROPIC_MODEL_NAME    = "claude-3-5-sonnet-20240620"
+ANTHROPIC_MODEL_NAME    = "claude-3-7-sonnet-20250219"
 
 def invoke_model(anthropic_api_key: str, 
                  prompt: str) -> Optional[Dict]:
