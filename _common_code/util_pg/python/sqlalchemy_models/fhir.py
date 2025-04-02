@@ -293,6 +293,10 @@ class KitsaFhirObservationVitalSign(Base):
     value_quantity_code     = Column(String)
     value_quantity_value    = Column(String)
 
+    code_text                       = Column(String)
+    value_string                    = Column(String)
+    value_codeable_concept_coding   = Column(JSONB)
+
     other_info              = Column(JSONB)
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -324,6 +328,10 @@ class KitsaFhirObservationLabResult(Base):
     value_quantity_code     = Column(String)
     value_quantity_value    = Column(String)
     reference_range         = Column(String)
+
+    code_text                       = Column(String)
+    value_string                    = Column(String)
+    value_codeable_concept_coding   = Column(JSONB)
 
     other_info              = Column(JSONB)
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
