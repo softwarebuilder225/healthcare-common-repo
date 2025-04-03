@@ -6,17 +6,17 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy_models.smart_match import SmartMatchJobs
 
 
-async def upsert_smart_match_job(
+async def smart_match_job_status(
     session: AsyncSession,
     org_id: str,
     nct_id: str,
     version_id: int,
     job_id: int,
+    user_id: str,
     status_column: str,
     status_value: Dict[str, Any],
-    user_id: str,
     additional_values: Optional[Dict[str, Any]] = None,
-    auto_commit: bool = False,
+    auto_commit: bool = True,
 ):
     """
     Upsert a SmartMatchJobs record with status updates.
@@ -35,7 +35,7 @@ async def upsert_smart_match_job(
     Returns:
         Updated SmartMatchJobs instance
     """
-    now = datetime.utcnow()
+    now = datetime.now(tz=None)
 
     # Prepare base values for insert/update
     base_values = {
