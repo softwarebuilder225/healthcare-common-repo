@@ -142,6 +142,9 @@ lab_results_subquery = (
             )
         ).label('lb_results')
     )
+    .filter(
+       MyVolunteersLabResults.lb_name != '',
+    )
     .group_by(MyVolunteersLabResults.org_id, 
               MyVolunteersLabResults.volunteer_id)
     .alias('lb_results_agg')
@@ -160,6 +163,9 @@ medical_history_subquery = (
                 'mh_status'                 , MyVolunteersMedicalHistory.mh_status,
             )
         ).label('mh_results')
+    )
+    .filter(
+       MyVolunteersMedicalHistory.mh_name != '',
     )
     .group_by(MyVolunteersMedicalHistory.org_id, 
               MyVolunteersMedicalHistory.volunteer_id)
@@ -216,6 +222,9 @@ medications_subquery = (
             )
         ).label('med_results')
     )
+    .filter(
+       MyVolunteersMedications.med_name != '',
+    )
     .group_by(MyVolunteersMedications.org_id, 
               MyVolunteersMedications.volunteer_id)
     .alias('med_results_agg')
@@ -237,6 +246,9 @@ vital_signs_subquery = (
                 )
             ).label('vs_results')
     )
+    .filter(
+       MyVolunteersVitalSigns.vs_name != '',
+    )
     .group_by(MyVolunteersVitalSigns.org_id, 
               MyVolunteersVitalSigns.volunteer_id)
     .alias('vs_results_agg')
@@ -255,7 +267,10 @@ conditions_subquery = (
                 'condition_status'          , MyVolunteersConditions.condition_status,
                 'condition_category'        , MyVolunteersConditions.condition_category,
             )
-        ).label('condition_results')
+        ).label('con_results')
+    )
+    .filter(
+       MyVolunteersConditions.condition_name != '',
     )
     .group_by(MyVolunteersConditions.org_id, 
               MyVolunteersConditions.volunteer_id)
@@ -277,6 +292,9 @@ procedures_subquery = (
                 'proc_status'               , MyVolunteersProcedures.proc_status
             )
         ).label('proc_results')
+    )
+    .filter(
+       MyVolunteersProcedures.proc_name != '',
     )
     .group_by(MyVolunteersProcedures.org_id, 
               MyVolunteersProcedures.volunteer_id)
