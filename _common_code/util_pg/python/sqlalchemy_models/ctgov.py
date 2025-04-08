@@ -239,6 +239,8 @@ class TrialFinderDashboard(Base):
     brief_title         = Column(String)
     study_type          = Column(String)
     phase               = Column(String)
+    start_date          = Column(Date)
+    overall_status      = Column(String)
     lead_sponsor        = Column(String)
     conditions          = Column(ARRAY(String), server_default='{}')
     trial_identifier    = Column(ARRAY(String), server_default='{}')
