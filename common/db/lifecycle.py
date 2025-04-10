@@ -2,7 +2,7 @@
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
-from db.session import init_db_engine, dispose_engines, close_ssh_tunnel
+from common.db.session import init_db_engine, dispose_engines, close_ssh_tunnel
 
 # Set up logging
 logger = logging.getLogger(__name__)

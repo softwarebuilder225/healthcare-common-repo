@@ -7,7 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 
-from db.config import get_db_config, get_ssh_tunnel_config, GlobalCache
+from common.db.config import get_db_config, get_ssh_tunnel_config, GlobalCache
 
 # Set up logging
 logger = logging.getLogger(__name__)
