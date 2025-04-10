@@ -4,7 +4,7 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from datetime import datetime
 
-from models.base_class import Base  
+from common.models.base_class import Base  
 
 # User model
 class User(Base):
