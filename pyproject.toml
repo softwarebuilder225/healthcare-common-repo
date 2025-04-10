@@ -3,11 +3,7 @@ requires = ["setuptools", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "kitsa_common_code"
+name = "common"
 version = "1.0"
 description = "Common code for Kitsa projects"
 authors = [{name = "Kitsa Team"}]
-
-
-[tool.setuptools]
-packages = ["kitsa_common_code"]
