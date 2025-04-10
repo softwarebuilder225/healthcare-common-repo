@@ -7,3 +7,7 @@ name = "kitsa_common_code"
 version = "1.0"
 description = "Common code for Kitsa projects"
 authors = [{name = "Kitsa Team"}]
+
+
+[tool.setuptools]
+packages = ["kitsa_common_code"]
