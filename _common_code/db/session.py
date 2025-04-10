@@ -1,0 +1,166 @@
+# app/db/session.py
+import os
+import logging
+from typing import Optional, Dict, Any
+
+from sqlalchemy import create_engine
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+from sqlalchemy.orm import sessionmaker
+
+from db.config import get_db_config, get_ssh_tunnel_config, GlobalCache
+
+# Set up logging
+logger = logging.getLogger(__name__)
+
+# Global variables
+_engine = None
+_async_engine = None
+_async_session_factory = None
+_ssh_tunnel = None
+
+
+def get_connection_url(config: Dict[str, str], is_async: bool = True, use_tunnel: bool = False) -> str:
+    """Generate database connection URL"""
+    dialect = "postgresql+asyncpg" if is_async else "postgresql"
+    
+    if use_tunnel:
+        # When using SSH tunnel, connect to localhost
+        host = "localhost" 
+        port = "5433"  # Fixed port for SSH tunnel
+    else:
+        host = config["host"]
+        port = config["port"]
+    
+    return f"{dialect}://{config['username']}:{config['password']}@{host}:{port}/{config['database']}"
+
+
+def setup_ssh_tunnel() -> Optional[Any]:
+    """Set up SSH tunnel for local development"""
+    global _ssh_tunnel
+    
+    # Only set up SSH tunnel if explicitly requested
+    if os.getenv("USE_SSH_TUNNEL") != "True":
+        return None
+    
+    if _ssh_tunnel is not None and _ssh_tunnel.is_active:
+        return _ssh_tunnel
+    
+    try:
+        from sshtunnel import SSHTunnelForwarder
+    except ImportError:
+        logger.error("SSH tunnel package not available. Install with: pip install sshtunnel")
+        return None
+    
+    try:
+        # Get SSH tunnel configuration
+        ssh_config = get_ssh_tunnel_config()
+        
+        if not ssh_config:
+            logger.error("Failed to get SSH tunnel configuration")
+            return None
+        
+        # Create SSH tunnel
+        _ssh_tunnel = SSHTunnelForwarder(
+            (ssh_config["ssh_host"], 22),
+            ssh_username=ssh_config["ssh_username"],
+            ssh_pkey=ssh_config["ssh_key_path"],
+            remote_bind_address=(ssh_config["remote_host"], ssh_config["remote_port"]),
+            local_bind_address=("localhost", int(ssh_config.get("local_port", 5433)))
+        )
+        
+        # Start SSH tunnel
+        _ssh_tunnel.start()
+        
+        logger.info(f"SSH tunnel established on port {_ssh_tunnel.local_bind_port}")
+        return _ssh_tunnel
+    
+    except Exception as e:
+        logger.error(f"Failed to set up SSH tunnel: {str(e)}")
+        return None
+
+
+def init_db_engine() -> None:
+    """Initialize database engines for async connections"""
+    global _engine, _async_engine, _async_session_factory
+    
+    # Only initialize if engines don't exist
+    if _async_engine is not None and _async_session_factory is not None:
+        return
+    
+    # Determine if we need to use SSH tunnel
+    use_tunnel = os.getenv("USE_SSH_TUNNEL") == "True"
+    if use_tunnel:
+        setup_ssh_tunnel()
+    
+    # Get database configuration
+    db_config = get_db_config()
+    
+    try:
+        # Create asynchronous engine with production-optimized settings
+        async_url = get_connection_url(db_config, is_async=True, use_tunnel=use_tunnel)
+        _async_engine = create_async_engine(
+            async_url,
+            **GlobalCache.DB_POOL_CONFIG,
+            echo=False
+        )
+        
+        # Create session factory
+        _async_session_factory = sessionmaker(
+            class_=AsyncSession,
+            autocommit=False,
+            autoflush=False,
+            bind=_async_engine,
+            expire_on_commit=False
+        )
+        
+        logger.info("Database engine and session factory initialized successfully")
+    
+    except Exception as e:
+        logger.error(f"Failed to initialize database engine: {str(e)}")
+        raise
+
+
+async def get_async_db() -> AsyncSession:
+    """Get asynchronous database session for FastAPI dependency injection"""
+    # Initialize database engine if not already initialized
+    if _async_engine is None or _async_session_factory is None:
+        init_db_engine()
+    
+    # Create async database session
+    db = _async_session_factory()
+    try:
+        yield db
+    finally:
+        await db.close()
+
+
+def close_ssh_tunnel() -> None:
+    """Close SSH tunnel if active"""
+    global _ssh_tunnel
+    
+    if _ssh_tunnel is not None and _ssh_tunnel.is_active:
+        try:
+            _ssh_tunnel.stop()
+            _ssh_tunnel = None
+            logger.info("SSH tunnel closed successfully")
+        except Exception as e:
+            logger.error(f"Failed to close SSH tunnel: {str(e)}")
+
+
+def dispose_engines() -> None:
+    """Dispose database engines"""
+    global _engine, _async_engine, _async_session_factory
+    
+    try:
+        # Dispose asynchronous engine
+        if _async_engine is not None:
+            _async_engine.dispose()
+            _async_engine = None
+        
+        # Reset session factory
+        _async_session_factory = None
+        
+        logger.info("Database engine disposed successfully")
+    
+    except Exception as e:
+        logger.error(f"Failed to dispose database engine: {str(e)}")
