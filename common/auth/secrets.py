@@ -4,7 +4,7 @@ from typing import Dict, Optional, Tuple
 import boto3
 from botocore.exceptions import ClientError
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -27,7 +27,7 @@ def get_jwt_keys(project_name: str, stage: str) -> Dict[str, str]:
     cache_key = f"jwt_{secret_name}"
     
     # Check if we have a cached value that hasn't expired
-    current_time = datetime.now()
+    current_time = datetime.now(timezone.utc)
     if (cache_key in _jwt_keys_cache and 
             cache_key in _cache_expiry and 
             current_time < _cache_expiry[cache_key]):

@@ -1,0 +1,206 @@
+import boto3
+import logging
+import os
+from botocore.exceptions import ClientError
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+from typing import Optional, Dict, Any, List
+
+logger = logging.getLogger(__name__)
+
+class EmailService:
+    def __init__(self, region_name: Optional[str] = None):
+        """
+        Initialize the SES client
+        
+        Args:
+            region_name: AWS region for SES. If None, uses the default region or environment variable.
+        """
+        self.region_name        = region_name or os.environ.get('ENV_REGION', 'us-east-1')
+        self.ses_client         = boto3.client('ses', region_name=self.region_name)
+        self.default_sender     = os.environ.get('DEFAULT_EMAIL_SENDER', 'notify@kitsa.ai')
+        
+    def send_email(
+        self,
+        to_addresses: List[str],
+        subject: str,
+        text_body: str,
+        html_body: Optional[str] = None,
+        from_address: Optional[str] = None,
+        reply_to: Optional[List[str]] = None,
+        cc_addresses: Optional[List[str]] = None,
+        bcc_addresses: Optional[List[str]] = None
+    ) -> Dict[str, Any]:
+        """
+        Send an email via AWS SES
+        
+        Args:
+            to_addresses: List of recipient email addresses
+            subject: Email subject
+            text_body: Plain text email body
+            html_body: HTML formatted email body (optional)
+            from_address: Sender email address (defaults to notify@kitsa.ai)
+            reply_to: Reply-to email addresses
+            cc_addresses: CC recipient email addresses
+            bcc_addresses: BCC recipient email addresses
+            
+        Returns:
+            SES response object
+        
+        Raises:
+            ClientError: If there's an error sending the email
+        """
+        if not to_addresses:
+            raise ValueError("Recipient email address is required")
+        
+        # Use default sender if not specified
+        sender = from_address or self.default_sender
+        
+        # Create message container
+        msg = MIMEMultipart('alternative')
+        msg['Subject'] = subject
+        msg['From'] = sender
+        msg['To'] = ', '.join(to_addresses)
+        
+        if cc_addresses:
+            msg['CC'] = ', '.join(cc_addresses)
+            
+        if reply_to:
+            msg['Reply-To'] = ', '.join(reply_to)
+        
+        # Attach parts
+        msg.attach(MIMEText(text_body, 'plain'))
+        if html_body:
+            msg.attach(MIMEText(html_body, 'html'))
+        
+        try:
+            # Create email parameters for SES
+            destinations = {
+                'ToAddresses': to_addresses
+            }
+            
+            if cc_addresses:
+                destinations['CcAddresses'] = cc_addresses
+                
+            if bcc_addresses:
+                destinations['BccAddresses'] = bcc_addresses
+            
+
+            # Send the email via SES
+            response = self.ses_client.send_raw_email(
+                Source=sender,
+                Destinations=to_addresses + (cc_addresses or []) + (bcc_addresses or []),
+                RawMessage={'Data': msg.as_string()}
+            )
+            
+            logger.info(f"Email sent! Message ID: {response['MessageId']}")
+            return response
+            
+        except ClientError as e:
+            logger.error(f"Error sending email: {e}")
+            raise
+
+    def send_verification_email(self, email: str, token: str, base_url: Optional[str] = None) -> Dict[str, Any]:
+        """
+        Send a verification email with a verification link
+        
+        Args:
+            email: Recipient email address
+            token: Verification token
+            base_url: Base URL for the verification link (defaults to environment variable)
+            
+        Returns:
+            SES response object
+        """
+        # Get front-end URL from environment variable
+        frontend_base_url = base_url or os.environ.get('FRONTEND_URL', 'https://kitsa.com')
+        
+        # Build verification URL
+        verification_url = f"{frontend_base_url}/verify-email?email={email}&token={token}"
+        
+        subject = "Verify your email address for Kitsa"
+        
+        text_body = f"""
+Hello,
+
+Thank you for registering with Kitsa. Please verify your email address by clicking the link below:
+
+{verification_url}
+
+If you did not create an account, you can safely ignore this email.
+
+Best regards,
+The Kitsa Team
+        """
+        
+        html_body = f"""
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Verify Your Email</title>
+    <style>
+        body {{
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }}
+        .button {{
+            display: inline-block;
+            padding: 10px 20px;
+            background-color: #2c80b1;
+            color: white !important;
+            text-decoration: none;
+            border-radius: 4px;
+            margin: 20px 0;
+            font-weight: bold;
+        }}
+        /* Ensure link in button is white */
+        a.button, a.button:link, a.button:visited, a.button:hover, a.button:active {{
+            color: white !important;
+            text-decoration: none;
+        }}
+        .footer {{
+            margin-top: 30px;
+            font-size: 12px;
+            color: #777;
+        }}
+    </style>
+</head>
+<body>
+    <h2>Verify Your Email Address</h2>
+    <p>Thank you for registering with Kitsa. To complete your registration, please verify your email address:</p>
+    
+    <!-- Changed from <a href="..." class="button"> to use a more reliable approach for email clients -->
+    <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin: 20px 0;">
+        <tr>
+            <td align="center" style="border-radius: 4px;" bgcolor="#2c80b1">
+                <a href="{verification_url}" target="_blank" style="display: inline-block; padding: 10px 20px; font-family: Arial, sans-serif; font-size: 16px; color: #ffffff; text-decoration: none; border-radius: 4px;">
+                    Verify Email Address
+                </a>
+            </td>
+        </tr>
+    </table>
+    
+    <p>If the button doesn't work, you can copy and paste the following link into your browser:</p>
+    <p><a href="{verification_url}">{verification_url}</a></p>
+    
+    <p>Please note that this link will expire in 24 hours.</p>
+    <p>If you did not create an account, you can safely ignore this email.</p>
+    
+    <div class="footer">
+        <p>Best regards,<br>The Kitsa Team</p>
+    </div>
+</body>
+</html>
+        """
+        
+        return self.send_email(
+            to_addresses=[email],
+            subject=subject,
+            text_body=text_body,
+            html_body=html_body
+        )
