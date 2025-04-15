@@ -19,7 +19,6 @@ def get_project_and_stage():
 
 def create_access_token(
     data: Dict[str, Any], 
-    expires_delta: Optional[timedelta] = None,
     algorithm: str = "HS256"
 ) -> Tuple[str, datetime]:
     """
@@ -38,24 +37,14 @@ def create_access_token(
     
     to_encode = data.copy()
     
-    # Set expiration
-    if expires_delta:
-        expire = datetime.now(timezone.utc) + expires_delta
-    else:
-        # Try to get from settings if available
-        try:
 
-            settings = get_settings()
-            # Get setting in minutes and convert to timedelta
-            if hasattr(settings, 'ACCESS_TOKEN_EXPIRE_MINUTES'):
-                expire_minutes = settings.ACCESS_TOKEN_EXPIRE_MINUTES
-                expire = datetime.now(timezone.utc) + timedelta(minutes=expire_minutes)
-            else:
-                # Default to 7 days
-                expire = datetime.now(timezone.utc) + timedelta(days=7)
-        except (ImportError, AttributeError):
-            # Default to 7 days if settings unavailable
-            expire = datetime.now(timezone.utc) + timedelta(days=7)
+    settings = get_settings()
+    if hasattr(settings, 'ACCESS_TOKEN_EXPIRE_MINUTES'):
+        expire_minutes = settings.ACCESS_TOKEN_EXPIRE_MINUTES
+        expire = datetime.now(timezone.utc) + timedelta(minutes=expire_minutes)
+    else:
+        # Default to 7 days
+        expire = datetime.now(timezone.utc) + timedelta(days=7)
     
     to_encode.update({"exp": expire})
     
