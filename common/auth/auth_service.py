@@ -36,21 +36,47 @@ async def create_user(
     password: Optional[str] = None, 
     name: Optional[str] = None,
     image: Optional[str] = None,
-    email_verified_dt: Optional[datetime] = None
-) -> User:
-    """Create a new user asynchronously"""
-    is_verified = email_verified_dt is not None
+    is_email_verified: bool = False
+) -> Optional[User]:
+    """
+    Create a new user asynchronously
+    
+    Args:
+        db: Database session
+        email: User's email (will be normalized to lowercase)
+        password: Hashed password
+        name: User's display name
+        image: User's profile image URL
+        is_email_verified: Whether the email is verified
+        
+    Returns:
+        Created user or None if email already exists
+    """
+    normalized_email = normalize_email(email)
+    
+    # Check if user already exists
+    existing_user = await get_user_by_email(db, normalized_email)
+    if existing_user:
+        logger.info(f"User with email {normalized_email} already exists")
+        return None
+    
+    # Set email_verified_dt automatically based on is_email_verified
+    email_verified_dt = datetime.now(timezone.utc) if is_email_verified else None
+    
     user = User(
-        email=email,
+        email=normalized_email,
         password=password,
         name=name,
         image=image,
-        email_verified_dt=email_verified_dt,
-        is_email_verified=is_verified
+        is_email_verified=is_email_verified,
+        email_verified_dt=email_verified_dt
     )
+    
     db.add(user)
     await db.commit()
     await db.refresh(user)
+    
+    logger.info(f"Created new user: {user.id}, email: {normalized_email}")
     return user
 
 
@@ -116,7 +142,7 @@ async def link_oauth_account(
         existing_account.scope = scope
         existing_account.id_token = id_token
         existing_account.session_state = session_state
-        existing_account.updated_at = datetime.utcnow()
+        existing_account.updated_at = datetime.now(timezone.utc)
         
         await db.commit()
         await db.refresh(existing_account)
@@ -167,7 +193,7 @@ async def get_session(db: AsyncSession, session_token: str) -> Optional[UserSess
         select(UserSession).filter(
             and_(
                 UserSession.session_token == session_token,
-                UserSession.expires > datetime.utcnow()
+                UserSession.expires > datetime.now(timezone.utc)
             )
         )
     )
@@ -177,7 +203,7 @@ async def get_session(db: AsyncSession, session_token: str) -> Optional[UserSess
 async def verify_session(db: AsyncSession, session_token: str) -> Optional[UserSession]:
     """Verify a session is valid asynchronously"""
     session = await get_session(db, session_token)
-    if not session or session.expires < datetime.utcnow():
+    if not session or session.expires < datetime.now(timezone.utc):
         return None
     return session
 
@@ -240,93 +266,48 @@ async def create_verification_token(
     return db_token
 
 
-async def verify_email(db: AsyncSession, email: str, token: str) -> bool:
-    """Verify an email with a token asynchronously"""
+async def verify_email_create_user(db: AsyncSession, email: str, token: str) -> Optional[User]:
+    normalized_email = normalize_email(email)
+    logger.info(f"Verifying email for {normalized_email} with token {token}")
+
     # Find the verification token
     result = await db.execute(
         select(VerificationToken).filter(
             and_(
-                VerificationToken.identifier == email,
+                VerificationToken.identifier == normalized_email,
                 VerificationToken.token == token,
-                VerificationToken.expires > datetime.utcnow()
-            )
-        )
-    )
-    verification = result.scalars().first()
-    
-    if not verification:
-        return False
-    
-    # Update user's email_verified_dt status
-    user = await get_user_by_email(db, email)
-    if not user:
-        return False
-    
-    user.email_verified_dt = datetime.now(timezone.utc)
-    user.is_email_verified = True
-    await db.commit()
-    
-    # Delete the verification token
-    await db.delete(verification)
-    await db.commit()
-    
-    return True
-
-
-async def create_user_from_verification(db: AsyncSession, email: str, token: str) -> Optional[User]:
-    """
-    Create a user after email verification
-    
-    Args:
-        db: Database session
-        email: Verified email address
-        token: Verification token
-        
-    Returns:
-        Created user or None if verification fails
-    """
-    # Find the verification token
-    result = await db.execute(
-        select(VerificationToken).filter(
-            and_(
-                VerificationToken.identifier == email,
-                VerificationToken.token == token,
-                VerificationToken.expires > datetime.utcnow()
+                VerificationToken.expires > datetime.now(timezone.utc)
             )
         )
     )
     verification = result.scalars().first()
     
     if not verification or not verification.user_data:
+        logger.warning(f"Invalid or expired token for {normalized_email}")
         return None
     
-    # Check if user with this email already exists
-    existing_user = await get_user_by_email(db, email)
-    if existing_user:
-        # Delete the verification token
-        await db.delete(verification)
-        await db.commit()
-        return None
+    logger.info(f"Token is valid. Processing verification...")
     
     # Get stored user data
     user_data = verification.user_data
     
-    # Create the user with verified email
-    now = datetime.utcnow()
-    user = User(
-        email=email,
+    # Create user - create_user will handle checking if user already exists
+    user = await create_user(
+        db=db,
+        email=normalized_email,
         password=user_data.get("password"),
         name=user_data.get("name"),
-        is_email_verified=True,
-        email_verified_dt=now
+        is_email_verified=True  # Set this to True since we're verifying the email
     )
-    db.add(user)
-    await db.commit()
-    await db.refresh(user)
     
-    # Delete the verification token
+    # Delete the verification token regardless of whether user was created
     await db.delete(verification)
     await db.commit()
+    
+    if not user:
+        logger.info(f"User with email {normalized_email} already exists")
+    else:
+        logger.info(f"Created verified user: {user.id}, email: {normalized_email}")
     
     return user
 

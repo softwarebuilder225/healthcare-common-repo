@@ -33,18 +33,7 @@ def get_jwt_keys(project_name: str, stage: str) -> Dict[str, str]:
             current_time < _cache_expiry[cache_key]):
         logger.info(f"Using cached JWT keys for {secret_name}")
         return _jwt_keys_cache[cache_key]
-
-    # Default values in case secrets manager is not accessible
-    default_keys = {
-        "key": os.environ.get("JWT_SECRET_KEY", "LOCAL_JWT_SECRET_KEY"),
-        "previous_key": os.environ.get("JWT_PREVIOUS_SECRET_KEY", "")
-    }
-    
-    # Only use environment variables if explicitly told not to fetch from AWS
-    if os.environ.get("USE_LOCAL_SECRETS") == "true":
-        logger.info(f"Using local environment variables for JWT keys")
-        return default_keys
-    
+        
     try:
 
         # Create a Secrets Manager client
@@ -60,11 +49,11 @@ def get_jwt_keys(project_name: str, stage: str) -> Dict[str, str]:
             
             # Validate the structure
             if not isinstance(jwt_keys, dict) or 'key' not in jwt_keys:
-                logger.warning(f"Invalid JWT key format in secret {secret_name}, using defaults")
-                jwt_keys = default_keys
+                logger.warning(f"Invalid JWT key format in secret {secret_name}")
+                
         else:
-            logger.warning(f"No string value in secret {secret_name}, using defaults")
-            jwt_keys = default_keys
+            logger.warning(f"No string value in secret {secret_name}")
+            
             
         # Cache the result with expiration
         _jwt_keys_cache[cache_key] = jwt_keys
@@ -74,4 +63,4 @@ def get_jwt_keys(project_name: str, stage: str) -> Dict[str, str]:
         
     except ClientError as e:
         logger.error(f"Error retrieving JWT keys from AWS Secrets Manager: {e}")
-        return default_keys
+        return

@@ -1,14 +1,20 @@
 import jwt
 from datetime import datetime, timedelta, timezone
+import logging
 from typing import Dict, Optional, Tuple, Any
 
-from common.auth.secrets import get_jwt_keys
+from common.auth.secrets            import get_jwt_keys
+from common.utils.config_settings   import get_settings
+
+logger = logging.getLogger(__name__)
 
 def get_project_and_stage():
-    """Get project name and stage from environment variables"""
-    import os
-    project_name    = os.environ.get('PROJECT_NAME', 'kitsa')
-    stage           = os.environ.get('STAGE', 'dev')
+    """Get project name and stage from settings or environment variables"""
+
+    settings        = get_settings()
+    project_name    = settings.PROJECT_NAME
+    stage           = settings.STAGE
+    
     return project_name, stage
 
 def create_access_token(
@@ -28,7 +34,7 @@ def create_access_token(
         Tuple of (token string, expiration datetime)
     """
     project_name, stage = get_project_and_stage()
-    jwt_keys            = get_jwt_keys(project_name, stage)
+    jwt_keys = get_jwt_keys(project_name, stage)
     
     to_encode = data.copy()
     
@@ -36,8 +42,20 @@ def create_access_token(
     if expires_delta:
         expire = datetime.now(timezone.utc) + expires_delta
     else:
-        # Default to 7 days
-        expire = datetime.now(timezone.utc) + timedelta(days=7)
+        # Try to get from settings if available
+        try:
+
+            settings = get_settings()
+            # Get setting in minutes and convert to timedelta
+            if hasattr(settings, 'ACCESS_TOKEN_EXPIRE_MINUTES'):
+                expire_minutes = settings.ACCESS_TOKEN_EXPIRE_MINUTES
+                expire = datetime.now(timezone.utc) + timedelta(minutes=expire_minutes)
+            else:
+                # Default to 7 days
+                expire = datetime.now(timezone.utc) + timedelta(days=7)
+        except (ImportError, AttributeError):
+            # Default to 7 days if settings unavailable
+            expire = datetime.now(timezone.utc) + timedelta(days=7)
     
     to_encode.update({"exp": expire})
     
