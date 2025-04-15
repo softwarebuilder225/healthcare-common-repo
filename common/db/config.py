@@ -22,7 +22,7 @@ import botocore
 
 # Set up logging
 logger = logging.getLogger(__name__)
-logging.basicConfig(level=(logging.DEBUG if os.getenv('DEBUG') == 'True' else logging.INFO))
+logging.basicConfig(level=(logging.INFO if os.getenv('DEBUG') == 'True' else logging.INFO))
 
 # Global cache for parameters and secrets
 class GlobalCache:

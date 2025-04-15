@@ -1,5 +1,5 @@
 import jwt
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional, Tuple, Any
 
 from common.auth.secrets import get_jwt_keys
@@ -34,10 +34,10 @@ def create_access_token(
     
     # Set expiration
     if expires_delta:
-        expire = datetime.now() + expires_delta
+        expire = datetime.now(timezone.utc) + expires_delta
     else:
         # Default to 7 days
-        expire = datetime.now() + timedelta(days=7)
+        expire = datetime.now(timezone.utc) + timedelta(days=7)
     
     to_encode.update({"exp": expire})
     
