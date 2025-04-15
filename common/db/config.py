@@ -5,24 +5,17 @@ import logging
 from typing import Dict, Any, Optional
 from pathlib import Path
 
-if os.environ.get("ENVIRONMENT", "").lower() != "server":
-    try:
-        from dotenv import load_dotenv
-        # Load environment variables from .env file
-        env_path = Path('.') / '.env'
-        if env_path.exists():
-            load_dotenv(dotenv_path=env_path)
-    except ImportError:
-        logging.warning("python-dotenv not installed. Environment variables must be set manually.")
-else:
-    logging.info("Running in server environment. Skipping dotenv loading.")
+# Set up logging
+logger = logging.getLogger(__name__)
+
+# Import settings from config_settings
+try:
+    from common.utils.config_settings import get_settings
+except ImportError:
+    logger.warning("Could not import settings from config_setings")
 
 import boto3
 import botocore
-
-# Set up logging
-logger = logging.getLogger(__name__)
-logging.basicConfig(level=(logging.INFO if os.getenv('DEBUG') == 'True' else logging.INFO))
 
 # Global cache for parameters and secrets
 class GlobalCache:
@@ -41,13 +34,26 @@ class GlobalCache:
     }
 
 def get_environment_variables() -> Dict[str, Any]:
-    """Get basic environment variables"""
-    return {
-        'env_region'    : os.getenv("ENV_REGION", "us-east-1"),
-        'project_name'  : os.getenv("PROJECT_NAME", "kitsa"),
-        'stage'         : os.getenv("STAGE", "dev"),
-        'type'          : os.getenv("TYPE")
-    }
+    """
+    Get environment variables, preferring settings object if available
+    """
+    if get_settings:
+        try:
+            settings = get_settings()
+            return {
+                'env_region': settings.ENV_REGION,
+                'project_name': settings.PROJECT_NAME,
+                'stage': settings.STAGE,
+                'type': settings.TYPE,
+                'run_local': settings.RUN_LOCAL
+            }
+        except Exception as e:
+            logger.warning(f"Failed to get settings from config_setting: {e}")
+    
+    else:
+        logger.warning("Settings object not available")
+
+    return
 
 def get_boto3_client(service_name: str, region: Optional[str] = None) -> Any:
     """Get cached boto3 client"""
@@ -96,10 +102,14 @@ def get_secret_value(secret_arn: str) -> Dict[str, Any]:
         raise
 
 def get_db_config() -> Dict[str, str]:
-    """Get database configuration from AWS Parameter Store and Secrets Manager"""
+    """
+    Get database configuration from AWS Parameter Store and Secrets Manager
+    or local configuration for development
+    """
+    env_vars = get_environment_variables()
+            
     try:
-        # Get environment variables
-        env_vars = get_environment_variables()
+        # Regular AWS-based configuration
         project_name = env_vars['project_name']
         stage = env_vars['stage']
         type = env_vars['type']
@@ -115,24 +125,32 @@ def get_db_config() -> Dict[str, str]:
         
         # Return database configuration
         return {
-            'username'  : secret['username'],
-            'password'  : secret['password'],
-            'host'      : rds_pg_proxy_endpoint,
-            'port'      : '5432',
-            'database'  : secret['dbname']
+            'username': secret['username'],
+            'password': secret['password'],
+            'host': rds_pg_proxy_endpoint,
+            'port': '5432',
+            'database': secret['dbname']
         }
     except Exception as e:
         logger.error(f"Failed to get database configuration: {str(e)}")
         raise
 
 def get_ssh_tunnel_config() -> Dict[str, str]:
-    """Get SSH tunnel configuration for connecting to database"""
+    """
+    Get SSH tunnel configuration for connecting to database
+    """
+    env_vars = get_environment_variables()
+    
+    # Only enable SSH tunnel if RUN_LOCAL is true
+    if not env_vars.get('run_local', False):
+        logger.info("SSH tunnel disabled - not running locally")
+        return None
+    
     try:
         # Get environment variables
-        env_vars        = get_environment_variables()
-        project_name    = env_vars['project_name']
-        stage           = env_vars['stage']
-        type            = env_vars['type']
+        project_name = env_vars['project_name']
+        stage = env_vars['stage']
+        type = env_vars['type']
         
         # Get SSH key filename
         ssh_key_filename = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_pem_file')
@@ -154,12 +172,12 @@ def get_ssh_tunnel_config() -> Dict[str, str]:
         
         # Return SSH tunnel configuration
         return {
-            'ssh_host'      : ssh_host,
-            'ssh_username'  : ssh_username,
-            'ssh_key_path'  : ssh_key_path,
-            'remote_host'   : rds_pg_proxy_endpoint,
-            'remote_port'   : 5432,
-            'local_port'    : 5433  # Use different port to avoid conflicts
+            'ssh_host': ssh_host,
+            'ssh_username': ssh_username,
+            'ssh_key_path': ssh_key_path,
+            'remote_host': rds_pg_proxy_endpoint,
+            'remote_port': 5432,
+            'local_port': 5433  # Use different port to avoid conflicts
         }
     except Exception as e:
         logger.error(f"Failed to get SSH tunnel configuration: {str(e)}")

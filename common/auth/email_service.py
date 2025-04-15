@@ -6,19 +6,25 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Optional, Dict, Any, List
 
+from common.utils.config_settings import get_settings
+
 logger = logging.getLogger(__name__)
 
+
 class EmailService:
-    def __init__(self, region_name: Optional[str] = None):
+    def __init__(self):
         """
         Initialize the SES client
         
         Args:
             region_name: AWS region for SES. If None, uses the default region or environment variable.
         """
-        self.region_name        = region_name or os.environ.get('ENV_REGION', 'us-east-1')
-        self.ses_client         = boto3.client('ses', region_name=self.region_name)
-        self.default_sender     = os.environ.get('DEFAULT_EMAIL_SENDER', 'notify@kitsa.ai')
+        settings = get_settings()
+
+        self.frontend_url   = settings.FRONTEND_URL
+        self.default_sender = settings.DEFAULT_EMAIL_SENDER
+        self.region_name    = settings.ENV_REGION        
+        self.ses_client     = boto3.client('ses', region_name=self.region_name)
         
     def send_email(
         self,
@@ -100,7 +106,7 @@ class EmailService:
             logger.error(f"Error sending email: {e}")
             raise
 
-    def send_verification_email(self, email: str, token: str, base_url: Optional[str] = None) -> Dict[str, Any]:
+    def send_verification_email(self, email: str, token: str) -> Dict[str, Any]:
         """
         Send a verification email with a verification link
         
@@ -112,11 +118,12 @@ class EmailService:
         Returns:
             SES response object
         """
-        # Get front-end URL from environment variable
-        frontend_base_url = base_url or os.environ.get('FRONTEND_URL', 'https://kitsa.com')
+        
+        # Log the URL being used
+        logger.info(f"Sending verification email with URL: {self.frontend_url}")
         
         # Build verification URL
-        verification_url = f"{frontend_base_url}/verify-email?email={email}&token={token}"
+        verification_url = f"{self.frontend_url}/auth/verify-email?email={email}&token={token}"
         
         subject = "Verify your email address for Kitsa"
         

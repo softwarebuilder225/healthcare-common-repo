@@ -7,7 +7,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 
-from common.db.config import get_db_config, get_ssh_tunnel_config, GlobalCache
+from common.db.config             import get_db_config, get_ssh_tunnel_config, GlobalCache
+from common.utils.config_settings import get_settings
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -38,11 +39,9 @@ def setup_ssh_tunnel() -> Optional[Any]:
     """Set up SSH tunnel for local development"""
     global _ssh_tunnel
     
-    # Only set up SSH tunnel if explicitly requested
-    if os.getenv("USE_SSH_TUNNEL") != "True":
-        return None
     
     if _ssh_tunnel is not None and _ssh_tunnel.is_active:
+        logger.info("Using existing SSH tunnel")
         return _ssh_tunnel
     
     try:
@@ -87,9 +86,13 @@ def init_db_engine() -> None:
     if _async_engine is not None and _async_session_factory is not None:
         return
     
+    # Use settings instead of direct environment variables
+    settings = get_settings()
+    
     # Determine if we need to use SSH tunnel
-    use_tunnel = os.getenv("USE_SSH_TUNNEL") == "True"
+    use_tunnel = settings.USE_SSH_TUNNEL
     if use_tunnel:
+        logger.info("Using SSH tunnel for database connection")
         setup_ssh_tunnel()
     
     # Get database configuration
