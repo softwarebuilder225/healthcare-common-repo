@@ -20,6 +20,7 @@ class IESource(Base):
     query_registered_yn         = Column(Boolean)
     query_dnf_yn                = Column(Boolean)
     criteria_final_yn           = Column(Boolean)
+    interim_yn                  = Column(Boolean)
     status                      = Column(postgresql.JSONB, server_default='{}')
 
     criteria                    = Column(String)
