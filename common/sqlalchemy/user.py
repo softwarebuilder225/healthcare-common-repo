@@ -107,3 +107,19 @@ class VerificationToken(Base):
                         onupdate=lambda: datetime.now(timezone.utc), nullable=False)
     
     user        = relationship("User", back_populates="verification_tokens")
+
+
+
+# OAuth state tokens model for CSRF protection
+class OAuthState(Base):
+    __tablename__ = "oauth_state"
+    __table_args__  = (
+        UniqueConstraint('state', name='uq_users_oauth_state'),
+        {'schema': 'users'}
+    )
+
+    id              = Column(BigInteger                 , primary_key=True , autoincrement=True)
+    state           = Column(String(64)                 , nullable=False)
+    provider        = Column(String(50)                 , nullable=False)
+    redirect_uri    = Column(String(512)                , nullable=False)
+    expires         = Column(DateTime(timezone=True)    , nullable=False)
