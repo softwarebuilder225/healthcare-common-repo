@@ -583,3 +583,24 @@ class MyVolunteersAllergyIntolerance(Base):
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
     
+
+class MyVolunteersQueries(Base):
+    __tablename__ = 'my_volunteers_queries'
+    __table_args__ = (UniqueConstraint('org_id', name='uq_my_volunteers_queries'), {'schema': 'patschema'})
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                      = Column(String, nullable=False)
+    query_title                 = Column(String)
+    query                       = Column(JSONB, server_default='{}')
+
+    notes                       = Column(String)
+    tags                        = Column(ARRAY(String), server_default='{}')
+    additional_info             = Column(JSONB, server_default='{}')
+
+    # Metadata
+    last_updated_user_id        = Column(String)
+    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
