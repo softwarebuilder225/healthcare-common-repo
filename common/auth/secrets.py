@@ -5,6 +5,7 @@ import boto3
 from botocore.exceptions import ClientError
 import logging
 from datetime import datetime, timedelta, timezone
+from common.utils.config_settings import get_settings
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -38,7 +39,8 @@ def get_jwt_keys(project_name: str, stage: str) -> Dict[str, str]:
 
         # Create a Secrets Manager client
         logger.info(f"Fetching JWT keys from AWS Secrets Manager: {secret_name}")
-        session = boto3.session.Session()
+        settings = get_settings()
+        session = boto3.session.Session(region_name=settings.ENV_REGION)
         client = session.client(service_name='secretsmanager')
         
         # Get the secret value
