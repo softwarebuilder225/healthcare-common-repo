@@ -1,6 +1,7 @@
 import boto3
 import logging
 import os
+import urllib.parse
 from botocore.exceptions import ClientError
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -113,7 +114,6 @@ class EmailService:
         Args:
             email: Recipient email address
             token: Verification token
-            base_url: Base URL for the verification link (defaults to environment variable)
             
         Returns:
             SES response object
@@ -122,8 +122,10 @@ class EmailService:
         # Log the URL being used
         logger.info(f"Sending verification email with URL: {self.frontend_url}")
         
-        # Build verification URL
-        verification_url = f"{self.frontend_url}/auth/verify-email?email={email}&token={token}"
+        # Build verification URL with properly encoded email
+        encoded_email = urllib.parse.quote(email)
+        encoded_token = urllib.parse.quote(token)
+        verification_url = f"{self.frontend_url}/auth/verify-email?email={encoded_email}&token={encoded_token}"
         
         subject = "Verify your email address for Kitsa"
         
