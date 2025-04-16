@@ -8,6 +8,7 @@ from typing import Optional
 
 from common.sqlalchemy.user import User, Account, Session as UserSession, VerificationToken
 from common.utils.utils_email import normalize_email
+from common.sqlalchemy.user import OAuthState
 
 import logging
 logger = logging.getLogger(__name__)
@@ -341,3 +342,55 @@ async def delete_user(db: AsyncSession, user_id: int) -> bool:
         await db.rollback()
         logger.error(f"Error deleting user: {e}")
         return False
+
+
+async def create_oauth_state(db: AsyncSession, state: str, provider: str, redirect_uri: str):
+    """Create OAuth state for CSRF protection"""
+    # State expires in 10 minutes
+    expires = datetime.now(timezone.utc) + timedelta(minutes=10)
+    
+    oauth_state = OAuthState(
+        state=state,
+        provider=provider,
+        redirect_uri=redirect_uri,
+        expires=expires
+    )
+    
+    db.add(oauth_state)
+    await db.commit()
+    return oauth_state
+
+
+async def get_oauth_state(db: AsyncSession, state: str):
+    """Get OAuth state if valid and not expired"""
+    result = await db.execute(
+        select(OAuthState)
+        .filter(
+            and_(
+                OAuthState.state == state,
+                OAuthState.expires > datetime.now(timezone.utc)
+            )
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def delete_oauth_state(db: AsyncSession, state: str):
+    """Delete OAuth state after use"""
+    await db.execute(
+        delete(OAuthState).where(OAuthState.state == state)
+    )
+    await db.commit()
+
+
+async def get_account_by_provider_id(db: AsyncSession, provider: str, provider_account_id: str):
+    """Get account by provider and provider account ID"""
+    result = await db.execute(
+        select(Account).filter(
+            and_(
+                Account.provider == provider,
+                Account.provider_account_id == provider_account_id
+            )
+        )
+    )
+    return result.scalar_one_or_none()
