@@ -60,7 +60,6 @@ class SmartMatchDetails(Base):
 
     criteria_type               = Column(String, nullable=False)
     criteria_id                 = Column(Integer, nullable=False)
-    criteria_weight             = Column(Float)
     criteria_text               = Column(String)
 
     match                       = Column(String)
