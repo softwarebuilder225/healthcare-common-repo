@@ -1,7 +1,7 @@
 from sqlalchemy             import Column, String, Index, Boolean, Integer, Numeric, UniqueConstraint, ARRAY, JSON, Float, DateTime, func, BigInteger
 from sqlalchemy.dialects.postgresql import JSONB
 
-from .base import Base
+from .base_class import Base
 
 
 class KitsaPipelineEHRETLStatus(Base):
