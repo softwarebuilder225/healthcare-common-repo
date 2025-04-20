@@ -25,8 +25,4 @@ class KitsaPipelineEHRETLStatus(Base):
 
     tags                            = Column(ARRAY(String), nullable=False, server_default='{}')
     notes                           = Column(String)
-    additional_info                 = Column(JSONB, nullable=False, server_default='{}')
-
-    last_updated_user_id            = Column(String)
-    last_updated_timestamp          = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
- 
+    additional_info                 = Column(JSONB, nullable=False, server_default='{}') 
