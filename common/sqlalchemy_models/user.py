@@ -1,11 +1,9 @@
-# app/models/auth.py
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, JSON
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint
 from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
-from datetime import datetime, timezone
 from sqlalchemy.dialects.postgresql import JSONB
+from datetime import datetime, timezone
 
-from common.sqlalchemy.base_class import Base  
+from common.sqlalchemy_models.base_class import Base  
 
 # User model
 class User(Base):
@@ -22,11 +20,6 @@ class User(Base):
     email_verified_dt   = Column(DateTime(timezone=True), nullable=True)
     image               = Column(String(255)            , nullable=True)
     password            = Column(String(255)            , nullable=True)  # For storing hashed passwords
-    
-    # Automatically add created_at/updated_at with timezone
-    created_at          = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
-    updated_at          = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), 
-                                onupdate=lambda: datetime.now(timezone.utc), nullable=False)
     
     # Relationships
     accounts            = relationship("Account"            , back_populates="user", cascade="all, delete-orphan")
@@ -55,11 +48,6 @@ class Account(Base):
     id_token            = Column(Text       , nullable=True)
     session_state       = Column(String(255), nullable=True)
     
-    # Automatically add created_at/updated_at with timezone
-    created_at          = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
-    updated_at          = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), 
-                                onupdate=lambda: datetime.now(timezone.utc), nullable=False)
-    
     # Relationship
     user = relationship("User", back_populates="accounts")
 
@@ -76,11 +64,6 @@ class Session(Base):
     user_id         = Column(BigInteger             , ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False)
     expires         = Column(DateTime(timezone=True), nullable=False)
     session_token   = Column(String(255)            , nullable=False)
-    
-    # Automatically add created_at/updated_at with timezone
-    created_at      = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
-    updated_at      = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), 
-                            onupdate=lambda: datetime.now(timezone.utc), nullable=False)
     
     # Relationship
     user            = relationship("User", back_populates="sessions")
@@ -100,12 +83,7 @@ class VerificationToken(Base):
     expires     = Column(DateTime(timezone=True), nullable=False)
     user_id     = Column(BigInteger             , ForeignKey("users.users.id", ondelete="CASCADE"), nullable=True)
     user_data   = Column(JSONB                  , nullable=True)  # Store temp user info like name, hashed password
-    
-    # Automatically add created_at/updated_at with timezone
-    created_at  = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
-    updated_at  = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), 
-                        onupdate=lambda: datetime.now(timezone.utc), nullable=False)
-    
+   
     user        = relationship("User", back_populates="verification_tokens")
 
 

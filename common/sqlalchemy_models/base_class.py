@@ -9,10 +9,10 @@ from sqlalchemy.sql import func
 class CustomBase:
     """Custom base class for all SQLAlchemy models"""
         
-    # Add created_at and updated_at to all models by default
-    created_at = Column(DateTime, default=func.now(), nullable=False)
+    # Add created_at and updated_at to all models by default with timezone support
+    created_at = Column(DateTime(timezone=True), default=func.now(), nullable=False)
     created_by = Column(BigInteger, nullable=True)
-    updated_at = Column(DateTime, default=func.now(), onupdate=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=func.now(), onupdate=func.now(), nullable=False)
     updated_by = Column(BigInteger, nullable=True)
 
     # Helper method to convert model instance to dictionary
