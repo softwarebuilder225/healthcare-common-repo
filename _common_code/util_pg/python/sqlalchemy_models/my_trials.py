@@ -11,6 +11,7 @@ class MyTrials(Base):
     id                              = Column(Integer, primary_key=True, autoincrement=True)
     org_id                          = Column(String, primary_key=True)
     nct_id                          = Column(String, primary_key=True)
+    trial_display_name              = Column(String)
     trial_source                    = Column(String)
     brief_title                     = Column(String)
     active_version_id               = Column(Integer)
