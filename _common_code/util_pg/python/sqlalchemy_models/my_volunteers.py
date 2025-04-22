@@ -586,13 +586,14 @@ class MyVolunteersAllergyIntolerance(Base):
 
 class MyVolunteersQueries(Base):
     __tablename__ = 'my_volunteers_queries'
-    __table_args__ = (UniqueConstraint('org_id', name='uq_my_volunteers_queries'), {'schema': 'patschema'})
+    __table_args__ = (UniqueConstraint('org_id', 'query_title', name='uq_my_volunteers_queries'), {'schema': 'patschema'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                      = Column(String, nullable=False)
-    query_title                 = Column(String)
+    query_title                 = Column(String, nullable=False)
     query                       = Column(JSONB, server_default='{}')
+    query_display               = Column(String)
 
     notes                       = Column(String)
     tags                        = Column(ARRAY(String), server_default='{}')
