@@ -127,6 +127,7 @@ class IEInterimGlobalCode(Base):
 
     query_title                 = Column(String)
     query                       = Column(postgresql.JSONB, server_default='{}')
+    query_display               = Column(String)
 
     notes                       = Column(String)
     tags                        = Column(ARRAY(String), server_default='{}')
@@ -152,6 +153,7 @@ class IEInterimLocalCode(Base):
 
     query_title                 = Column(String)
     query                       = Column(postgresql.JSONB, server_default='{}')
+    query_display               = Column(String)
 
     notes                       = Column(String)
     tags                        = Column(ARRAY(String), server_default='{}')
