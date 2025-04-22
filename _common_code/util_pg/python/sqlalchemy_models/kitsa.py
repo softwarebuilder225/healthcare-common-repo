@@ -12,6 +12,8 @@ class KitsaStudies(Base):
     nct_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
 
+    trial_display_name          = Column(String)
+
     study_first_submitted_date  = Column(Date)
     start_date                  = Column(Date)
     completion_date_type        = Column(String)
