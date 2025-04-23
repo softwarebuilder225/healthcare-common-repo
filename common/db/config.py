@@ -25,8 +25,8 @@ class GlobalCache:
     
     # Database pool configuration
     DB_POOL_CONFIG = {
-        'pool_size': 5,
-        'max_overflow': 2,
+        'pool_size': 15,
+        'max_overflow': 5,
         'pool_timeout': 5,
         'pool_recycle': 1800,
         'pool_pre_ping': True,
