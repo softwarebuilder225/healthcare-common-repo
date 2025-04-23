@@ -8,7 +8,11 @@ import enum
 
 from common.sqlalchemy_models.base_class import Base
 
-from common.sqlalchemy_models.sites.enums import OrganizationType, DataSource, MediaType, SiteStatus, SiteRelationshipType
+from common.sqlalchemy_models.sites.enums   import OrganizationType, DataSource, MediaType, SiteStatus, SiteRelationshipType
+
+# These imports are for the forms and metrics that are used in the site module
+from common.sqlalchemy_models.sites.forms   import SiteSubmittedForm
+from common.sqlalchemy_models.sites.metrics import SiteMetricValue
 
 
 class KitsaSite(Base):
@@ -25,13 +29,13 @@ class KitsaSite(Base):
     website_url         = Column(String(512))
     phone               = Column(String(50))
     email               = Column(String(255))
-    organization_type   = Column(Enum(OrganizationType))
+    organization_type   = Column(Enum(OrganizationType, schema='sites'))
     organization_id     = Column(BigInteger, ForeignKey('sites.site_organizations.id'))
 
     
     # Relationships
     locations           = relationship("KitsaSiteNameLocation"  , back_populates="site", cascade="all, delete-orphan")
-    ctgov_mappings      = relationship("KitsaSiteCtGovMapping"  , back_populates="site", cascade="all, delete-orphan")
+    ctgov_mappings      = relationship("KitsaCtGovSiteMapping"  , back_populates="site", cascade="all, delete-orphan")
     capabilities        = relationship("SiteCapability"         , back_populates="site", cascade="all, delete-orphan")
     staff_members       = relationship("SiteStaffMember"        , back_populates="site", cascade="all, delete-orphan")
     forms               = relationship("SiteSubmittedForm"      , back_populates="site", cascade="all, delete-orphan")
@@ -80,6 +84,7 @@ class KitsaCtGovSiteMapping(Base):
     __tablename__ = 'ctgov_site_mappings'
     __table_args__ = (
         UniqueConstraint('site_id', 'ctgov_facility_id', name='uq_ctgov_site_mapping'),
+        UniqueConstraint('ctgov_facility_id'           , name='uq_ctgov_site_mapping_ctgov_facility_id'),
         {'schema': 'sites'}
     )
 
@@ -105,7 +110,7 @@ class SiteCapability(Base):
     name                = Column(String(255), nullable=False)
     description         = Column(Text)
     details             = Column(JSONB)  # Additional structured details specific to capability
-    source              = Column(Enum(DataSource), nullable=False)
+    source              = Column(Enum(DataSource, schema='sites'), nullable=False)
     source_reference    = Column(String(255))  # Reference to form submission ID, scrape batch ID, etc.
     
     # Relationship
@@ -128,7 +133,7 @@ class SiteStaffMember(Base):
     phone               = Column(String(50))
     photo_url           = Column(String(255))
     social_links        = Column(JSONB)  # {"linkedin": "url", "twitter": "url", etc.}
-    source              = Column(Enum(DataSource), nullable=False)
+    source              = Column(Enum(DataSource, schema='sites'), nullable=False)
     source_reference    = Column(String(255))
 
     
@@ -183,12 +188,12 @@ class SiteMedia(Base):
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     site_id             = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
-    media_type          = Column(Enum(MediaType), nullable=False, index=True)
+    media_type          = Column(Enum(MediaType, schema='sites'), nullable=False, index=True)
     title               = Column(String(255))
     description         = Column(Text)
     url                 = Column(String(512), nullable=False)
     thumbnail_url       = Column(String(512))
-    source              = Column(Enum(DataSource), nullable=False)
+    source              = Column(Enum(DataSource, schema='sites'), nullable=False)
     source_reference    = Column(String(255))
     file_metadata       = Column(JSONB)  # File size, dimensions, duration, etc.
     
@@ -227,7 +232,7 @@ class SiteTherapeuticArea(Base):
     expertise_level = Column(String(50))  # e.g., "primary", "secondary", "tertiary"
     years_experience = Column(Integer)
     trial_count = Column(Integer)
-    source = Column(Enum(DataSource), nullable=False)
+    source = Column(Enum(DataSource, schema='sites'), nullable=False)
     source_reference = Column(String(255))
     
     # Relationships
@@ -248,7 +253,7 @@ class SiteOperationalInfo(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True, unique=True)
     
-    status = Column(Enum(SiteStatus), nullable=False, default=SiteStatus.PENDING_VERIFICATION)
+    status = Column(Enum(SiteStatus, schema='sites'), nullable=False, default=SiteStatus.PENDING_VERIFICATION)
     status_reason = Column(Text)
     status_changed_at = Column(DateTime)
     
@@ -284,7 +289,7 @@ class SiteRelationship(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     source_site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
     target_site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
-    relationship_type = Column(Enum(SiteRelationshipType), nullable=False)
+    relationship_type = Column(Enum(SiteRelationshipType, schema='sites'), nullable=False)
     description = Column(Text)
     start_date = Column(DateTime)
     end_date = Column(DateTime)
@@ -310,7 +315,7 @@ class SiteOrganization(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     organization_id = Column(String(16), nullable=False)  # KO-12345678 (Kitsa Organization)
     name = Column(String(255), nullable=False)
-    organization_type = Column(Enum(OrganizationType), nullable=False, index=True)
+    organization_type = Column(Enum(OrganizationType, schema='sites'), nullable=False, index=True)
     description = Column(Text)
     website_url = Column(String(512))
     logo_url = Column(String(512))
@@ -347,7 +352,7 @@ class SiteOrganizationManagement(Base):
     organization_id = Column(BigInteger, ForeignKey('sites.site_organizations.id'), nullable=False, index=True)
     
     # Management details
-    relationship_type = Column(Enum(SiteRelationshipType), nullable=False, default=SiteRelationshipType.SMO_MANAGED)
+    relationship_type = Column(Enum(SiteRelationshipType, schema='sites'), nullable=False, default=SiteRelationshipType.SMO_MANAGED)
     management_level = Column(String(50))  # full, partial, administrative_only, etc.
     start_date = Column(DateTime)
     end_date = Column(DateTime)
