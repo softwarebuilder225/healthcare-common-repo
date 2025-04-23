@@ -5,19 +5,8 @@ from datetime import datetime, timezone
 import enum
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.sites.site import DataSource, KitsaSite
+from common.sqlalchemy_models.sites.enums import FormQuestionType, FormSubmissionStatus
 
-class FormQuestionType(enum.Enum):
-    TEXT        = "text"
-    TEXTAREA    = "textarea" 
-    NUMBER      = "number"
-    DATE        = "date"
-    BOOLEAN     = "boolean"
-    SELECT      = "select"
-    MULTISELECT = "multiselect"
-    FILE        = "file"
-    EMAIL       = "email"
-    PHONE       = "phone"
 
 
 class FormTemplate(Base):
@@ -72,13 +61,6 @@ class FormQuestion(Base):
     answers = relationship("FormAnswer", back_populates="question")
 
 
-class FormSubmissionStatus(enum.Enum):
-    DRAFT = "draft"
-    SUBMITTED = "submitted"
-    UNDER_REVIEW = "under_review"
-    VERIFIED = "verified"
-    REJECTED = "rejected"
-    REQUIRES_UPDATE = "requires_update"
 
 
 class SiteSubmittedForm(Base):

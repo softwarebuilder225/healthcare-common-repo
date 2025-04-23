@@ -5,7 +5,8 @@ from datetime import datetime, timezone
 import enum
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.sites.site import KitsaSite, DataSource
+from common.sqlalchemy_models.sites.enums import DataSource
+
 
 class SiteMetricType(enum.Enum):
     """Types of metrics that can be stored for a site"""

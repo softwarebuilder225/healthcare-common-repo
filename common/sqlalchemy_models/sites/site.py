@@ -2,20 +2,13 @@ from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey,
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from datetime import datetime, timezone
-import enum
 import uuid
+import enum
+
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.sites.forms import SiteSubmittedForm
 
-class OrganizationType(enum.Enum):
-    SITE        = "site"            # Clinical trial site
-    SMO         = "smo"             # Site Management Organization
-    CRO         = "cro"             # Contract Research Organization
-    NETWORK     = "network"         # Site network
-    HOSPITAL    = "hospital"        # Hospital system
-    ACADEMIC    = "academic"        # Academic institution
-    OTHER       = "other"           # Other organization types
+from common.sqlalchemy_models.sites.enums import OrganizationType, DataSource, MediaType, SiteStatus, SiteRelationshipType
 
 
 class KitsaSite(Base):
@@ -99,12 +92,7 @@ class KitsaCtGovSiteMapping(Base):
     site = relationship("KitsaSite", back_populates="ctgov_mappings")
 
 
-class DataSource(enum.Enum):
-    SITE_SUBMITTED = "site_submitted"
-    SPONSOR_REQUESTED = "sponsor_requested"
-    SCRAPED = "scraped"
-    IMPORTED = "imported"
-    MANUAL = "manual"
+
 
 
 class SiteCapability(Base):
@@ -186,12 +174,7 @@ class SiteScrapedData(Base):
     scrape_job          = relationship("ScrapeJob", back_populates="scraped_data")
 
 
-class MediaType(enum.Enum):
-    PHOTO       = "photo"
-    DOCUMENT    = "document"
-    VIDEO       = "video"
-    LOGO        = "logo"
-    OTHER       = "other"
+
 
 
 class SiteMedia(Base):
@@ -207,7 +190,7 @@ class SiteMedia(Base):
     thumbnail_url       = Column(String(512))
     source              = Column(Enum(DataSource), nullable=False)
     source_reference    = Column(String(255))
-    metadata            = Column(JSONB)  # File size, dimensions, duration, etc.
+    file_metadata       = Column(JSONB)  # File size, dimensions, duration, etc.
     
     # Relationship
     site = relationship("KitsaSite", back_populates="media")
@@ -252,12 +235,7 @@ class SiteTherapeuticArea(Base):
     therapeutic_area = relationship("TherapeuticArea", back_populates="sites")
 
 
-class SiteStatus(enum.Enum):
-    ACTIVE = "active"
-    INACTIVE = "inactive"
-    SUSPENDED = "suspended"
-    PENDING_VERIFICATION = "pending_verification"
-    CLOSED = "closed"
+
 
 
 class SiteOperationalInfo(Base):
@@ -292,14 +270,7 @@ class SiteOperationalInfo(Base):
     site = relationship("KitsaSite", backref=backref("operational_info", uselist=False, cascade="all, delete-orphan"))
 
 
-class SiteRelationshipType(enum.Enum):
-    PARENT = "parent"
-    SUBSIDIARY = "subsidiary"
-    AFFILIATE = "affiliate"
-    NETWORK_MEMBER = "network_member"
-    PARTNERSHIP = "partnership"
-    SMO_MANAGED = "smo_managed"  # Specifically for sites managed by an SMO
-    SMO_ENTITY = "smo_entity"    # For identifying the SMO itself
+
 
 
 class SiteRelationship(Base):
