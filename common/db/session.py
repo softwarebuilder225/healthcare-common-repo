@@ -2,6 +2,7 @@
 import os
 import logging
 from typing import Optional, Dict, Any
+from contextlib import asynccontextmanager
 
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
@@ -137,6 +138,32 @@ async def get_async_db() -> AsyncSession:
         await db.close()
 
 
+@asynccontextmanager
+async def get_async_session():
+    """
+    Async context manager to get a database session
+    
+    Example usage:
+    async with get_async_session() as session:
+        result = await session.execute(query)
+        await session.commit()
+    """
+    # Initialize database engine if not already initialized
+    if _async_engine is None or _async_session_factory is None:
+        init_db_engine()
+    
+    # Create async database session
+    session = _async_session_factory()
+    try:
+        yield session
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        raise
+    finally:
+        await session.close()
+
+
 def close_ssh_tunnel() -> None:
     """Close SSH tunnel if active"""
     global _ssh_tunnel
@@ -150,14 +177,14 @@ def close_ssh_tunnel() -> None:
             logger.error(f"Failed to close SSH tunnel: {str(e)}")
 
 
-def dispose_engines() -> None:
+async def dispose_engines() -> None:
     """Dispose database engines"""
     global _engine, _async_engine, _async_session_factory
     
     try:
         # Dispose asynchronous engine
         if _async_engine is not None:
-            _async_engine.dispose()
+            await _async_engine.dispose()
             _async_engine = None
         
         # Reset session factory
