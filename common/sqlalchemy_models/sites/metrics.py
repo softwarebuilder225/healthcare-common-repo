@@ -115,7 +115,7 @@ class SiteMetricValue(Base):
     date_value = Column(DateTime)
     
     # Metadata
-    source = Column(Enum(DataSource), nullable=False)
+    source = Column(Enum(DataSource, schema='sites'), nullable=False)
     source_reference = Column(String(255))  # Reference to form, calculation, import, etc.
     confidence_score = Column(Numeric(5, 2))  # How confident we are in this value (0-100)
     calculated_at = Column(DateTime, default=datetime.now(timezone.utc))
