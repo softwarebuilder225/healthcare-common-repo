@@ -48,7 +48,7 @@ class FormQuestion(Base):
     question_key = Column(String(100), nullable=False)  # Machine-readable key 
     label = Column(String(255), nullable=False)  # Human-readable question label
     description = Column(Text)
-    question_type = Column(Enum(FormQuestionType), nullable=False)
+    question_type = Column(Enum(FormQuestionType, schema='sites'), nullable=False)
     mandatory = Column(Boolean, default=False)
     order = Column(Integer, nullable=False)
     options = Column(JSONB)  # For select/multiselect: [{"value": "option1", "label": "Option 1"}]
@@ -83,7 +83,7 @@ class SiteSubmittedForm(Base):
     # Submission metadata
     submitted_by = Column(String(255))  # User who submitted the form
     submitted_at = Column(DateTime, default=datetime.now(timezone.utc))
-    status = Column(Enum(FormSubmissionStatus), default=FormSubmissionStatus.SUBMITTED, index=True)
+    status = Column(Enum(FormSubmissionStatus, schema='sites'), default=FormSubmissionStatus.SUBMITTED, index=True)
     
     # Review information
     reviewed_by = Column(String(255))
