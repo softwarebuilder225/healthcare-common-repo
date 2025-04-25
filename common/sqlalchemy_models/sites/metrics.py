@@ -4,19 +4,9 @@ from sqlalchemy.dialects.postgresql import JSONB
 from datetime import datetime, timezone
 import enum
 
-from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.sites.enums import DataSource
+from common.sqlalchemy_models.base_class  import Base
+from common.sqlalchemy_models.sites.enums import DataSource, MetricValueType, MetricCategory
 
-
-class SiteMetricType(enum.Enum):
-    """Types of metrics that can be stored for a site"""
-    NUMERIC = "numeric"     # For numeric values (int, float)
-    BOOLEAN = "boolean"     # For yes/no values
-    RATING = "rating"       # For ratings (1-5, 1-10, etc.)
-    TEXT = "text"           # For short text values
-    LIST = "list"           # For arrays of values
-    JSON = "json"           # For structured data
-    DATE = "date"           # For date values
 
 
 class SiteStatistics(Base):
@@ -24,40 +14,48 @@ class SiteStatistics(Base):
     Core site statistics for display on site cards and dashboards.
     These are frequently accessed, pre-computed metrics.
     """
-    __tablename__ = 'site_statistics'  # ✓ Plural
+    __tablename__ = 'site_statistics' 
     __table_args__ = (
         UniqueConstraint('site_id', name='uq_site_statistics'),
         {'schema': 'sites'}
     )
     
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True, unique=True)
+    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
+    site_id                     = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True, unique=True)
     
-    # Trial statistics
-    active_trials_count = Column(Integer, default=0)
-    recruiting_trials_count = Column(Integer, default=0)
-    completed_trials_count = Column(Integer, default=0)
-    total_trials_count = Column(Integer, default=0)
-    
-    # Sponsor statistics
-    unique_sponsors_count = Column(Integer, default=0)
-    sponsor_list = Column(JSONB)  # List of {sponsor_id, sponsor_name, trial_count}
-    
-    # Condition statistics
-    unique_conditions_count = Column(Integer, default=0)
-    top_conditions = Column(JSONB)  # List of {condition_name, trial_count}
-    
-    # Performance metrics
-    avg_enrollment_rate = Column(Numeric(10, 2))          # Average patients enrolled per month
-    avg_screening_failure_rate = Column(Numeric(5, 2))    # Percentage
-    avg_retention_rate = Column(Numeric(5, 2))            # Percentage
+    # Trial statistics  
+    active_trials_count         = Column(Integer, default=0)
+    recruiting_trials_count     = Column(Integer, default=0)
+    completed_trials_count      = Column(Integer, default=0)
+    total_trials_count          = Column(Integer, default=0)
+
+    # Sponsor statistics    
+    unique_sponsors_count       = Column(Integer, default=0)
+    sponsor_list                = Column(JSONB)  # List of {sponsor_id, sponsor_name, trial_count}
+    sponsor_list_manual         = Column(JSONB)  # List of {sponsor_id, sponsor_name, trial_count} for manual entry
+
+    # Condition statistics  
+    unique_conditions_count     = Column(Integer, default=0)
+    top_conditions              = Column(JSONB)  # List of {condition_name, trial_count}
+    all_conditions              = Column(JSONB)  # List of all conditions associated with the site
+    all_conditions_manual       = Column(JSONB)  # List of all conditions for manual entry
+
+    # Performance metrics   
+    total_patients              = Column(Integer, default=0)
+    total_patients_manual       = Column(Integer, default=0)
+    total_enrolled_patients     = Column(Integer, default=0)
+    total_screened_patients     = Column(Integer, default=0)
+
+    avg_enrollment_rate         = Column(Numeric(10, 2))          # Average patients enrolled per month
+    avg_screening_failure_rate  = Column(Numeric(5, 2))    # Percentage
+    avg_retention_rate          = Column(Numeric(5, 2))            # Percentage
     
     # Recruitment status summary
-    recruitment_status_summary = Column(JSONB)  # {'active': count, 'completed': count, etc.}
+    recruitment_status_summary  = Column(JSONB)  # {'active': count, 'completed': count, etc.}
     
     # Time-based metrics
-    first_trial_date = Column(DateTime)
-    last_trial_date = Column(DateTime)
+    first_trial_date            = Column(DateTime)
+    last_trial_date             = Column(DateTime)
     
     # Relationship
     site = relationship("KitsaSite", uselist=False, backref=backref("statistics", uselist=False, cascade="all, delete-orphan"))
@@ -74,18 +72,20 @@ class SiteMetricDefinition(Base):
         {'schema': 'sites'}
     )
     
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    metric_key = Column(String(100), nullable=False, unique=True, index=True)
-    display_name = Column(String(255), nullable=False)
-    description = Column(Text)
-    metric_type = Column(Enum(SiteMetricType), nullable=False)
-    unit = Column(String(50))  # e.g., "percent", "days", "patients"
-    min_value = Column(Numeric)  # For numeric or rating types
-    max_value = Column(Numeric)  # For numeric or rating types
-    options = Column(JSONB)  # For metrics with predefined options
-    category = Column(String(100), index=True)  # For grouping related metrics
-    is_public = Column(Boolean, default=True)  # Whether this metric is public or internal
-    source_description = Column(Text)  # Description of how this metric is sourced/calculated
+    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
+    metric_key          = Column(String(100), nullable=False, unique=True, index=True)
+    display_name        = Column(String(255), nullable=False)
+    description         = Column(Text)
+    metric_category     = Column(Enum(MetricCategory), nullable=False)
+    metric_value_type   = Column(Enum(MetricValueType), nullable=False)
+
+    unit                = Column(String(50))  # e.g., "percent", "days", "patients"
+    min_value           = Column(Numeric)  # For numeric or rating types
+    max_value           = Column(Numeric)  # For numeric or rating types
+    options             = Column(JSONB)  # For metrics with predefined options
+    category            = Column(String(100), index=True)  # For grouping related metrics
+    is_public           = Column(Boolean, default=True)  # Whether this metric is public or internal
+    source_description  = Column(Text)  # Description of how this metric is sourced/calculated
 
     
     # Relationships
@@ -103,24 +103,24 @@ class SiteMetricValue(Base):
         {'schema': 'sites'}
     )
     
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
-    definition_id = Column(BigInteger, ForeignKey('sites.site_metric_definitions.id'), nullable=False, index=True)
+    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
+    definition_id       = Column(BigInteger, ForeignKey('sites.site_metric_definitions.id'), nullable=False, index=True)
     
     # Value fields based on metric type
-    numeric_value = Column(Numeric)
-    boolean_value = Column(Boolean)
-    text_value = Column(Text)
-    json_value = Column(JSONB)
-    date_value = Column(DateTime)
+    numeric_value       = Column(Numeric)
+    boolean_value       = Column(Boolean)
+    text_value          = Column(Text)
+    json_value          = Column(JSONB)
+    date_value          = Column(DateTime)
     
     # Metadata
-    source = Column(Enum(DataSource, schema='sites'), nullable=False)
-    source_reference = Column(String(255))  # Reference to form, calculation, import, etc.
-    confidence_score = Column(Numeric(5, 2))  # How confident we are in this value (0-100)
-    calculated_at = Column(DateTime, default=datetime.now(timezone.utc))
-    effective_date = Column(DateTime)  # When this metric value became effective
-    expiration_date = Column(DateTime)  # When this metric value expires
+    source              = Column(Enum(DataSource, schema='sites'), nullable=False)
+    source_reference    = Column(String(255))  # Reference to form, calculation, import, etc.
+    confidence_score    = Column(Numeric(5, 2))  # How confident we are in this value (0-100)
+    calculated_at       = Column(DateTime, default=datetime.now(timezone.utc))
+    effective_date      = Column(DateTime)  # When this metric value became effective
+    expiration_date     = Column(DateTime)  # When this metric value expires
 
     
     # Relationships
@@ -139,22 +139,26 @@ class SiteStatisticsSnapshot(Base):
         {'schema': 'sites'}
     )
     
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
-    snapshot_date = Column(DateTime, nullable=False, default=datetime.now(timezone.utc))
+    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
+    site_id                     = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
+    snapshot_date               = Column(DateTime, nullable=False, default=datetime.now(timezone.utc))
     
     # Core metrics at time of snapshot
-    active_trials_count = Column(Integer)
-    recruiting_trials_count = Column(Integer)
-    completed_trials_count = Column(Integer)
-    unique_sponsors_count = Column(Integer)
-    unique_conditions_count = Column(Integer)
+    total_patients_count        = Column(Integer)
+    active_trials_count         = Column(Integer)
+    recruiting_trials_count     = Column(Integer)
+    completed_trials_count      = Column(Integer)
+    unique_sponsors_count       = Column(Integer)
+    unique_conditions_count     = Column(Integer)
+    avg_enrollment_rate         = Column(Numeric(10, 2))
+    avg_screening_failure_rate  = Column(Numeric(5, 2))
+    avg_retention_rate          = Column(Numeric(5, 2))
     
     # Complete snapshot data
-    full_statistics = Column(JSONB)  # Complete snapshot of all statistics
+    full_statistics             = Column(JSONB)  # Complete snapshot of all statistics
     
     # Relationship
-    site = relationship("KitsaSite", backref=backref("statistics_history", cascade="all, delete-orphan"))
+    site                        = relationship("KitsaSite", backref=backref("statistics_history", cascade="all, delete-orphan"))
 
 
 class SiteComplianceRecord(Base):
