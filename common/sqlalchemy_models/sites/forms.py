@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import enum
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.sites.enums import FormQuestionType, FormSubmissionStatus
+from common.sqlalchemy_models.sites.enums import FormFieldType, FormStatus
 
 
 
@@ -24,126 +24,203 @@ class FormTemplate(Base):
     name = Column(String(255), nullable=False)
     description = Column(Text)
     version = Column(String(50), nullable=False)
-    is_active = Column(Boolean, default=True)
+    is_active = Column(Boolean, server_default='true', nullable=False)
     category = Column(String(100), index=True)  # Type of form (e.g., "site_qualification", "sponsor_specific")
     
+    # Standard tracking columns
+    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    created_by = Column(BigInteger, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    updated_by = Column(BigInteger, nullable=True)
+    
     # Relationships
-    submissions = relationship("SiteSubmittedForm", back_populates="template")
-    questions = relationship("FormQuestion", back_populates="template", cascade="all, delete-orphan")
+    sections = relationship("FormSection", back_populates="template", cascade="all, delete-orphan")
+    submissions = relationship("FormSubmission", back_populates="template")
 
 
-class FormQuestion(Base):
+class FormSection(Base):
     """
-    Individual question within a form template.
-    Defines the structure and validation rules for form fields.
+    Sections within a form template.
+    Used to group related fields together.
     """
-    __tablename__ = 'form_questions'
+    __tablename__ = 'form_sections'
+    __table_args__ = {'schema': 'sites'}
+    
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    template_id = Column(BigInteger, ForeignKey('sites.form_templates.id', ondelete='CASCADE'), nullable=False, index=True)
+    name = Column(String(255), nullable=False)
+    description = Column(Text)
+    order = Column(Integer, nullable=False)
+    is_required = Column(Boolean, server_default='true', nullable=False)
+    conditional_logic = Column(JSONB)  # Logic for showing/hiding the section
+    
+    # Standard tracking columns
+    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    created_by = Column(BigInteger, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    updated_by = Column(BigInteger, nullable=True)
+    
+    # Relationships
+    template = relationship("FormTemplate", back_populates="sections")
+    fields = relationship("FormField", back_populates="section", cascade="all, delete-orphan")
+
+
+class FormField(Base):
+    """
+    Individual fields within a form section.
+    Defines the type, validation rules, and conditional logic for each field.
+    """
+    __tablename__ = 'form_fields'
     __table_args__ = (
-        UniqueConstraint('template_id', 'question_key', name='uq_form_question_key'),
+        UniqueConstraint('section_id', 'field_key', name='uq_form_field_section_key'),
+        {'schema': 'sites'}
+    )
+    
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    section_id = Column(BigInteger, ForeignKey('sites.form_sections.id', ondelete='CASCADE'), nullable=False, index=True)
+    field_key = Column(String(100), nullable=False)  # Machine-readable key 
+    label = Column(String(255), nullable=False)  # Human-readable field label
+    field_type = Column(Enum(FormFieldType, schema='sites'), nullable=False)
+    description = Column(Text)
+    placeholder = Column(String(255))
+    default_value = Column(Text)
+    options = Column(JSONB)  # For select/multiselect: [{"value": "option1", "label": "Option 1"}]
+    validation_rules = Column(JSONB)  # Validation rules like min, max, pattern, etc.
+    order = Column(Integer, nullable=False)
+    is_required = Column(Boolean, server_default='false', nullable=False)
+    is_hidden = Column(Boolean, server_default='false', nullable=False)
+    conditional_logic = Column(JSONB)  # Logic for showing/hiding the field
+    
+    # Standard tracking columns
+    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    created_by = Column(BigInteger, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    updated_by = Column(BigInteger, nullable=True)
+    
+    # Relationships
+    section = relationship("FormSection", back_populates="fields")
+    values = relationship("FormSubmissionValue", back_populates="field")
+
+
+class FormSubmission(Base):
+    """
+    An instance of a form that has been submitted.
+    Contains metadata about the submission and links to values.
+    """
+    __tablename__ = 'form_submissions'
+    __table_args__ = (
+        UniqueConstraint('submission_id', name='uq_form_submission_id'),
         {'schema': 'sites'}
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     template_id = Column(BigInteger, ForeignKey('sites.form_templates.id'), nullable=False, index=True)
-    question_key = Column(String(100), nullable=False)  # Machine-readable key 
-    label = Column(String(255), nullable=False)  # Human-readable question label
-    description = Column(Text)
-    question_type = Column(Enum(FormQuestionType, schema='sites'), nullable=False)
-    mandatory = Column(Boolean, default=False)
-    order = Column(Integer, nullable=False)
-    options = Column(JSONB)  # For select/multiselect: [{"value": "option1", "label": "Option 1"}]
-    validation = Column(JSONB)  # Validation rules like min, max, pattern, etc.
-    dependent_on = Column(String(100))  # Question key this depends on
-    dependency_condition = Column(JSONB)  # Condition for showing this question
+    submission_id = Column(String(36), nullable=False)  # UUID for the submission
+    user_id = Column(BigInteger, ForeignKey('users.users.id'), nullable=True, index=True)
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=True, index=True)
+    status = Column(Enum(FormStatus, schema='sites'), nullable=False, server_default='draft', index=True)
+    
+    # Submission metadata
+    submitted_at = Column(DateTime(timezone=True), nullable=True)
+    
+    # Review information
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    reviewed_by = Column(BigInteger, nullable=True)
+    reviewer_comments = Column(Text)
+    
+    # Standard tracking columns
+    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    created_by = Column(BigInteger, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    updated_by = Column(BigInteger, nullable=True)
     
     # Relationships
-    template = relationship("FormTemplate", back_populates="questions")
-    answers = relationship("FormAnswer", back_populates="question")
+    template = relationship("FormTemplate", back_populates="submissions")
+    values = relationship("FormSubmissionValue", back_populates="submission", cascade="all, delete-orphan")
+    attachments = relationship("FormAttachment", back_populates="submission", cascade="all, delete-orphan")
+    site_links = relationship("SiteSubmittedForm", back_populates="submission", cascade="all, delete-orphan")
 
 
+class FormSubmissionValue(Base):
+    """
+    Individual values submitted in a form.
+    Stores values based on the field type.
+    """
+    __tablename__ = 'form_submission_values'
+    __table_args__ = (
+        UniqueConstraint('submission_id', 'field_id', name='uq_form_submission_field'),
+        {'schema': 'sites'}
+    )
+    
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    submission_id = Column(BigInteger, ForeignKey('sites.form_submissions.id', ondelete='CASCADE'), nullable=False, index=True)
+    field_id = Column(BigInteger, ForeignKey('sites.form_fields.id'), nullable=False)
+    field_key = Column(String(100), nullable=False, index=True)
+    
+    # Store values based on type
+    value = Column(Text)  # For simple text values
+    value_json = Column(JSONB)  # For complex/structured values
+    file_url = Column(String(512))  # For file uploads, reference to storage
+    
+    # Standard tracking columns
+    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    created_by = Column(BigInteger, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    updated_by = Column(BigInteger, nullable=True)
+    
+    # Relationships
+    submission = relationship("FormSubmission", back_populates="values")
+    field = relationship("FormField", back_populates="values")
+
+
+class FormAttachment(Base):
+    """
+    Attachments uploaded as part of a form submission.
+    """
+    __tablename__ = 'form_attachments'
+    __table_args__ = {'schema': 'sites'}
+    
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    submission_id = Column(BigInteger, ForeignKey('sites.form_submissions.id', ondelete='CASCADE'), nullable=False, index=True)
+    field_id = Column(BigInteger, ForeignKey('sites.form_fields.id'), nullable=True)
+    file_name = Column(String(255), nullable=False)
+    file_type = Column(String(100), nullable=False)
+    file_size = Column(Integer, nullable=False)
+    file_url = Column(String(512), nullable=False)
+    description = Column(Text)
+    
+    # Standard tracking columns
+    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    created_by = Column(BigInteger, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    updated_by = Column(BigInteger, nullable=True)
+    
+    # Relationships
+    submission = relationship("FormSubmission", back_populates="attachments")
 
 
 class SiteSubmittedForm(Base):
     """
-    An instance of a form that has been submitted by a site.
-    Contains metadata about the submission and links to answers.
+    Links a site to a form submission.
+    This allows tracking which forms have been submitted by a site.
     """
-    __tablename__ = 'form_submitted'
+    __tablename__ = 'site_submitted_forms'
     __table_args__ = (
-        # A site can submit the same template multiple times, but we might want to ensure uniqueness 
-        # if there are forms that should only be filled once
-        # UniqueConstraint('site_id', 'template_id', name='uq_site_form_template'),
+        UniqueConstraint('site_id', 'form_submission_id', name='uq_site_form_submission'),
         {'schema': 'sites'}
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
-    template_id = Column(BigInteger, ForeignKey('sites.form_templates.id'), nullable=False, index=True)
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
+    form_submission_id = Column(BigInteger, ForeignKey('sites.form_submissions.id', ondelete='CASCADE'), nullable=False)
+    form_type = Column(String(100), nullable=False, index=True)
     
-    # Submission metadata
-    submitted_by = Column(String(255))  # User who submitted the form
-    submitted_at = Column(DateTime, default=datetime.now(timezone.utc))
-    status = Column(Enum(FormSubmissionStatus, schema='sites'), default=FormSubmissionStatus.SUBMITTED, index=True)
-    
-    # Review information
-    reviewed_by = Column(String(255))
-    reviewed_at = Column(DateTime)
-    
-    # Verification information
-    verified_by = Column(String(255))
-    verified_at = Column(DateTime)
-    
-    # Rejection/Update request information
-    rejected_by = Column(String(255))
-    rejected_at = Column(DateTime)
-    rejection_reason = Column(Text)
-    
-    # General notes
-    notes = Column(Text)
-    
-    # Form data 
-    original_data = Column(JSONB)  # Original submitted data for compatibility
-    
-    # Expiration (if form data is time-sensitive)
-    effective_date = Column(DateTime)
-    expiration_date = Column(DateTime)
+    # Standard tracking columns
+    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    created_by = Column(BigInteger, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    updated_by = Column(BigInteger, nullable=True)
     
     # Relationships
-    site = relationship("KitsaSite", back_populates="forms")
-    template = relationship("FormTemplate", back_populates="submissions")
-    answers = relationship("FormAnswer", back_populates="submission", cascade="all, delete-orphan")
-
-
-class FormAnswer(Base):
-    """
-    Individual answers to questions in a submitted form.
-    Stores values based on the question type.
-    """
-    __tablename__ = 'form_answers'
-    __table_args__ = (
-        UniqueConstraint('submission_id', 'question_id', name='uq_form_submission_question'),
-        {'schema': 'sites'}
-    )
-    
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    submission_id = Column(BigInteger, ForeignKey('sites.form_submitted.id'), nullable=False, index=True)
-    question_id = Column(BigInteger, ForeignKey('sites.form_questions.id'), nullable=False, index=True)
-    
-    # Store answers based on type
-    text_value = Column(Text)
-    number_value = Column(Numeric)
-    boolean_value = Column(Boolean)
-    date_value = Column(DateTime)
-    array_value = Column(JSONB)  # For multiselect
-    file_ref = Column(String(512))  # For file uploads, reference to storage
-    
-    
-    # Verification status (for individual answer verification)
-    is_verified = Column(Boolean, default=False)
-    verified_by = Column(String(255))
-    verified_at = Column(DateTime)
-    verification_notes = Column(Text)
-    
-    # Relationships
-    submission = relationship("SiteSubmittedForm", back_populates="answers")
-    question = relationship("FormQuestion", back_populates="answers")
+    site = relationship("KitsaSite", backref="submitted_forms")
+    submission = relationship("FormSubmission", back_populates="site_links")

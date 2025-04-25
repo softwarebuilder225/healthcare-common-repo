@@ -47,23 +47,54 @@ class SiteRelationshipType(enum.Enum):
     SMO_ENTITY = "smo_entity"    # For identifying the SMO itself
 
 
-class FormQuestionType(enum.Enum):
+class FormFieldType(enum.Enum):
     TEXT        = "text"
     TEXTAREA    = "textarea" 
     NUMBER      = "number"
-    DATE        = "date"
-    BOOLEAN     = "boolean"
     SELECT      = "select"
     MULTISELECT = "multiselect"
-    FILE        = "file"
+    CHECKBOX    = "checkbox"
+    RADIO       = "radio"
+    DATE        = "date"
+    TIME        = "time"
+    DATETIME    = "datetime"
     EMAIL       = "email"
     PHONE       = "phone"
+    URL         = "url"
+    FILE        = "file"
+    IMAGE       = "image"
+    SIGNATURE   = "signature"
+    ADDRESS     = "address"
+    BOOLEAN     = "boolean"
+    
 
-
-class FormSubmissionStatus(enum.Enum):
+class FormStatus(enum.Enum):
     DRAFT = "draft"
     SUBMITTED = "submitted"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    ARCHIVED = "archived"
     UNDER_REVIEW = "under_review"
     VERIFIED = "verified"
-    REJECTED = "rejected"
     REQUIRES_UPDATE = "requires_update"
+
+
+class MetricValueType(enum.Enum):
+    """Types of metric values that can be stored for a metric """
+    NUMERIC = "numeric"     # For numeric values (int, float)
+    BOOLEAN = "boolean"     # For yes/no values
+    RATING = "rating"       # For ratings (1-5, 1-10, etc.)
+    TEXT = "text"           # For short text values
+    LIST = "list"           # For arrays of values
+    JSON = "json"           # For structured data
+    DATE = "date"           # For date values
+
+
+class MetricCategory(enum.Enum):
+    """Types of metrics that can be stored for a site"""
+    PERFORMANCE = "performance"  
+    OPERATIONAL = "operational"  
+    QUALITY = "quality"       
+    COMPLIANCE = "compliance"      
+    FINANCIAL = "financial"       
+    OTHER = "other"           
