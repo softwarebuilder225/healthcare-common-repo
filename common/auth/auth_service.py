@@ -6,9 +6,9 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from common.sqlalchemy_models.user import User, Account, Session as UserSession, VerificationToken
+from common.sqlalchemy_models.user.user import User, Account, Session as UserSession, VerificationToken, OAuthState
 from common.utils.utils_email import normalize_email
-from common.sqlalchemy_models.user import OAuthState
+
 
 import logging
 logger = logging.getLogger(__name__)

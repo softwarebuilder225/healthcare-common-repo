@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum, ForeignKeyConstraint, text
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.dialects.postgresql import JSONB
 from datetime import datetime, timezone
@@ -58,7 +58,7 @@ class SiteStatistics(Base):
     last_trial_date             = Column(DateTime)
     
     # Relationship
-    site = relationship("KitsaSite", uselist=False, backref=backref("statistics", uselist=False, cascade="all, delete-orphan"))
+    site = relationship("KitsaSite", back_populates="statistics", uselist=False)
 
 
 class SiteMetricDefinition(Base):
@@ -84,7 +84,7 @@ class SiteMetricDefinition(Base):
     max_value           = Column(Numeric)  # For numeric or rating types
     options             = Column(JSONB)  # For metrics with predefined options
     category            = Column(String(100), index=True)  # For grouping related metrics
-    is_public           = Column(Boolean, default=True)  # Whether this metric is public or internal
+    is_public           = Column(Boolean, server_default='true', nullable=False),
     source_description  = Column(Text)  # Description of how this metric is sourced/calculated
 
     
@@ -198,4 +198,4 @@ class SiteComplianceRecord(Base):
     sponsor_audit_findings = Column(JSONB)
     
     # Relationship
-    site = relationship("KitsaSite", backref=backref("compliance", uselist=False, cascade="all, delete-orphan"))
+    site = relationship("KitsaSite", back_populates="compliance", uselist=False, cascade="all, delete-orphan")

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum, ForeignKeyConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB
 from datetime import datetime, timezone
@@ -222,5 +222,5 @@ class SiteSubmittedForm(Base):
     updated_by = Column(BigInteger, nullable=True)
     
     # Relationships
-    site = relationship("KitsaSite", backref="submitted_forms")
+    site = relationship("KitsaSite", back_populates="submitted_forms")
     submission = relationship("FormSubmission", back_populates="site_links")

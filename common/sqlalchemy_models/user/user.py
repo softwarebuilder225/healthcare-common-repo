@@ -3,7 +3,15 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB
 from datetime import datetime, timezone
 
-from common.sqlalchemy_models.base_class import Base  
+from common.sqlalchemy_models.base_class import Base
+
+# -------------------------------------------------------------------------
+# Imports for relationships
+# -------------------------------------------------------------------------
+from common.sqlalchemy_models.user.group    import OrganizationMember
+from common.sqlalchemy_models.user.profile  import UserProfile, UserContact
+# -------------------------------------------------------------------------
+
 
 # User model
 class User(Base):
@@ -25,7 +33,9 @@ class User(Base):
     accounts            = relationship("Account"            , back_populates="user", cascade="all, delete-orphan")
     sessions            = relationship("Session"            , back_populates="user", cascade="all, delete-orphan")
     verification_tokens = relationship("VerificationToken"  , back_populates="user", cascade="all, delete-orphan")
-
+    organizations       = relationship("OrganizationMember" , back_populates="user")
+    profile             = relationship("UserProfile"        , back_populates="user", uselist=False, cascade="all, delete-orphan")
+    contact             = relationship("UserContact"        , back_populates="user", uselist=False, cascade="all, delete-orphan")
 
 #  Account model (for OAuth providers)
 class Account(Base):

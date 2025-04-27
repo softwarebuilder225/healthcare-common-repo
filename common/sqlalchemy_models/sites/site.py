@@ -42,7 +42,14 @@ class KitsaSite(Base):
     scraped_data        = relationship("SiteScrapedData"        , back_populates="site", cascade="all, delete-orphan")
     media               = relationship("SiteMedia"              , back_populates="site", cascade="all, delete-orphan")
     metrics             = relationship("SiteMetricValue"        , back_populates="site", cascade="all, delete-orphan")
+    therapeutic_areas   = relationship("SiteTherapeuticArea"    , back_populates="site", cascade="all, delete-orphan")
     organization        = relationship("SiteOrganization"       , foreign_keys=[organization_id])
+    operational_info    = relationship("SiteOperationalInfo"    , back_populates="site", uselist=False, cascade="all, delete-orphan")
+    outgoing_relationships = relationship("SiteRelationship", foreign_keys="SiteRelationship.source_site_id", back_populates="source_site", cascade="all, delete-orphan")
+    incoming_relationships = relationship("SiteRelationship", foreign_keys="SiteRelationship.target_site_id", back_populates="target_site", cascade="all, delete-orphan")
+    managing_organizations = relationship("SiteOrganizationManagement", back_populates="site", cascade="all, delete-orphan")
+    submitted_forms = relationship("SiteSubmittedForm", back_populates="site", cascade="all, delete-orphan")
+    statistics = relationship("SiteStatistics", back_populates="site", uselist=False, cascade="all, delete-orphan")
     
     @classmethod
     def generate_kitsa_id(cls):
@@ -89,7 +96,7 @@ class KitsaCtGovSiteMapping(Base):
     )
 
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id             = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
     ctgov_facility_id   = Column(Integer, nullable=False, index=True)
     confidence_score    = Column(Numeric(5, 2), default=100.0)
     
@@ -105,7 +112,7 @@ class SiteCapability(Base):
     __table_args__ = {'schema': 'sites'}
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id             = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
     category            = Column(String(100), nullable=False, index=True)  # e.g., "equipment", "specialty", "certification"
     name                = Column(String(255), nullable=False)
     description         = Column(Text)
@@ -122,7 +129,7 @@ class SiteStaffMember(Base):
     __table_args__ = {'schema': 'sites'}
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id             = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
     name                = Column(String(255), nullable=False)
     title               = Column(String(255))
     role                = Column(String(100), index=True)
@@ -164,7 +171,7 @@ class SiteScrapedData(Base):
     __table_args__ = {'schema': 'sites'}
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id             = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
     job_id              = Column(BigInteger, ForeignKey('sites.scrape_job.id'), nullable=False)
     data_type           = Column(String(100), nullable=False, index=True)  # website_info, contact_info, team_info, etc.
     data                = Column(JSONB, nullable=False)
@@ -187,7 +194,7 @@ class SiteMedia(Base):
     __table_args__ = {'schema': 'sites'}
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id             = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
     media_type          = Column(Enum(MediaType, schema='sites'), nullable=False, index=True)
     title               = Column(String(255))
     description         = Column(Text)
@@ -227,16 +234,16 @@ class SiteTherapeuticArea(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
-    therapeutic_area_id = Column(BigInteger, ForeignKey('sites.therapeutic_areas.id'), nullable=False)
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
+    therapeutic_area_id = Column(BigInteger, ForeignKey('sites.therapeutic_areas.id', ondelete='CASCADE'), nullable=False)
     expertise_level = Column(String(50))  # e.g., "primary", "secondary", "tertiary"
     years_experience = Column(Integer)
     trial_count = Column(Integer)
     source = Column(Enum(DataSource, schema='sites'), nullable=False)
     source_reference = Column(String(255))
     
-    # Relationships
-    site = relationship("KitsaSite", backref=backref("therapeutic_areas"))
+    # Relationships - changed from backref to back_populates
+    site = relationship("KitsaSite", back_populates="therapeutic_areas")
     therapeutic_area = relationship("TherapeuticArea", back_populates="sites")
 
 
@@ -271,8 +278,8 @@ class SiteOperationalInfo(Base):
     has_lab = Column(Boolean)
     has_imaging = Column(Boolean)
     
-    # Relationship
-    site = relationship("KitsaSite", backref=backref("operational_info", uselist=False, cascade="all, delete-orphan"))
+    # Relationship - changed from backref to back_populates
+    site = relationship("KitsaSite", back_populates="operational_info")
 
 
 
@@ -287,16 +294,16 @@ class SiteRelationship(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    source_site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
-    target_site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
+    source_site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
+    target_site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
     relationship_type = Column(Enum(SiteRelationshipType, schema='sites'), nullable=False)
     description = Column(Text)
     start_date = Column(DateTime)
     end_date = Column(DateTime)
     
-    # Relationships
-    source_site = relationship("KitsaSite", foreign_keys=[source_site_id], backref="outgoing_relationships")
-    target_site = relationship("KitsaSite", foreign_keys=[target_site_id], backref="incoming_relationships")
+    # Relationships - changed from backref to back_populates
+    source_site = relationship("KitsaSite", foreign_keys=[source_site_id], back_populates="outgoing_relationships")
+    target_site = relationship("KitsaSite", foreign_keys=[target_site_id], back_populates="incoming_relationships")
 
 
 
@@ -348,9 +355,9 @@ class SiteOrganizationManagement(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
-    organization_id = Column(BigInteger, ForeignKey('sites.site_organizations.id'), nullable=False, index=True)
-    
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
+    organization_id = Column(BigInteger, ForeignKey('sites.site_organizations.id', ondelete='CASCADE'), nullable=False, index=True)
+
     # Management details
     relationship_type = Column(Enum(SiteRelationshipType, schema='sites'), nullable=False, default=SiteRelationshipType.SMO_MANAGED)
     management_level = Column(String(50))  # full, partial, administrative_only, etc.
@@ -364,6 +371,6 @@ class SiteOrganizationManagement(Base):
     contact_email = Column(String(255))
     contact_phone = Column(String(50))
     
-    # Relationships
-    site = relationship("KitsaSite", backref=backref("managing_organizations"))
+    # Relationships - changed from backref to back_populates
+    site = relationship("KitsaSite", back_populates="managing_organizations")
     organization = relationship("SiteOrganization", back_populates="managed_sites")
