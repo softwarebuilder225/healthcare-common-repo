@@ -84,7 +84,7 @@ class SiteMetricDefinition(Base):
     max_value           = Column(Numeric)  # For numeric or rating types
     options             = Column(JSONB)  # For metrics with predefined options
     category            = Column(String(100), index=True)  # For grouping related metrics
-    is_public           = Column(Boolean, server_default='true', nullable=False),
+    is_public           = Column(Boolean, server_default='true', nullable=False)
     source_description  = Column(Text)  # Description of how this metric is sourced/calculated
 
     
