@@ -211,6 +211,9 @@ class SiteSubmittedForm(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
+    # Change ondelete='CASCADE' to ondelete='SET NULL' if you want to keep the record
+    # Or keep ondelete='CASCADE' if you want to delete the record when the site is deleted
+    # But ensure the relationship doesn't cascade delete back to the site
     site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
     form_submission_id = Column(BigInteger, ForeignKey('sites.form_submissions.id', ondelete='CASCADE'), nullable=False)
     form_type = Column(String(100), nullable=False, index=True)
@@ -221,6 +224,6 @@ class SiteSubmittedForm(Base):
     updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
     updated_by = Column(BigInteger, nullable=True)
     
-    # Relationships
-    site = relationship("KitsaSite", back_populates="submitted_forms")
+    # Relationships - explicitly set passive_deletes=True to prevent SQLAlchemy from cascading deletes
+    site = relationship("KitsaSite", back_populates="submitted_forms", passive_deletes=True)
     submission = relationship("FormSubmission", back_populates="site_links")

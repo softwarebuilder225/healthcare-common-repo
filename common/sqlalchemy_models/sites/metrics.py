@@ -57,8 +57,8 @@ class SiteStatistics(Base):
     first_trial_date            = Column(DateTime)
     last_trial_date             = Column(DateTime)
     
-    # Relationship
-    site = relationship("KitsaSite", back_populates="statistics", uselist=False)
+    # Relationship - Add passive_deletes=True
+    site = relationship("KitsaSite", back_populates="statistics", uselist=False, passive_deletes=True)
 
 
 class SiteMetricDefinition(Base):
@@ -123,8 +123,8 @@ class SiteMetricValue(Base):
     expiration_date     = Column(DateTime)  # When this metric value expires
 
     
-    # Relationships
-    site = relationship("KitsaSite", back_populates="metrics")
+    # Relationships - Add passive_deletes=True
+    site = relationship("KitsaSite", back_populates="metrics", passive_deletes=True)
     definition = relationship("SiteMetricDefinition", back_populates="values")
 
 
@@ -157,8 +157,8 @@ class SiteStatisticsSnapshot(Base):
     # Complete snapshot data
     full_statistics             = Column(JSONB)  # Complete snapshot of all statistics
     
-    # Relationship
-    site                        = relationship("KitsaSite", backref=backref("statistics_history", cascade="all, delete-orphan"))
+    # Relationship - Replace backref with back_populates to prevent cascading deletes to KitsaSite
+    site = relationship("KitsaSite", back_populates="statistics_snapshots", passive_deletes=True)
 
 
 class SiteComplianceRecord(Base):
@@ -197,5 +197,5 @@ class SiteComplianceRecord(Base):
     last_sponsor_audit_date = Column(DateTime)
     sponsor_audit_findings = Column(JSONB)
     
-    # Relationship
-    site = relationship("KitsaSite", back_populates="compliance", uselist=False, cascade="all, delete-orphan")
+    # Relationship - Add passive_deletes=True
+    site = relationship("KitsaSite", back_populates="compliance", uselist=False, passive_deletes=True)
