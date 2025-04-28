@@ -509,7 +509,8 @@ class MyVolunteersProcedures(Base):
     proc_category           = Column(String)
     proc_status             = Column(String)  # completed, scheduled, cancelled
     proc_severity           = Column(String)
-    
+    based_on                = Column(JSONB, server_default='{}')
+
     proc_other_info         = Column(JSONB, server_default='{}')
     
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
