@@ -6,6 +6,13 @@ import uuid
 
 from common.sqlalchemy_models.base_class import Base
 
+# -------------------------------------------------------------------------
+# Import necessary models
+# -------------------------------------------------------------------------
+from common.sqlalchemy_models.user.user import User
+# -------------------------------------------------------------------------
+
+
 # Association table for saved site tags
 saved_site_tag_association = Table(
     'saved_site_tag_association', 
