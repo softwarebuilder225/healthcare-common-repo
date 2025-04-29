@@ -24,6 +24,7 @@ class SiteStatistics(Base):
     site_id                     = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True, unique=True)
     
     # Trial statistics  
+    recruitment_status          = Column(String(100))
     active_trials_count         = Column(Integer, default=0)
     recruiting_trials_count     = Column(Integer, default=0)
     completed_trials_count      = Column(Integer, default=0)
@@ -31,14 +32,11 @@ class SiteStatistics(Base):
 
     # Sponsor statistics    
     unique_sponsors_count       = Column(Integer, default=0)
-    sponsor_list                = Column(JSONB)  # List of {sponsor_id, sponsor_name, trial_count}
-    sponsor_list_manual         = Column(JSONB)  # List of {sponsor_id, sponsor_name, trial_count} for manual entry
+    top_sponsors_manual         = Column(JSONB)  # List of {sponsor_id, sponsor_name, trial_count}
 
     # Condition statistics  
     unique_conditions_count     = Column(Integer, default=0)
-    top_conditions              = Column(JSONB)  # List of {condition_name, trial_count}
-    all_conditions              = Column(JSONB)  # List of all conditions associated with the site
-    all_conditions_manual       = Column(JSONB)  # List of all conditions for manual entry
+    top_conditions_manual       = Column(JSONB)  # List of {condition_name, trial_count}
 
     # Performance metrics   
     total_patients              = Column(Integer, default=0)
@@ -47,8 +45,8 @@ class SiteStatistics(Base):
     total_screened_patients     = Column(Integer, default=0)
 
     avg_enrollment_rate         = Column(Numeric(10, 2))          # Average patients enrolled per month
-    avg_screening_failure_rate  = Column(Numeric(5, 2))    # Percentage
-    avg_retention_rate          = Column(Numeric(5, 2))            # Percentage
+    avg_screening_failure_rate  = Column(Numeric(5, 2))           # Percentage
+    avg_retention_rate          = Column(Numeric(5, 2))           # Percentage
     
     # Recruitment status summary
     recruitment_status_summary  = Column(JSONB)  # {'active': count, 'completed': count, etc.}
@@ -124,8 +122,8 @@ class SiteMetricValue(Base):
 
     
     # Relationships - Add passive_deletes=True
-    site = relationship("KitsaSite", back_populates="metrics", passive_deletes=True)
-    definition = relationship("SiteMetricDefinition", back_populates="values")
+    site        = relationship("KitsaSite", back_populates="metrics", passive_deletes=True)
+    definition  = relationship("SiteMetricDefinition", back_populates="values")
 
 
 class SiteStatisticsSnapshot(Base):

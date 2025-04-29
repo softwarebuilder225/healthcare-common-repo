@@ -7,10 +7,12 @@ import enum
 
 
 from common.sqlalchemy_models.base_class import Base
-
 from common.sqlalchemy_models.sites.enums   import OrganizationType, DataSource, MediaType, SiteStatus, SiteRelationshipType
 
-# These imports are for the forms and metrics that are used in the site module
+# -------------------------------------------------------------------------
+# Imports for FKs and relationships
+# -------------------------------------------------------------------------
+
 from common.sqlalchemy_models.sites.forms   import SiteSubmittedForm
 from common.sqlalchemy_models.sites.metrics import SiteMetricValue
 
@@ -34,25 +36,35 @@ class KitsaSite(Base):
 
     
     # Relationships - no cascade="all, delete-orphan" and all passive relationships from the other side
-    locations           = relationship("KitsaSiteNameLocation", back_populates="site")
-    ctgov_mappings      = relationship("KitsaCtGovSiteMapping", back_populates="site")
-    capabilities        = relationship("SiteCapability", back_populates="site")
-    staff_members       = relationship("SiteStaffMember", back_populates="site")
-    forms               = relationship("SiteSubmittedForm", back_populates="site", overlaps="submitted_forms")
-    scraped_data        = relationship("SiteScrapedData", back_populates="site")
-    media               = relationship("SiteMedia", back_populates="site")
-    metrics             = relationship("SiteMetricValue", back_populates="site")
-    therapeutic_areas   = relationship("SiteTherapeuticArea", back_populates="site")
-    organization        = relationship("SiteOrganization", foreign_keys=[organization_id])
-    operational_info    = relationship("SiteOperationalInfo", back_populates="site", uselist=False)
-    outgoing_relationships = relationship("SiteRelationship", foreign_keys="SiteRelationship.source_site_id", back_populates="source_site")
-    incoming_relationships = relationship("SiteRelationship", foreign_keys="SiteRelationship.target_site_id", back_populates="target_site")
-    managing_organizations = relationship("SiteOrganizationManagement", back_populates="site")
-    submitted_forms     = relationship("SiteSubmittedForm", back_populates="site", overlaps="forms")
-    statistics          = relationship("SiteStatistics", back_populates="site", uselist=False)
-    compliance          = relationship("SiteComplianceRecord", back_populates="site", uselist=False)
-    statistics_snapshots = relationship("SiteStatisticsSnapshot", back_populates="site")
-    
+    locations               = relationship("KitsaSiteNameLocation", back_populates="site")
+    ctgov_mappings          = relationship("KitsaCtGovSiteMapping", back_populates="site")
+    capabilities            = relationship("SiteCapability", back_populates="site")
+    staff_members           = relationship("SiteStaffMember", back_populates="site")
+    scraped_data            = relationship("SiteScrapedData", back_populates="site")
+    media                   = relationship("SiteMedia", back_populates="site")
+    therapeutic_areas       = relationship("SiteTherapeuticArea", back_populates="site")
+
+    # Sites - Organizations ( SMOs, CROs, etc. ) - This is NOT User ORG
+    organization            = relationship("SiteOrganization", foreign_keys=[organization_id], back_populates="sites")
+    outgoing_relationships  = relationship("SiteRelationship", foreign_keys="SiteRelationship.source_site_id", back_populates="source_site")
+    incoming_relationships  = relationship("SiteRelationship", foreign_keys="SiteRelationship.target_site_id", back_populates="target_site")
+    operational_info        = relationship("SiteOperationalInfo", back_populates="site", uselist=False)
+    managing_organizations  = relationship("SiteOrganizationManagement", back_populates="site")
+
+    # Forms
+    submitted_forms         = relationship("SiteSubmittedForm", back_populates="site")
+
+    # Metrics
+    statistics              = relationship("SiteStatistics", back_populates="site", uselist=False)
+    metrics                 = relationship("SiteMetricValue", back_populates="site")
+    statistics_snapshots    = relationship("SiteStatisticsSnapshot", back_populates="site")
+    compliance              = relationship("SiteComplianceRecord", back_populates="site", uselist=False)
+
+    # Helpers
+    site_conditions         = relationship("SiteConditions", back_populates="site") 
+    site_sponsors           = relationship("SiteSponsors", back_populates="site")   
+    featured_listings       = relationship("FeaturedSite", back_populates="site", uselist=False)
+
     @classmethod
     def generate_kitsa_id(cls):
         """Generate a unique KitsaID for a new site"""
@@ -353,7 +365,8 @@ class SiteOrganization(Base):
     
     # Relationships - sites managed by this organization
     managed_sites = relationship("SiteOrganizationManagement", back_populates="organization")
-    
+    sites = relationship("KitsaSite", foreign_keys="KitsaSite.organization_id", back_populates="organization")
+
     @classmethod
     def generate_organization_id(cls):
         """Generate a unique organization ID"""
