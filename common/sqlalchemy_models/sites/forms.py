@@ -109,7 +109,7 @@ class FormSubmission(Base):
     """
     __tablename__ = 'form_submissions'
     __table_args__ = (
-        UniqueConstraint('submission_id', name='uq_form_submission_id'),
+        UniqueConstraint('template_id', 'submission_id', name='uq_form_submission_id'),
         {'schema': 'sites'}
     )
     
@@ -178,8 +178,10 @@ class FormAttachment(Base):
     Attachments uploaded as part of a form submission.
     """
     __tablename__ = 'form_attachments'
-    __table_args__ = {'schema': 'sites'}
-    
+    __table_args__ = (
+        UniqueConstraint('submission_id', 'field_id', name='uq_sites_form_attachments'),
+        {'schema': 'sites'}
+    )    
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     submission_id = Column(BigInteger, ForeignKey('sites.form_submissions.id', ondelete='CASCADE'), nullable=False, index=True)
     field_id = Column(BigInteger, ForeignKey('sites.form_fields.id'), nullable=True)

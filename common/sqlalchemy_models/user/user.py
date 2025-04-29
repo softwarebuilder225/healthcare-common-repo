@@ -8,7 +8,7 @@ from common.sqlalchemy_models.base_class import Base
 # -------------------------------------------------------------------------
 # Imports for relationships
 # -------------------------------------------------------------------------
-from common.sqlalchemy_models.user.group    import OrganizationMember
+from common.sqlalchemy_models.user.org    import OrganizationMember
 from common.sqlalchemy_models.user.profile  import UserProfile, UserContact
 # -------------------------------------------------------------------------
 
