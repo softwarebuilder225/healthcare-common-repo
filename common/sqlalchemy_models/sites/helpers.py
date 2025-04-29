@@ -69,7 +69,7 @@ class FeaturedSite(Base):
     end_date            = Column(DateTime(timezone=True), nullable=True)    # When to stop showing
 
     # Additional metadata
-    metadata            = Column(JSONB, nullable=True)  # For any additional display options
+    additional_info     = Column(JSONB, nullable=True)  # For any additional display options
 
     # Relationships
     site                = relationship("KitsaSite", back_populates="featured_listings", uselist=False, passive_deletes=True)
