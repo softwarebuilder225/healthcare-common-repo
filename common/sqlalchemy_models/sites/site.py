@@ -62,7 +62,7 @@ class KitsaSite(Base):
 class KitsaSiteNameLocation(Base):
     __tablename__ = 'site_locations'
     __table_args__ = (
-        UniqueConstraint('site_id', 'is_primary', name='uq_site_primary_location', 
+        UniqueConstraint('site_id', 'name', name='uq_sites_site_locations', 
                         deferrable=True, initially='DEFERRED'),
         {'schema': 'sites'}
     )
@@ -111,8 +111,12 @@ class KitsaCtGovSiteMapping(Base):
 
 class SiteCapability(Base):
     __tablename__ = 'site_capabilities'
-    __table_args__ = {'schema': 'sites'}
-    
+    __table_args__ = (
+        UniqueConstraint('site_id', 'category', 'name', name='uq_sites_site_capabilities'),
+        {'schema': 'sites'}
+    )
+
+
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
     category            = Column(String(100), nullable=False, index=True)  # e.g., "equipment", "specialty", "certification"
@@ -128,13 +132,17 @@ class SiteCapability(Base):
 
 class SiteStaffMember(Base):
     __tablename__ = 'site_staff_members'
-    __table_args__ = {'schema': 'sites'}
+    __table_args__ = (
+        UniqueConstraint('site_id', 'name', 'external_id', name='uq_sites_site_staff_members'),
+        {'schema': 'sites'}
+    )
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
     name                = Column(String(255), nullable=False)
+    external_id         = Column(String(255))
     title               = Column(String(255))
-    role                = Column(String(100), index=True)
+    role                = Column(String(100))
     credentials         = Column(ARRAY(String))
     specialties         = Column(ARRAY(String))
     bio                 = Column(Text)
@@ -170,7 +178,10 @@ class ScrapeJob(Base):
 
 class SiteScrapedData(Base):
     __tablename__ = 'site_scraped_data'
-    __table_args__ = {'schema': 'sites'}
+    __table_args__ = (
+        UniqueConstraint('site_id', 'job_id', 'data_type', name='uq_sites_site_scraped_data'),
+        {'schema': 'sites'}
+    )
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
@@ -193,7 +204,10 @@ class SiteScrapedData(Base):
 
 class SiteMedia(Base):
     __tablename__ = 'site_media'
-    __table_args__ = {'schema': 'sites'}
+    __table_args__ = (
+        UniqueConstraint('site_id', 'media_type', 'url', name='uq_sites_site_media'),
+        {'schema': 'sites'}
+    )
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)

@@ -68,6 +68,23 @@ def create_index_if_not_exists(index_name, table_name, columns, schema=None, **k
         print(f"Index {schema+'.' if schema else ''}{index_name} already exists on table {schema+'.' if schema else ''}{table_name}, skipping")
 
 
+def create_enum_if_not_exists(name, values, schema):
+    conn = op.get_bind()
+    
+    # Check if enum exists - use text() to make it executable
+    sql = text(
+        f"SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace "
+        f"WHERE t.typname = '{name}' AND n.nspname = '{schema}';"
+    )
+    result = conn.execute(sql).scalar()
+    
+    # Create if it doesn't exist
+    if not result:
+        values_str = ", ".join(f"'{v}'" for v in values)
+        op.execute(f"CREATE TYPE {schema}.{name} AS ENUM ({values_str});")
+        return True
+    return False
+
 def get_unique_constraints_and_indexes(schemas=None):
     """
     Get all unique constraints and existing indexes for all tables in the given schemas.
