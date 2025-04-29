@@ -27,11 +27,6 @@ class FormTemplate(Base):
     is_active = Column(Boolean, server_default='true', nullable=False)
     category = Column(String(100), index=True)  # Type of form (e.g., "site_qualification", "sponsor_specific")
     
-    # Standard tracking columns
-    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    created_by = Column(BigInteger, nullable=True)
-    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    updated_by = Column(BigInteger, nullable=True)
     
     # Relationships
     sections = relationship("FormSection", back_populates="template", cascade="all, delete-orphan")
@@ -54,11 +49,6 @@ class FormSection(Base):
     is_required = Column(Boolean, server_default='true', nullable=False)
     conditional_logic = Column(JSONB)  # Logic for showing/hiding the section
     
-    # Standard tracking columns
-    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    created_by = Column(BigInteger, nullable=True)
-    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    updated_by = Column(BigInteger, nullable=True)
     
     # Relationships
     template = relationship("FormTemplate", back_populates="sections")
@@ -91,11 +81,6 @@ class FormField(Base):
     is_hidden = Column(Boolean, server_default='false', nullable=False)
     conditional_logic = Column(JSONB)  # Logic for showing/hiding the field
     
-    # Standard tracking columns
-    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    created_by = Column(BigInteger, nullable=True)
-    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    updated_by = Column(BigInteger, nullable=True)
     
     # Relationships
     section = relationship("FormSection", back_populates="fields")
@@ -128,11 +113,6 @@ class FormSubmission(Base):
     reviewed_by = Column(BigInteger, nullable=True)
     reviewer_comments = Column(Text)
     
-    # Standard tracking columns
-    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    created_by = Column(BigInteger, nullable=True)
-    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    updated_by = Column(BigInteger, nullable=True)
     
     # Relationships
     template = relationship("FormTemplate", back_populates="submissions")
@@ -162,11 +142,6 @@ class FormSubmissionValue(Base):
     value_json = Column(JSONB)  # For complex/structured values
     file_url = Column(String(512))  # For file uploads, reference to storage
     
-    # Standard tracking columns
-    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    created_by = Column(BigInteger, nullable=True)
-    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    updated_by = Column(BigInteger, nullable=True)
     
     # Relationships
     submission = relationship("FormSubmission", back_populates="values")
@@ -191,11 +166,6 @@ class FormAttachment(Base):
     file_url = Column(String(512), nullable=False)
     description = Column(Text)
     
-    # Standard tracking columns
-    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    created_by = Column(BigInteger, nullable=True)
-    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    updated_by = Column(BigInteger, nullable=True)
     
     # Relationships
     submission = relationship("FormSubmission", back_populates="attachments")
@@ -220,11 +190,6 @@ class SiteSubmittedForm(Base):
     form_submission_id = Column(BigInteger, ForeignKey('sites.form_submissions.id', ondelete='CASCADE'), nullable=False)
     form_type = Column(String(100), nullable=False, index=True)
     
-    # Standard tracking columns
-    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    created_by = Column(BigInteger, nullable=True)
-    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
-    updated_by = Column(BigInteger, nullable=True)
     
     # Relationships - explicitly set passive_deletes=True to prevent SQLAlchemy from cascading deletes
     site = relationship("KitsaSite", back_populates="submitted_forms", passive_deletes=True)
