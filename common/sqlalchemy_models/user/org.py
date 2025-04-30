@@ -6,6 +6,12 @@ import enum
 
 from common.sqlalchemy_models.base_class import Base
 
+# -------------------------------------------------------------------------
+# Imports for FKs and relationships
+# -------------------------------------------------------------------------
+from common.sqlalchemy_models.sites.site   import KitsaSite
+# -------------------------------------------------------------------------
+
 
 # Enums for user types and preferences
 class OrgType(enum.Enum):
