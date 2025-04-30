@@ -1,6 +1,7 @@
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from typing import Optional
 
 from common.auth.jwt_utils import decode_token
 from common.db.dependencies import DBSession
@@ -47,6 +48,29 @@ async def get_current_user_id(token: str = Depends(oauth2_scheme)) -> int:
             detail=f"Could not validate credentials: {str(e)}",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+async def get_optional_user_id(token: str = Depends(oauth2_scheme)) -> Optional[int]:
+    """
+    Extract and validate user_id from JWT token, returning None if no valid token
+    """
+    try:
+        # Decode JWT token
+        payload = decode_token(token)
+        
+        # Get user ID from sub claim
+        user_id = payload.get("sub")
+        if user_id is None:
+            return None
+        
+        # Convert to int if stored as string
+        if isinstance(user_id, str) and user_id.isdigit():
+            user_id = int(user_id)
+            
+        return user_id
+        
+    except jwt.PyJWTError:
+        return None
+
 
 async def get_current_user(token: str = Depends(oauth2_scheme), db: DBSession = Depends()):
     """Get and validate current user from token and database session"""
