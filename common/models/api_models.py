@@ -25,11 +25,21 @@ class StandardResponse(BaseModel, Generic[T]):
 
 class PaginationRequest(BaseModel):
     """Pagination request parameters"""
-    page        : int           = Field(1   , ge=0          , description="Page number")
-    limit       : int           = Field(25  , ge=1, le=100  , description="Results per page")
-    sort_by     : Optional[str] = Field(None                , description="Field to sort by")
-    sort_dir    : Optional[str] = Field("asc"               , description="Sort direction (asc/desc)")
+    page        : int           = Field(0   , ge=0  , description="Page number")
+    limit       : int           = Field(25  , gt=0  , description="Results per page")
+    sort_by     : Optional[str] = Field(None        , description="Field to sort by")
+    sort_dir    : Optional[str] = Field("asc"       , description="Sort direction (asc/desc)")
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "page": 0,
+                "limit": 25,
+                "sort_by": "name",
+                "sort_dir": "asc"
+            }
+        }
+    }
 
 
 class PaginatedResponse(StandardResponse, Generic[T]):
