@@ -1,7 +1,8 @@
-import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
+from fastapi.security.utils import get_authorization_scheme_param
 from typing import Optional
+import jwt
 
 from common.auth.jwt_utils import decode_token
 from common.db.dependencies import DBSession
@@ -49,10 +50,26 @@ async def get_current_user_id(token: str = Depends(oauth2_scheme)) -> int:
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-async def get_optional_user_id(token: str = Depends(oauth2_scheme)) -> Optional[int]:
+# Create a truly optional bearer token extractor
+async def get_optional_token(request: Request) -> Optional[str]:
+    """Extract bearer token from request without raising an exception if missing"""
+    authorization = request.headers.get("Authorization")
+    if not authorization:
+        return None
+        
+    scheme, token = get_authorization_scheme_param(authorization)
+    if scheme.lower() != "bearer":
+        return None
+        
+    return token
+
+async def get_optional_user_id(token: Optional[str] = Depends(get_optional_token)) -> Optional[int]:
     """
     Extract and validate user_id from JWT token, returning None if no valid token
     """
+    if token is None:
+        return None
+        
     try:
         # Decode JWT token
         payload = decode_token(token)
