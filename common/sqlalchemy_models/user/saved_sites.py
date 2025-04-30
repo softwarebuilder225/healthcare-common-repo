@@ -70,7 +70,6 @@ class UserSavedSite(Base):
     site_id     = Column(BigInteger, ForeignKey("sites.sites.id", ondelete="CASCADE"), nullable=False, index=True)
     group_id    = Column(BigInteger, ForeignKey("users.saved_site_groups.id", ondelete="SET NULL"), nullable=True, index=True)
     notes       = Column(Text, nullable=True)
-    is_favorite = Column(Boolean, default=False)
     
     # Relationships
     user = relationship("User", backref="saved_sites")
