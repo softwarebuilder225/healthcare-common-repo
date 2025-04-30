@@ -23,6 +23,14 @@ class StandardResponse(BaseModel, Generic[T]):
     message: str
     data: Optional[T] = None
 
+class PaginationRequest(BaseModel):
+    """Pagination request parameters"""
+    page        : int           = Field(1   , ge=0          , description="Page number")
+    limit       : int           = Field(25  , ge=1, le=100  , description="Results per page")
+    sort_by     : Optional[str] = Field(None                , description="Field to sort by")
+    sort_dir    : Optional[str] = Field("asc"               , description="Sort direction (asc/desc)")
+
+
 
 class PaginatedResponse(StandardResponse, Generic[T]):
     """
