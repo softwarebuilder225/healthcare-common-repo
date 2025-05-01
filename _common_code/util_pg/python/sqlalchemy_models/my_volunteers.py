@@ -626,13 +626,17 @@ class MyVolunteersDocuments(Base):
     doc_hash                = Column(Text)
     ocr_processed           = Column(Boolean)
 
-    notes                       = Column(String)
-    tags                        = Column(ARRAY(String), server_default='{}')
-    additional_info             = Column(JSONB, server_default='{}')
+    date                    = Column(DateTime(timezone=True))
+    type                    = Column(String)
+    status                  = Column(String)
+
+    notes                   = Column(String)
+    tags                    = Column(ARRAY(String), server_default='{}')
+    additional_info         = Column(JSONB, server_default='{}')
 
     # Metadata
-    last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+    last_updated_user_id    = Column(String)
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
