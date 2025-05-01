@@ -509,7 +509,6 @@ class MyVolunteersProcedures(Base):
     proc_category           = Column(String)
     proc_status             = Column(String)  # completed, scheduled, cancelled
     proc_severity           = Column(String)
-    based_on                = Column(JSONB, server_default='{}')
 
     proc_other_info         = Column(JSONB, server_default='{}')
     
@@ -603,6 +602,40 @@ class MyVolunteersQueries(Base):
     # Metadata
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+class MyVolunteersDocuments(Base):
+    __tablename__ = 'my_volunteers_documents'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'internal_id', name='uq_my_volunteers_documents'), {'schema': 'patschema'})
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                  = Column(String, nullable=False)
+    volunteer_id            = Column(String, nullable=False)
+    internal_id             = Column(Integer, nullable=False)
+
+    source                  = Column(String)
+    fhir_reference          = Column(String)
+    doc_title               = Column(String)
+    doc_filetype            = Column(String)
+    doc_hash                = Column(Text)
+    doc_date                = Column(DateTime(timezone=True))
+    doc_type                = Column(String)
+    doc_status              = Column(String)
+
+    s3_key                  = Column(String)
+    ocr_status              = Column(JSONB, server_default='{}')
+
+    notes                   = Column(String)
+    tags                    = Column(ARRAY(String), server_default='{}')
+    additional_info         = Column(JSONB, server_default='{}')
+
+    # Metadata
+    last_updated_user_id    = Column(String)
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
