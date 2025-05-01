@@ -380,6 +380,7 @@ class KitsaFhirPatientProcedure(Base):
     subject_reference       = Column(String)
     subject_display         = Column(String)
     performed_date_time     = Column(DateTime(timezone=True))
+    based_on                = Column(JSONB, server_default='{}')
 
     other_info              = Column(JSONB)
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
