@@ -509,7 +509,6 @@ class MyVolunteersProcedures(Base):
     proc_category           = Column(String)
     proc_status             = Column(String)  # completed, scheduled, cancelled
     proc_severity           = Column(String)
-    based_on                = Column(JSONB, server_default='{}')
 
     proc_other_info         = Column(JSONB, server_default='{}')
     
@@ -621,14 +620,14 @@ class MyVolunteersDocuments(Base):
     source                  = Column(String)
     fhir_reference          = Column(String)
     doc_title               = Column(String)
-    doc_type                = Column(String)
-    s3_key                  = Column(String)
+    doc_filetype            = Column(String)
     doc_hash                = Column(Text)
-    ocr_processed           = Column(Boolean)
+    doc_date                = Column(DateTime(timezone=True))
+    doc_type                = Column(String)
+    doc_status              = Column(String)
 
-    date                    = Column(DateTime(timezone=True))
-    type                    = Column(String)
-    status                  = Column(String)
+    s3_key                  = Column(String)
+    ocr_status              = Column(JSONB, server_default='{}')
 
     notes                   = Column(String)
     tags                    = Column(ARRAY(String), server_default='{}')
