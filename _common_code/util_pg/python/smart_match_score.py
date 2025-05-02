@@ -28,7 +28,7 @@ def calculate_smart_match_score(sm_detail_dic):
     inclusion_criteria = sm_detail_dic.get('inclusion', [])
 
     # if any criteria is unprocessed then return unprocessed
-    if any(item.get('match') == 'unprocessed' and item.get('verified') in ['not-verified', None] for item in exclusion_criteria + inclusion_criteria):
+    if any(item.get('match') == 'unprocessed' and item.get('verified') in ['not-verified', None] and item.get('criteria_weight') != 0 for item in exclusion_criteria + inclusion_criteria):
         return {
             **sm_info,
             'smart_match_final_exclusion_met': False,
