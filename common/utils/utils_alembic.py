@@ -66,7 +66,44 @@ def create_index_if_not_exists(index_name, table_name, columns, schema=None, **k
     else:
         print(f"Index {schema+'.' if schema else ''}{index_name} already exists on table {schema+'.' if schema else ''}{table_name}, skipping")
 
+def create_lower_index_if_not_exists(index_name, table_name, column, schema=None):
+    """
+    Create a case-insensitive index using LOWER() function if it doesn't already exist.
+    
+    Parameters:
+    - index_name: Name of the index to create
+    - table_name: Name of the table to create the index on
+    - column: Column name to apply the LOWER() function to
+    - schema: Optional schema name
+    """
+    # Check if index exists
+    query = text(f"""
+        SELECT EXISTS (
+            SELECT 1
+            FROM pg_indexes 
+            WHERE indexname = '{index_name}'
+            AND tablename = '{table_name}'
+            {"AND schemaname = '" + schema + "'" if schema else ""}
+        )
+    """)
+    
+    # Execute the query
+    exists = op.get_bind().execute(query).scalar()
+    
+    if not exists:
+        # Create the LOWER index using raw SQL
+        create_idx_sql = text(f"""
+            CREATE INDEX {index_name} ON {schema+'.' if schema else ''}{table_name} (LOWER({column}))
+            WHERE {column} IS NOT NULL
+        """)
+        
+        # Execute the index creation
+        op.execute(create_idx_sql)
+        print(f"Created LOWER index {schema+'.' if schema else ''}{index_name} on table {schema+'.' if schema else ''}{table_name}({column})")
+    else:
+        print(f"Index {schema+'.' if schema else ''}{index_name} already exists on table {schema+'.' if schema else ''}{table_name}, skipping")
 
+        
 def create_enum_if_not_exists(name, values, schema):
     conn = op.get_bind()
     
