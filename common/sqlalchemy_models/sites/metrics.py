@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum, ForeignKeyConstraint, text
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum, ARRAY, text
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.dialects.postgresql import JSONB
 from datetime import datetime, timezone
@@ -32,10 +32,12 @@ class SiteStatistics(Base):
 
     # Sponsor statistics    
     unique_sponsors_count       = Column(Integer, default=0)
+    all_sponsors                = Column(ARRAY(String), server_default='{}')
     top_sponsors_manual         = Column(JSONB)  # List of {sponsor_id, sponsor_name, trial_count}
 
     # Condition statistics  
     unique_conditions_count     = Column(Integer, default=0)
+    all_conditions              = Column(ARRAY(String), server_default='{}')
     top_conditions_manual       = Column(JSONB)  # List of {condition_name, trial_count}
 
     # Performance metrics   
