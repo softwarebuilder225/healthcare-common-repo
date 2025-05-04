@@ -1,4 +1,3 @@
-
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import text, inspect
@@ -273,3 +272,97 @@ def create_indexes_for_unique_constraints(constraints_and_indexes, specific_tabl
                     schema=schema_name
                 )
                 print(f"Created composite index {comp_index_name} on {table_key} for {len(column_names)} columns")
+
+
+def create_postgis_index_if_not_exists(index_name, table_name, column, schema=None, 
+                                     method='GIST', srid=4326, spatial_func='ST_Point'):
+    """
+    Create a PostGIS spatial index if it doesn't already exist.
+    
+    Parameters:
+    - index_name: Name of the index to create
+    - table_name: Name of the table to create the index on
+    - column: List or tuple containing longitude and latitude column names
+    - schema: Optional schema name
+    - method: Spatial indexing method (default: GIST)
+    - srid: Spatial reference ID (default: 4326 for WGS84)
+    - spatial_func: PostGIS function to use (default: ST_Point)
+    """
+    # Check if PostGIS extension is installed
+    postgis_check = text("SELECT 1 FROM pg_extension WHERE extname = 'postgis'")
+    postgis_exists = op.get_bind().execute(postgis_check).scalar()
+    
+    if not postgis_exists:
+        op.execute("CREATE EXTENSION IF NOT EXISTS postgis")
+        print("Created PostGIS extension")
+    
+    # Check if index exists
+    query = text(f"""
+        SELECT EXISTS (
+            SELECT 1
+            FROM pg_indexes 
+            WHERE indexname = '{index_name}'
+            AND tablename = '{table_name}'
+            {"AND schemaname = '" + schema + "'" if schema else ""}
+        )
+    """)
+    
+    # Execute the query
+    exists = op.get_bind().execute(query).scalar()
+    
+    if not exists:
+        # For column format, we expect: ["longitude", "latitude"]
+        if isinstance(column, (list, tuple)) and len(column) == 2:
+            lon_col, lat_col = column
+            # Create the spatial index - FIXED SQL SYNTAX
+            create_idx_sql = text(f"""
+                CREATE INDEX {index_name}
+                ON {schema+'.' if schema else ''}{table_name}
+                USING {method} 
+                (ST_SetSRID(ST_MakePoint({lon_col}, {lat_col}), {srid}))
+            """)
+        else:
+            # Assume it's a single geometry column
+            create_idx_sql = text(f"""
+                CREATE INDEX {index_name}
+                ON {schema+'.' if schema else ''}{table_name}
+                USING {method} 
+                ({column})
+            """)
+        
+        # Execute the index creation
+        op.execute(create_idx_sql)
+        print(f"Created spatial index {schema+'.' if schema else ''}{index_name} on table {schema+'.' if schema else ''}{table_name}")
+    else:
+        print(f"Index {schema+'.' if schema else ''}{index_name} already exists on table {schema+'.' if schema else ''}{table_name}, skipping")
+
+
+def create_postgis_location_index(schema, table_name, lon_column='longitude', lat_column='latitude'):
+    """
+    Create a spatial index for location data in a table with longitude and latitude columns.
+    This is a convenience function specifically for bounding box queries.
+    
+    Parameters:
+    - schema: Schema name
+    - table_name: Table name
+    - lon_column: Name of the longitude column (default: 'longitude')
+    - lat_column: Name of the latitude column (default: 'latitude')
+    """
+    index_name = f"idx_{table_name}_location_gist"
+    
+    # If the index name is too long, truncate it
+    if len(index_name) > 63:
+        table_short = table_name[:20]
+        index_name = f"idx_{table_short}_loc_gist"
+    
+    # Fixed: Don't pass spatial_func parameter since we're constructing the complete function call
+    create_postgis_index_if_not_exists(
+        index_name=index_name,
+        table_name=table_name,
+        column=[lon_column, lat_column],
+        schema=schema,
+        method='GIST',
+        srid=4326
+    )
+    
+    return index_name
