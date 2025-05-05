@@ -36,6 +36,7 @@ class User(Base):
     organizations       = relationship("OrganizationMember" , back_populates="user")
     profile             = relationship("UserProfile"        , back_populates="user", uselist=False, cascade="all, delete-orphan")
     contact             = relationship("UserContact"        , back_populates="user", uselist=False, cascade="all, delete-orphan")
+    password_reset_tokens = relationship("PasswordResetToken", back_populates="user", cascade="all, delete-orphan")
 
 #  Account model (for OAuth providers)
 class Account(Base):
@@ -97,7 +98,6 @@ class VerificationToken(Base):
     user        = relationship("User", back_populates="verification_tokens")
 
 
-
 # OAuth state tokens model for CSRF protection
 class OAuthState(Base):
     __tablename__ = "oauth_state"
@@ -111,3 +111,22 @@ class OAuthState(Base):
     provider        = Column(String(50)                 , nullable=False)
     redirect_uri    = Column(String(512)                , nullable=False)
     expires         = Column(DateTime(timezone=True)    , nullable=False)
+
+
+# Password Reset Token model
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+    __table_args__ = (
+        UniqueConstraint('token', name='uq_users_password_reset_tokens'),
+        UniqueConstraint('user_id', name='uq_users_password_reset_tokens_user_id'),
+        {'schema': 'users'}
+    )
+    
+    id          = Column(BigInteger             , primary_key=True, autoincrement=True)
+    user_id     = Column(BigInteger             , ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False)
+    token       = Column(String(255)            , nullable=False)
+    expires_at  = Column(DateTime(timezone=True), nullable=False)
+    created_at  = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    
+    # Relationship
+    user        = relationship("User", back_populates="password_reset_tokens")

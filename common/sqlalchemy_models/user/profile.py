@@ -20,7 +20,7 @@ class UserProfile(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False, index=True, unique=True)
+    user_id = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False, unique=True)
     
     # Basic Info
     date_of_birth       = Column(Date)
@@ -41,7 +41,7 @@ class UserContact(Base):
     )
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    user_id             = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False, index=True, unique=True)
+    user_id             = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False, unique=True)
     
     # Phone Numbers
     phone_primary       = Column(String(50))

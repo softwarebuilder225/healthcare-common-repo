@@ -87,8 +87,8 @@ class OrganizationRelationship(Base):
     )
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    parent_id           = Column(BigInteger, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    child_id            = Column(BigInteger, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    parent_id           = Column(BigInteger, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
+    child_id            = Column(BigInteger, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
 
     relationship_type   = Column(String(50), default="smo")
        
@@ -107,8 +107,8 @@ class OrganizationMember(Base):
     )
     
     id              = Column(BigInteger, primary_key=True, autoincrement=True)
-    org_id          = Column(BigInteger, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id         = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False, index=True)
+    org_id          = Column(BigInteger, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
+    user_id         = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False)
 
     # Role and permissions
     role            = Column(Enum(OrganizationRoleType, schema='users'), nullable=False, default="member")
@@ -131,7 +131,7 @@ class OrgSavedSiteGroup(Base):
     )
     
     id              = Column(BigInteger, primary_key=True, autoincrement=True)
-    org_id          = Column(BigInteger, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    org_id          = Column(BigInteger, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     name            = Column(String(255), nullable=False)
     description     = Column(Text, nullable=True)
     
@@ -150,7 +150,7 @@ class OrgSavedSiteTag(Base):
     )
     
     id          = Column(BigInteger, primary_key=True, autoincrement=True)
-    org_id      = Column(BigInteger, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    org_id      = Column(BigInteger, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     name        = Column(String(100), nullable=False)
     color       = Column(String(50), nullable=True)  # Optional color for UI display
     
@@ -169,9 +169,9 @@ class OrgSavedSite(Base):
     )
     
     id          = Column(BigInteger, primary_key=True, autoincrement=True)
-    org_id      = Column(BigInteger, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False, index=True)
-    site_id     = Column(BigInteger, ForeignKey("sites.sites.id", ondelete="CASCADE"), nullable=False, index=True)
-    group_id    = Column(BigInteger, ForeignKey("users.org_saved_site_groups.id", ondelete="SET NULL"), nullable=True, index=True)
+    org_id      = Column(BigInteger, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
+    site_id     = Column(BigInteger, ForeignKey("sites.sites.id", ondelete="CASCADE"), nullable=False)
+    group_id    = Column(BigInteger, ForeignKey("users.org_saved_site_groups.id", ondelete="SET NULL"), nullable=True)
     notes       = Column(Text, nullable=True)
     is_featured = Column(Boolean, default=False)
     

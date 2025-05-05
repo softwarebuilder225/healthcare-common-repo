@@ -16,9 +16,9 @@ class SiteConditions(Base):
     )
     
     id              = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id         = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
-    condition_name  = Column(String(255), nullable=False, index=True)
-    normalized_name = Column(String(255), nullable=False, index=True)
+    site_id         = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False)
+    condition_name  = Column(String(255), nullable=False)
+    normalized_name = Column(String(255), nullable=False)
     trial_count     = Column(Integer)  # How many trials at this site with this condition
     
     # Relationship
@@ -33,9 +33,9 @@ class SiteSponsors(Base):
     )
     
     id              = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id         = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
-    sponsor_name    = Column(String(255), nullable=False, index=True)
-    normalized_name = Column(String(255), nullable=False, index=True)
+    site_id         = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False)
+    sponsor_name    = Column(String(255), nullable=False)
+    normalized_name = Column(String(255), nullable=False)
     agency_class    = Column(String(50))  # Industry, NIH, etc.
     trial_count     = Column(Integer)  # How many trials at this site with this sponsor
     
@@ -51,7 +51,7 @@ class FeaturedSite(Base):
         {'schema': 'sites'}
     )    
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False)
     
     # Feature details
     title           = Column(String(255), nullable=True)  # Custom title to display (falls back to site name if null)
