@@ -23,14 +23,14 @@ class GlobalCache:
     secrets: Dict[str, Dict[str, Any]] = {}
     boto3_clients: Dict[str, Any] = {}
     
-    # Database pool configuration
+    # Optimized database pool configuration for RDS Proxy
     DB_POOL_CONFIG = {
-        'pool_size': 15,
-        'max_overflow': 5,
-        'pool_timeout': 5,
-        'pool_recycle': 1800,
-        'pool_pre_ping': True,
-        'pool_use_lifo': True
+        'pool_size': 10,           # Reduced from 15 to prevent connection exhaustion
+        'max_overflow': 2,         # Reduced from 5 to prevent connection spikes
+        'pool_timeout': 30,        # Increased from 5 to allow more time to get a connection
+        'pool_recycle': 300,       # Reduced from 1800 (5 minutes instead of 30) to work better with RDS Proxy
+        'pool_pre_ping': True,     # Keep for health checks
+        'pool_use_lifo': True      # Better for connection reuse
     }
 
 def get_environment_variables() -> Dict[str, Any]:
@@ -61,10 +61,12 @@ def get_boto3_client(service_name: str, region: Optional[str] = None) -> Any:
     if key not in GlobalCache.boto3_clients:
         if region is None:
             region = get_environment_variables()['env_region']
+        
+        # Optimized boto3 client configuration for better performance
         config = botocore.config.Config(
-            connect_timeout=1,
-            read_timeout=1,
-            retries={'max_attempts': 2},
+            connect_timeout=2,      # Slightly increased for reliability
+            read_timeout=2,         # Slightly increased for reliability
+            retries={'max_attempts': 3, 'mode': 'standard'}, # Improved retry strategy
             tcp_keepalive=True
         )
         client = boto3.client(service_name, region_name=region, config=config)
