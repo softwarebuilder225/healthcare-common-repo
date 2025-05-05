@@ -32,9 +32,9 @@ ModelType = TypeVar("ModelType", bound=Base)
 from common.base_class import Base
 
 class User(Base):
-    id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, primary_key=True)
     name = Column(String(100), nullable=False)
-    email = Column(String(100), unique=True, index=True)
+    email = Column(String(100), unique=True)
     
     # No need to define created_at and updated_at - they're already in the Base class
 """

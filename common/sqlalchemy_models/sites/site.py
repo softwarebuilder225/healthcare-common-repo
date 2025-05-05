@@ -81,7 +81,7 @@ class KitsaSiteNameLocation(Base):
     )
 
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id             = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False)
     name                = Column(String(255), nullable=False)
     alternate_name      = Column(String(255))
     address             = Column(String(255))
@@ -111,8 +111,8 @@ class KitsaCtGovSiteMapping(Base):
     )
 
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
-    ctgov_facility_id   = Column(Integer, nullable=False, index=True)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+    ctgov_facility_id   = Column(Integer, nullable=False)
     confidence_score    = Column(Numeric(5, 2), default=100.0)
     
     # Relationship
@@ -131,8 +131,8 @@ class SiteCapability(Base):
 
 
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
-    category            = Column(String(100), nullable=False, index=True)  # e.g., "equipment", "specialty", "certification"
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+    category            = Column(String(100), nullable=False)  # e.g., "equipment", "specialty", "certification"
     name                = Column(String(255), nullable=False)
     description         = Column(Text)
     details             = Column(JSONB)  # Additional structured details specific to capability
@@ -151,7 +151,7 @@ class SiteStaffMember(Base):
     )
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     name                = Column(String(255), nullable=False)
     external_id         = Column(String(255))
     title               = Column(String(255))
@@ -197,9 +197,9 @@ class SiteScrapedData(Base):
     )
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     job_id              = Column(BigInteger, ForeignKey('sites.scrape_job.id'), nullable=False)
-    data_type           = Column(String(100), nullable=False, index=True)  # website_info, contact_info, team_info, etc.
+    data_type           = Column(String(100), nullable=False)  # website_info, contact_info, team_info, etc.
     data                = Column(JSONB, nullable=False)
     url_source          = Column(String(255))
     scraped_at          = Column(DateTime, nullable=False)
@@ -223,8 +223,8 @@ class SiteMedia(Base):
     )
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
-    media_type          = Column(Enum(MediaType, schema='sites'), nullable=False, index=True)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+    media_type          = Column(Enum(MediaType, schema='sites'), nullable=False)
     title               = Column(String(255))
     description         = Column(Text)
     url                 = Column(String(512), nullable=False)
@@ -263,7 +263,7 @@ class SiteTherapeuticArea(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     therapeutic_area_id = Column(BigInteger, ForeignKey('sites.therapeutic_areas.id', ondelete='CASCADE'), nullable=False)
     expertise_level = Column(String(50))  # e.g., "primary", "secondary", "tertiary"
     years_experience = Column(Integer)
@@ -287,7 +287,7 @@ class SiteOperationalInfo(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True, unique=True)
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, unique=True)
     
     status = Column(Enum(SiteStatus, schema='sites'), nullable=False, default=SiteStatus.PENDING_VERIFICATION)
     status_reason = Column(Text)
@@ -323,8 +323,8 @@ class SiteRelationship(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    source_site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
-    target_site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
+    source_site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+    target_site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     relationship_type = Column(Enum(SiteRelationshipType, schema='sites'), nullable=False)
     description = Column(Text)
     start_date = Column(DateTime)
@@ -351,7 +351,7 @@ class SiteOrganization(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     organization_id = Column(String(16), nullable=False)  # KO-12345678 (Kitsa Organization)
     name = Column(String(255), nullable=False)
-    organization_type = Column(Enum(OrganizationType, schema='sites'), nullable=False, index=True)
+    organization_type = Column(Enum(OrganizationType, schema='sites'), nullable=False)
     description = Column(Text)
     website_url = Column(String(512))
     logo_url = Column(String(512))
@@ -385,8 +385,8 @@ class SiteOrganizationManagement(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
-    organization_id = Column(BigInteger, ForeignKey('sites.site_organizations.id', ondelete='CASCADE'), nullable=False, index=True)
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+    organization_id = Column(BigInteger, ForeignKey('sites.site_organizations.id', ondelete='CASCADE'), nullable=False)
 
     # Management details
     relationship_type = Column(Enum(SiteRelationshipType, schema='sites'), nullable=False, default=SiteRelationshipType.SMO_MANAGED)

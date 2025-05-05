@@ -21,7 +21,7 @@ class SiteStatistics(Base):
     )
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id                     = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True, unique=True)
+    site_id                     = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, unique=True)
     
     # Trial statistics  
     recruitment_status          = Column(String(100))
@@ -73,7 +73,7 @@ class SiteMetricDefinition(Base):
     )
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    metric_key          = Column(String(100), nullable=False, unique=True, index=True)
+    metric_key          = Column(String(100), nullable=False, unique=True)
     display_name        = Column(String(255), nullable=False)
     description         = Column(Text)
     metric_category     = Column(Enum(MetricCategory), nullable=False)
@@ -83,7 +83,7 @@ class SiteMetricDefinition(Base):
     min_value           = Column(Numeric)  # For numeric or rating types
     max_value           = Column(Numeric)  # For numeric or rating types
     options             = Column(JSONB)  # For metrics with predefined options
-    category            = Column(String(100), index=True)  # For grouping related metrics
+    category            = Column(String(100))  # For grouping related metrics
     is_public           = Column(Boolean, server_default='true', nullable=False)
     source_description  = Column(Text)  # Description of how this metric is sourced/calculated
 
@@ -104,8 +104,8 @@ class SiteMetricValue(Base):
     )
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id             = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
-    definition_id       = Column(BigInteger, ForeignKey('sites.site_metric_definitions.id'), nullable=False, index=True)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False)
+    definition_id       = Column(BigInteger, ForeignKey('sites.site_metric_definitions.id'), nullable=False)
     
     # Value fields based on metric type
     numeric_value       = Column(Numeric)
@@ -140,7 +140,7 @@ class SiteStatisticsSnapshot(Base):
     )
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id                     = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
+    site_id                     = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False)
     snapshot_date               = Column(DateTime, nullable=False, default=datetime.now(timezone.utc))
     
     # Core metrics at time of snapshot
@@ -172,7 +172,7 @@ class SiteComplianceRecord(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, index=True)
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False)
     
     # Certifications
     has_irb = Column(Boolean)

@@ -25,7 +25,7 @@ class FormTemplate(Base):
     description = Column(Text)
     version = Column(String(50), nullable=False)
     is_active = Column(Boolean, server_default='true', nullable=False)
-    category = Column(String(100), index=True)  # Type of form (e.g., "site_qualification", "sponsor_specific")
+    category = Column(String(100))  # Type of form (e.g., "site_qualification", "sponsor_specific")
     
     
     # Relationships
@@ -42,7 +42,7 @@ class FormSection(Base):
     __table_args__ = {'schema': 'sites'}
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    template_id = Column(BigInteger, ForeignKey('sites.form_templates.id', ondelete='CASCADE'), nullable=False, index=True)
+    template_id = Column(BigInteger, ForeignKey('sites.form_templates.id', ondelete='CASCADE'), nullable=False)
     name = Column(String(255), nullable=False)
     description = Column(Text)
     order = Column(Integer, nullable=False)
@@ -67,7 +67,7 @@ class FormField(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    section_id = Column(BigInteger, ForeignKey('sites.form_sections.id', ondelete='CASCADE'), nullable=False, index=True)
+    section_id = Column(BigInteger, ForeignKey('sites.form_sections.id', ondelete='CASCADE'), nullable=False)
     field_key = Column(String(100), nullable=False)  # Machine-readable key 
     label = Column(String(255), nullable=False)  # Human-readable field label
     field_type = Column(Enum(FormFieldType, schema='sites'), nullable=False)
@@ -99,11 +99,11 @@ class FormSubmission(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    template_id = Column(BigInteger, ForeignKey('sites.form_templates.id'), nullable=False, index=True)
+    template_id = Column(BigInteger, ForeignKey('sites.form_templates.id'), nullable=False)
     submission_id = Column(String(36), nullable=False)  # UUID for the submission
-    user_id = Column(BigInteger, ForeignKey('users.users.id'), nullable=True, index=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=True, index=True)
-    status = Column(Enum(FormStatus, schema='sites'), nullable=False, server_default='draft', index=True)
+    user_id = Column(BigInteger, ForeignKey('users.users.id'), nullable=True)
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=True)
+    status = Column(Enum(FormStatus, schema='sites'), nullable=False, server_default='draft')
     
     # Submission metadata
     submitted_at = Column(DateTime(timezone=True), nullable=True)
@@ -133,9 +133,9 @@ class FormSubmissionValue(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    submission_id = Column(BigInteger, ForeignKey('sites.form_submissions.id', ondelete='CASCADE'), nullable=False, index=True)
+    submission_id = Column(BigInteger, ForeignKey('sites.form_submissions.id', ondelete='CASCADE'), nullable=False)
     field_id = Column(BigInteger, ForeignKey('sites.form_fields.id'), nullable=False)
-    field_key = Column(String(100), nullable=False, index=True)
+    field_key = Column(String(100), nullable=False)
     
     # Store values based on type
     value = Column(Text)  # For simple text values
@@ -158,7 +158,7 @@ class FormAttachment(Base):
         {'schema': 'sites'}
     )    
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    submission_id = Column(BigInteger, ForeignKey('sites.form_submissions.id', ondelete='CASCADE'), nullable=False, index=True)
+    submission_id = Column(BigInteger, ForeignKey('sites.form_submissions.id', ondelete='CASCADE'), nullable=False)
     field_id = Column(BigInteger, ForeignKey('sites.form_fields.id'), nullable=True)
     file_name = Column(String(255), nullable=False)
     file_type = Column(String(100), nullable=False)
@@ -186,9 +186,9 @@ class SiteSubmittedForm(Base):
     # Change ondelete='CASCADE' to ondelete='SET NULL' if you want to keep the record
     # Or keep ondelete='CASCADE' if you want to delete the record when the site is deleted
     # But ensure the relationship doesn't cascade delete back to the site
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, index=True)
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     form_submission_id = Column(BigInteger, ForeignKey('sites.form_submissions.id', ondelete='CASCADE'), nullable=False)
-    form_type = Column(String(100), nullable=False, index=True)
+    form_type = Column(String(100), nullable=False)
     
     
     # Relationships - explicitly set passive_deletes=True to prevent SQLAlchemy from cascading deletes
