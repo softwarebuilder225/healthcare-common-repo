@@ -31,7 +31,7 @@ class SavedSiteGroup(Base):
     )
     
     id          = Column(BigInteger, primary_key=True, autoincrement=True)
-    user_id     = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id     = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False)
     name        = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
     
@@ -48,7 +48,7 @@ class SavedSiteTag(Base):
     )
     
     id      = Column(BigInteger, primary_key=True, autoincrement=True)
-    user_id = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False)
     name    = Column(String(100), nullable=False)
     color   = Column(String(50), nullable=True)  # Optional color for UI display
 
@@ -66,9 +66,9 @@ class UserSavedSite(Base):
     )
     
     id          = Column(BigInteger, primary_key=True, autoincrement=True)
-    user_id     = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False, index=True)
-    site_id     = Column(BigInteger, ForeignKey("sites.sites.id", ondelete="CASCADE"), nullable=False, index=True)
-    group_id    = Column(BigInteger, ForeignKey("users.saved_site_groups.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_id     = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False)
+    site_id     = Column(BigInteger, ForeignKey("sites.sites.id", ondelete="CASCADE"), nullable=False)
+    group_id    = Column(BigInteger, ForeignKey("users.saved_site_groups.id", ondelete="SET NULL"), nullable=True)
     notes       = Column(Text, nullable=True)
     
     # Relationships

@@ -213,3 +213,109 @@ The Kitsa Team
             text_body=text_body,
             html_body=html_body
         )
+    
+    async def send_password_reset_email(self, email: str, name: str, token: str) -> Dict[str, Any]:
+        """
+        Send a password reset email with a reset link
+        
+        Args:
+            email: Recipient email address
+            name: Recipient's name
+            token: Reset token
+            
+        Returns:
+            SES response object
+        """
+        
+        # Build reset URL with properly encoded email and token
+        encoded_email = urllib.parse.quote(email)
+        encoded_token = urllib.parse.quote(token)
+        reset_url = f"{self.frontend_url}/auth/reset-password?email={encoded_email}&token={encoded_token}"
+        
+        subject = "Reset your password for Kitsa"
+        
+        text_body = f"""
+Hello {name},
+
+We received a request to reset your password for Kitsa. Please click the link below to create a new password:
+
+{reset_url}
+
+This link will expire in 24 hours.
+
+If you did not request a password reset, you can safely ignore this email.
+
+Best regards,
+The Kitsa Team
+        """
+        
+        html_body = f"""
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Reset Your Password</title>
+    <style>
+        body {{
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }}
+        .button {{
+            display: inline-block;
+            padding: 10px 20px;
+            background-color: #2c80b1;
+            color: white !important;
+            text-decoration: none;
+            border-radius: 4px;
+            margin: 20px 0;
+            font-weight: bold;
+        }}
+        a.button, a.button:link, a.button:visited, a.button:hover, a.button:active {{
+            color: white !important;
+            text-decoration: none;
+        }}
+        .footer {{
+            margin-top: 30px;
+            font-size: 12px;
+            color: #777;
+        }}
+    </style>
+</head>
+<body>
+    <h2>Reset Your Password</h2>
+    <p>Hello {name},</p>
+    <p>We received a request to reset your password for Kitsa. To create a new password, please click the button below:</p>
+    
+    <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin: 20px 0;">
+        <tr>
+            <td align="center" style="border-radius: 4px;" bgcolor="#2c80b1">
+                <a href="{reset_url}" target="_blank" style="display: inline-block; padding: 10px 20px; font-family: Arial, sans-serif; font-size: 16px; color: #ffffff; text-decoration: none; border-radius: 4px;">
+                    Reset Password
+                </a>
+            </td>
+        </tr>
+    </table>
+    
+    <p>If the button doesn't work, you can copy and paste the following link into your browser:</p>
+    <p><a href="{reset_url}">{reset_url}</a></p>
+    
+    <p>Please note that this link will expire in 24 hours.</p>
+    <p>If you did not request a password reset, you can safely ignore this email.</p>
+    
+    <div class="footer">
+        <p>Best regards,<br>The Kitsa Team</p>
+    </div>
+</body>
+</html>
+        """
+        
+        return self.send_email(
+            to_addresses=[email],
+            subject=subject,
+            text_body=text_body,
+            html_body=html_body
+        )

@@ -245,6 +245,14 @@ def create_indexes_for_unique_constraints(constraints_and_indexes, specific_tabl
         specific_table (str, optional): Only process this specific table
         specific_schema (str, optional): Only process tables in this specific schema
     """
+    # Check if specific_table is used - if so, we need a fully qualified table key
+    if specific_table and specific_schema:
+        specific_key = f"{specific_schema}.{specific_table}"
+        if specific_key not in constraints_and_indexes:
+            print(f"Warning: Table {specific_key} not found in constraints_and_indexes dictionary")
+            print(f"Available tables: {list(constraints_and_indexes.keys())}")
+            return
+    
     for table_key, data in constraints_and_indexes.items():
         schema_name, table_name = table_key.split(".")
         
@@ -254,28 +262,43 @@ def create_indexes_for_unique_constraints(constraints_and_indexes, specific_tabl
         if specific_table and table_name != specific_table:
             continue
         
-        # Get existing index columns as tuples for comparison
-        existing_index_columns = [tuple(idx["columns"]) for idx in data["existing_indexes"]]
+        print(f"Processing table {table_key}")
+        
+        # Get existing index columns as sets for better comparison
+        existing_index_columns = []
+        for idx in data["existing_indexes"]:
+            existing_index_columns.append(set(idx["columns"]))
+            # Also add each column individually for single-column index detection
+            for col in idx["columns"]:
+                existing_index_columns.append({col})
+        
+        print(f"Found {len(data['existing_indexes'])} existing indexes on {table_key}")
+        for idx in data["existing_indexes"]:
+            print(f"  - {idx['name']} on columns: {', '.join(idx['columns'])}")
         
         # Process each unique constraint
         for constraint in data["unique_constraints"]:
             constraint_name = constraint["name"]
             column_names = constraint["columns"]
             
-            print(f"Processing unique constraint {constraint_name} on {table_key}")
+            print(f"Processing unique constraint {constraint_name} on {table_key} with columns: {column_names}")
             
             # Create individual indexes for each column
             for column in column_names:
-                if (column,) not in existing_index_columns:
-                    index_name = f"idx_{table_name}_{column}"
+                column_set = {column}
+                if column_set in existing_index_columns:
+                    print(f"  - Skipping index for {column} - already exists")
+                    continue
                     
-                    # Truncate if too long (PostgreSQL limit is 63 bytes)
-                    if len(index_name) > 60:
-                        # Keep a portion of the table name and column to maintain readability
-                        table_prefix = table_name[:20]
-                        col_suffix = column[:20]
-                        index_name = f"idx_{table_prefix}_{col_suffix}"
-                    
+                index_name = f"idx_{table_name}_{column}"
+                
+                # Truncate if too long (PostgreSQL limit is 63 bytes)
+                if len(index_name) > 60:
+                    # Use MD5 hash for consistency
+                    hash_suffix = hashlib.md5(column.encode()).hexdigest()[:8]
+                    index_name = f"idx_{table_name[:20]}_{hash_suffix}"
+                
+                try:
                     op.create_index(
                         index_name,
                         table_name,
@@ -283,32 +306,34 @@ def create_indexes_for_unique_constraints(constraints_and_indexes, specific_tabl
                         schema=schema_name
                     )
                     print(f"Created index {index_name} on {table_key}.{column}")
+                    # Add to existing indexes to prevent duplicate creation
+                    existing_index_columns.append(column_set)
+                except Exception as e:
+                    print(f"Error creating index {index_name}: {e}")
             
             # Create composite index if it doesn't exist yet
-            if tuple(column_names) not in existing_index_columns:
-                # For composite indexes with many columns, use a hash to keep the name short
-                if len(column_names) > 3:
-                    # Create a hash of the column names
-                    columns_str = "_".join(column_names)
-                    hash_suffix = hashlib.md5(columns_str.encode()).hexdigest()[:8]
-                    comp_index_name = f"idx_{table_name}_comp_{hash_suffix}"
+            columns_set = set(column_names)
+            if len(column_names) > 1:  # Only create composite indexes for multiple columns
+                if columns_set in existing_index_columns:
+                    print(f"  - Skipping composite index for {columns_set} - already exists")
                 else:
-                    # For fewer columns, we can use the column names
-                    comp_index_name = f"idx_{table_name}_{'_'.join(column_names)}"
-                
-                # Ensure name isn't too long
-                if len(comp_index_name) > 60:
-                    table_prefix = table_name[:20]
+                    # For composite indexes with many columns, use a hash to keep the name short
+                    columns_str = "_".join(sorted(column_names))  # Sort for consistency
                     hash_suffix = hashlib.md5(columns_str.encode()).hexdigest()[:8]
-                    comp_index_name = f"idx_{table_prefix}_comp_{hash_suffix}"
-                
-                op.create_index(
-                    comp_index_name,
-                    table_name,
-                    column_names,
-                    schema=schema_name
-                )
-                print(f"Created composite index {comp_index_name} on {table_key} for {len(column_names)} columns")
+                    comp_index_name = f"idx_{table_name[:20]}_comp_{hash_suffix}"
+                    
+                    try:
+                        op.create_index(
+                            comp_index_name,
+                            table_name,
+                            column_names,
+                            schema=schema_name
+                        )
+                        print(f"Created composite index {comp_index_name} on {table_key} for {', '.join(column_names)}")
+                        # Add to existing indexes to prevent duplicate creation
+                        existing_index_columns.append(columns_set)
+                    except Exception as e:
+                        print(f"Error creating composite index {comp_index_name}: {e}")
 
 
 def create_postgis_index_if_not_exists(index_name, table_name, column, schema=None, 
