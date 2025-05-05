@@ -626,6 +626,7 @@ class MyVolunteersDocuments(Base):
     doc_type                = Column(String)
     doc_status              = Column(String)
 
+    doc_filename            = Column(String)
     s3_key                  = Column(String)
     ocr_status              = Column(JSONB, server_default='{}')
 
