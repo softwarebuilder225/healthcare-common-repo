@@ -25,12 +25,13 @@ class GlobalCache:
     
     # Optimized database pool configuration for RDS Proxy
     DB_POOL_CONFIG = {
-        'pool_size': 10,           # Reduced from 15 to prevent connection exhaustion
-        'max_overflow': 2,         # Reduced from 5 to prevent connection spikes
-        'pool_timeout': 30,        # Increased from 5 to allow more time to get a connection
-        'pool_recycle': 300,       # Reduced from 1800 (5 minutes instead of 30) to work better with RDS Proxy
+        'pool_size': 100,           # Reduced from 15 to prevent connection exhaustion
+        'max_overflow': 50,         # Reduced from 5 to prevent connection spikes
+        'pool_timeout': 10,        # Increased from 5 to allow more time to get a connection
+        'pool_recycle': 180,       # Reduced from 1800 (5 minutes instead of 30) to work better with RDS Proxy
         'pool_pre_ping': True,     # Keep for health checks
-        'pool_use_lifo': True      # Better for connection reuse
+        'pool_use_lifo': True,      # Better for connection reuse
+        'future': True 
     }
 
 def get_environment_variables() -> Dict[str, Any]:
@@ -179,7 +180,7 @@ def get_ssh_tunnel_config() -> Dict[str, str]:
             'ssh_key_path': ssh_key_path,
             'remote_host': rds_pg_proxy_endpoint,
             'remote_port': 5432,
-            'local_port': 5433  # Use different port to avoid conflicts
+            'local_port': 5435  # Use different port to avoid conflicts
         }
     except Exception as e:
         logger.error(f"Failed to get SSH tunnel configuration: {str(e)}")

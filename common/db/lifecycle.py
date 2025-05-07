@@ -45,22 +45,33 @@ async def lifespan(app: FastAPI):
         logger.error(f"Error during database cleanup: {str(e)}")
 
 
-async def _test_connection_pool(num_connections):
+async def _test_connection_pool(num_connections, max_retries=3):
     """
     Test the connection pool by creating multiple connections simultaneously
+    With retry logic to handle temporary failures
     """
-    from common.db.session import get_async_session
+    from common.db.session import get_async_session, init_db_engine
     
-    async def _test_single_connection():
+    async def _test_single_connection(retry=0):
         try:
             async with get_async_session() as session:
-                # Simple query to test connection - using the text() function to properly declare the SQL expression
                 from sqlalchemy import text
                 result = await session.execute(text("SELECT 1"))
                 return True
         except Exception as e:
-            logger.error(f"Connection test failed: {str(e)}")
-            return False
+            if retry < max_retries:
+                logger.warning(f"Connection test failed (attempt {retry+1}): {str(e)}")
+                await asyncio.sleep(1)  # Wait before retry
+                return await _test_single_connection(retry + 1)
+            else:
+                logger.error(f"Connection test failed after {max_retries} attempts: {str(e)}")
+                return False
+    
+    # Try to reinitialize the engine once if it's the first attempt
+    try:
+        init_db_engine()
+    except Exception as e:
+        logger.warning(f"Engine initialization failed: {str(e)}")
     
     # Create multiple connection tasks
     tasks = [_test_single_connection() for _ in range(num_connections)]
@@ -74,3 +85,6 @@ async def _test_connection_pool(num_connections):
     
     if success_count < num_connections:
         logger.warning("Some connection tests failed - check RDS Proxy settings")
+        
+    # Return whether we had at least partial success
+    return success_count > 0
