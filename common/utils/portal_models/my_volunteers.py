@@ -180,7 +180,7 @@ class EnrollmentStatus(Base):
 
 class MyVolunteersCarePlan(Base):
     __tablename__ = 'my_volunteers_care_plan'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_care_plan'), {'schema': 'patschema'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'source_id', name='uq_my_volunteers_care_plan'), {'schema': 'patschema'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
@@ -189,8 +189,7 @@ class MyVolunteersCarePlan(Base):
 
     # IDs from FHIR Model
     ehr                     = Column(String, nullable=False)
-    internal_id             = Column(Integer, nullable=False)  
-    source_id               = Column(String)
+    source_id               = Column(String, nullable=False)
 
     # Care plan fields - derived from KitsaFhirCarePlan
     care_plan_text          = Column(Text)
@@ -211,7 +210,7 @@ class MyVolunteersCarePlan(Base):
 
 class MyVolunteersConditions(Base):
     __tablename__ = 'my_volunteers_condition'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_condition'), {'schema': 'patschema'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'source_id', name='uq_my_volunteers_condition'), {'schema': 'patschema'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
@@ -220,8 +219,7 @@ class MyVolunteersConditions(Base):
 
     # IDs from FHIR Model
     ehr                     = Column(String, nullable=False)
-    internal_id             = Column(Integer, nullable=False)  
-    source_id               = Column(String)
+    source_id               = Column(String, nullable=False)
 
 
     # Condition fields - derived from KitsaFhirCondition
@@ -245,7 +243,7 @@ class MyVolunteersConditions(Base):
 
 class MyVolunteersDiagnosticReport(Base):
     __tablename__ = 'my_volunteers_diagnostic_report'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_diagnostic_report'), {'schema': 'patschema'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'source_id', name='uq_my_volunteers_diagnostic_report'), {'schema': 'patschema'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
@@ -254,8 +252,7 @@ class MyVolunteersDiagnosticReport(Base):
 
     # IDs from FHIR Model
     ehr                     = Column(String, nullable=False)
-    internal_id             = Column(Integer, nullable=False)  
-    source_id               = Column(String)
+    source_id               = Column(String, nullable=False)
 
 
     # Diagnostic report fields - derived from KitsaFhirDiagnosticReport
@@ -284,7 +281,7 @@ class MyVolunteersDiagnosticReport(Base):
 
 class MyVolunteersDocumentReference(Base):
     __tablename__ = 'my_volunteers_document_reference'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_document_reference'), {'schema': 'patschema'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'source_id', name='uq_my_volunteers_document_reference'), {'schema': 'patschema'})
 
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
@@ -294,8 +291,7 @@ class MyVolunteersDocumentReference(Base):
 
     # IDs from FHIR Model
     ehr                     = Column(String, nullable=False)
-    internal_id             = Column(Integer, nullable=False)
-    source_id               = Column(String)
+    source_id               = Column(String, nullable=False)
 
 
     # Document reference fields - derived from KitsaFhirDocumentReference
@@ -325,7 +321,7 @@ class MyVolunteersDocumentReference(Base):
 
 class MyVolunteersMedications(Base):
     __tablename__ = 'my_volunteers_medication'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_medications'), {'schema': 'patschema'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'source_id', name='uq_my_volunteers_medications'), {'schema': 'patschema'})
 
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
@@ -335,8 +331,7 @@ class MyVolunteersMedications(Base):
 
     # IDs from FHIR Model
     ehr                     = Column(String, nullable=False)
-    internal_id             = Column(Integer, nullable=False)  
-    source_id               = Column(String)
+    source_id               = Column(String, nullable=False)
 
 
     # Medication fields - derived from KitsaFhirMedicationRequest
@@ -368,7 +363,7 @@ class MyVolunteersMedications(Base):
 
 class MyVolunteersVitalSigns(Base):
     __tablename__ = 'my_volunteers_observation_vs'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_vital_signs'), {'schema': 'patschema'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'source_id', name='uq_my_volunteers_vital_signs'), {'schema': 'patschema'})
 
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
@@ -378,8 +373,7 @@ class MyVolunteersVitalSigns(Base):
 
     # IDs from FHIR Model
     ehr                     = Column(String, nullable=False)
-    internal_id             = Column(Integer, nullable=False)  
-    source_id               = Column(String)
+    source_id               = Column(String, nullable=False)
 
 
     # Vital sign fields - derived from KitsaFhirObservationVitalSign
@@ -414,7 +408,7 @@ class MyVolunteersVitalSigns(Base):
 
 class MyVolunteersLabResults(Base):
     __tablename__ = 'my_volunteers_observation_lb'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_lab_results'), {'schema': 'patschema'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'source_id', name='uq_my_volunteers_lab_results'), {'schema': 'patschema'})
 
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
@@ -424,8 +418,7 @@ class MyVolunteersLabResults(Base):
 
     # IDs from FHIR Model
     ehr                     = Column(String, nullable=False)
-    internal_id             = Column(Integer, nullable=False)  
-    source_id               = Column(String)
+    source_id               = Column(String, nullable=False)
 
 
     # Lab result fields - derived from KitsaFhirObservationLabResult
@@ -484,7 +477,7 @@ class MyVolunteersNotes(Base):
 
 class MyVolunteersProcedures(Base):
     __tablename__ = 'my_volunteers_procedure'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_procedure'), {'schema': 'patschema'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'source_id', name='uq_my_volunteers_procedure'), {'schema': 'patschema'})
 
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
@@ -494,8 +487,7 @@ class MyVolunteersProcedures(Base):
 
     # IDs from FHIR Model
     ehr                     = Column(String, nullable=False)
-    internal_id             = Column(Integer, nullable=False)  
-    source_id               = Column(String)
+    source_id               = Column(String, nullable=False)
 
     # Procedure fields - derived from KitsaFhirPatientProcedure
     proc_code               = Column(String)  
@@ -509,7 +501,7 @@ class MyVolunteersProcedures(Base):
     proc_category           = Column(String)
     proc_status             = Column(String)  # completed, scheduled, cancelled
     proc_severity           = Column(String)
-    
+
     proc_other_info         = Column(JSONB, server_default='{}')
     
     last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
@@ -520,7 +512,7 @@ class MyVolunteersProcedures(Base):
 
 class MyVolunteersMedicalHistory(Base):
     __tablename__ = 'my_volunteers_medical_history'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_medical_history'), {'schema': 'patschema'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'source_id', name='uq_my_volunteers_medical_history'), {'schema': 'patschema'})
 
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
@@ -530,8 +522,7 @@ class MyVolunteersMedicalHistory(Base):
 
     # IDs from FHIR Model
     ehr                     = Column(String, nullable=False)
-    internal_id             = Column(Integer, nullable=False)  
-    source_id               = Column(String)
+    source_id               = Column(String, nullable=False)
 
     mh_code                 = Column(String)  
     mh_name                 = Column(String)
@@ -552,7 +543,7 @@ class MyVolunteersMedicalHistory(Base):
 
 class MyVolunteersAllergyIntolerance(Base):
     __tablename__ = 'my_volunteers_allergy_intolerance'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', name='uq_my_volunteers_allergy_intolerance'), {'schema': 'patschema'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'source_id', name='uq_my_volunteers_allergy_intolerance'), {'schema': 'patschema'})
 
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
@@ -562,8 +553,7 @@ class MyVolunteersAllergyIntolerance(Base):
 
     # IDs from FHIR Model
     ehr                     = Column(String, nullable=False)
-    internal_id             = Column(Integer, nullable=False)
-    source_id               = Column(String)
+    source_id               = Column(String, nullable=False)
 
     alrgint_code                 = Column(String)  
     alrgint_name                 = Column(String)
@@ -586,13 +576,14 @@ class MyVolunteersAllergyIntolerance(Base):
 
 class MyVolunteersQueries(Base):
     __tablename__ = 'my_volunteers_queries'
-    __table_args__ = (UniqueConstraint('org_id', name='uq_my_volunteers_queries'), {'schema': 'patschema'})
+    __table_args__ = (UniqueConstraint('org_id', 'query_title', name='uq_my_volunteers_queries'), {'schema': 'patschema'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                      = Column(String, nullable=False)
-    query_title                 = Column(String)
+    query_title                 = Column(String, nullable=False)
     query                       = Column(JSONB, server_default='{}')
+    query_display               = Column(String)
 
     notes                       = Column(String)
     tags                        = Column(ARRAY(String), server_default='{}')
@@ -601,6 +592,41 @@ class MyVolunteersQueries(Base):
     # Metadata
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+class MyVolunteersDocuments(Base):
+    __tablename__ = 'my_volunteers_documents'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'source_id', name='uq_my_volunteers_documents'), {'schema': 'patschema'})
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                  = Column(String, nullable=False)
+    volunteer_id            = Column(String, nullable=False)
+    source_id               = Column(Integer, nullable=False)
+
+    source                  = Column(String)
+    fhir_reference          = Column(String)
+    doc_title               = Column(String)
+    doc_filetype            = Column(String)
+    doc_hash                = Column(Text)
+    doc_date                = Column(DateTime(timezone=True))
+    doc_type                = Column(String)
+    doc_status              = Column(String)
+
+    doc_filename            = Column(String)
+    s3_key                  = Column(String)
+    ocr_status              = Column(JSONB, server_default='{}')
+
+    notes                   = Column(String)
+    tags                    = Column(ARRAY(String), server_default='{}')
+    additional_info         = Column(JSONB, server_default='{}')
+
+    # Metadata
+    last_updated_user_id    = Column(String)
+    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
