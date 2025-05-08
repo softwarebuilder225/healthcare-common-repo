@@ -7,7 +7,7 @@ from .base import Base
 class KitsaFhirPatient(Base):
     __tablename__ = 'fhir_patient'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_patient'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'source_id', name='uq_fhir_patient'),
         {'schema': 'fhir'}
     )
 
@@ -16,8 +16,7 @@ class KitsaFhirPatient(Base):
     org_id          = Column(String, nullable=False)
     ehr             = Column(String, nullable=False)
     volunteer_id    = Column(String, nullable=False)
-    internal_id     = Column(Integer, nullable=False)
-    source_id       = Column(String)
+    source_id       = Column(String, nullable=False)
 
     # Other columns
     mrn             = Column(String)
@@ -40,7 +39,7 @@ class KitsaFhirPatient(Base):
 class KitsaFhirPatientAddress(Base):
     __tablename__ = 'fhir_patient_address'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_patient_address'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'source_id', name='uq_fhir_patient_address'),
         {'schema': 'fhir'}
     )
 
@@ -49,8 +48,7 @@ class KitsaFhirPatientAddress(Base):
     org_id          = Column(String, nullable=False)
     ehr             = Column(String, nullable=False)
     volunteer_id    = Column(String, nullable=False)
-    internal_id     = Column(Integer, nullable=False)
-    source_id       = Column(String)
+    source_id       = Column(String, nullable=False)
 
     # Other columns
     period_start     = Column(DateTime(timezone=True))
@@ -67,7 +65,7 @@ class KitsaFhirPatientAddress(Base):
 class KitsaFhirCarePlan(Base):
     __tablename__ = 'fhir_care_plan'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_care_plan'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'source_id', name='uq_fhir_care_plan'),
         {'schema': 'fhir'}
     )
 
@@ -76,8 +74,7 @@ class KitsaFhirCarePlan(Base):
     org_id          = Column(String, nullable=False)
     ehr             = Column(String, nullable=False)
     volunteer_id    = Column(String, nullable=False)
-    internal_id     = Column(Integer, nullable=False)
-    source_id       = Column(String)
+    source_id       = Column(String, nullable=False)
 
     # Other columns
     created                 = Column(DateTime(timezone=True))
@@ -96,7 +93,7 @@ class KitsaFhirCarePlan(Base):
 class KitsaFhirCondition(Base):
     __tablename__ = 'fhir_condition'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_condition'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'source_id', name='uq_fhir_condition'),
         {'schema': 'fhir'}
     )
 
@@ -105,8 +102,7 @@ class KitsaFhirCondition(Base):
     org_id          = Column(String, nullable=False)
     ehr             = Column(String, nullable=False)
     volunteer_id    = Column(String, nullable=False)
-    internal_id     = Column(Integer, nullable=False)
-    source_id       = Column(String)
+    source_id       = Column(String, nullable=False)
     
     # Other columns
     code_coding                 = Column(JSONB)
@@ -126,7 +122,7 @@ class KitsaFhirCondition(Base):
 class KitsaFhirDiagnosticReport(Base):
     __tablename__ = 'fhir_diagnostic_report'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_diagnostic_report'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'source_id', name='uq_fhir_diagnostic_report'),
         {'schema': 'fhir'}
     )
 
@@ -135,8 +131,7 @@ class KitsaFhirDiagnosticReport(Base):
     org_id          = Column(String, nullable=False)
     ehr             = Column(String, nullable=False)
     volunteer_id    = Column(String, nullable=False)
-    internal_id     = Column(Integer, nullable=False)
-    source_id       = Column(String)
+    source_id       = Column(String, nullable=False)
 
     # Other columns
     result                  = Column(JSONB)
@@ -156,7 +151,7 @@ class KitsaFhirDiagnosticReport(Base):
 class KitsaFhirDocumentReference(Base):
     __tablename__ = 'fhir_document_reference'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_document_reference'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'source_id', name='uq_fhir_document_reference'),
         {'schema': 'fhir'}
     )
 
@@ -165,8 +160,7 @@ class KitsaFhirDocumentReference(Base):
     org_id          = Column(String, nullable=False)
     ehr             = Column(String, nullable=False)
     volunteer_id    = Column(String, nullable=False)
-    internal_id     = Column(Integer, nullable=False)
-    source_id       = Column(String)
+    source_id       = Column(String, nullable=False)
 
     # Other columns
     date                = Column(DateTime(timezone=True))
@@ -191,7 +185,7 @@ class KitsaFhirDocumentReference(Base):
 class KitsaFhirMedication(Base):
     __tablename__ = 'fhir_medication'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_medication'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'source_id', name='uq_fhir_medication'),
         {'schema': 'fhir'}
     )
 
@@ -200,8 +194,7 @@ class KitsaFhirMedication(Base):
     org_id          = Column(String, nullable=False)
     ehr             = Column(String, nullable=False)
     volunteer_id    = Column(String, nullable=False)
-    internal_id     = Column(Integer, nullable=False)
-    source_id       = Column(String)
+    source_id       = Column(String, nullable=False)
 
     # Other columns
     code_coding     = Column(JSONB)
@@ -213,7 +206,7 @@ class KitsaFhirMedication(Base):
 class KitsaFhirMedicationRequest(Base):
     __tablename__ = 'fhir_medication_request'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_medication_request'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'source_id', name='uq_fhir_medication_request'),
         {'schema': 'fhir'}
     )
 
@@ -222,8 +215,7 @@ class KitsaFhirMedicationRequest(Base):
     org_id          = Column(String, nullable=False)
     ehr             = Column(String, nullable=False)
     volunteer_id    = Column(String, nullable=False)
-    internal_id     = Column(Integer, nullable=False)
-    source_id       = Column(String)
+    source_id       = Column(String, nullable=False)
 
     # Other columns
     requester_reference                 = Column(String)
@@ -244,7 +236,7 @@ class KitsaFhirMedicationRequest(Base):
 class KitsaFhirMedicationAdministration(Base):
     __tablename__ = 'fhir_medication_administration'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_medication_administration'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'source_id', name='uq_fhir_medication_administration'),
         {'schema': 'fhir'}
     )
 
@@ -253,8 +245,7 @@ class KitsaFhirMedicationAdministration(Base):
     org_id          = Column(String, nullable=False)
     ehr             = Column(String, nullable=False)
     volunteer_id    = Column(String, nullable=False)
-    internal_id     = Column(Integer, nullable=False)
-    source_id       = Column(String)
+    source_id       = Column(String, nullable=False)
 
     # Other columns
     medication              = Column(String)
@@ -269,7 +260,7 @@ class KitsaFhirMedicationAdministration(Base):
 class KitsaFhirObservationVitalSign(Base):
     __tablename__ = 'fhir_observation_vs'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_observation_vs'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'source_id', name='uq_fhir_observation_vs'),
         {'schema': 'fhir'}
     )
 
@@ -278,8 +269,7 @@ class KitsaFhirObservationVitalSign(Base):
     org_id          = Column(String, nullable=False)
     ehr             = Column(String, nullable=False)
     volunteer_id    = Column(String, nullable=False)
-    internal_id     = Column(Integer, nullable=False)
-    source_id       = Column(String)
+    source_id       = Column(String, nullable=False)
 
     # Other columns
     component               = Column(JSONB)
@@ -304,7 +294,7 @@ class KitsaFhirObservationVitalSign(Base):
 class KitsaFhirObservationLabResult(Base):
     __tablename__ = 'fhir_observation_lb'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_observation_lb'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'source_id', name='uq_fhir_observation_lb'),
         {'schema': 'fhir'}
     )
 
@@ -313,8 +303,7 @@ class KitsaFhirObservationLabResult(Base):
     org_id          = Column(String, nullable=False)
     ehr             = Column(String, nullable=False)
     volunteer_id    = Column(String, nullable=False)
-    internal_id     = Column(Integer, nullable=False)
-    source_id       = Column(String)
+    source_id       = Column(String, nullable=False)
 
     # Other columns
     component               = Column(JSONB)
@@ -361,7 +350,7 @@ class KitsaFhirPatientNotes(Base):
 class KitsaFhirPatientProcedure(Base):
     __tablename__ = 'fhir_patient_procedure'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_patient_procedure'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'source_id', name='uq_fhir_patient_procedure'),
         {'schema': 'fhir'}
     )
 
@@ -370,8 +359,7 @@ class KitsaFhirPatientProcedure(Base):
     org_id          = Column(String, nullable=False)
     ehr             = Column(String, nullable=False)
     volunteer_id    = Column(String, nullable=False)
-    internal_id     = Column(Integer, nullable=False)
-    source_id       = Column(String)
+    source_id       = Column(String, nullable=False)
 
     # Procedure-specific columns
     status                  = Column(String)  # "completed", "in-progress", etc.
@@ -389,7 +377,7 @@ class KitsaFhirPatientProcedure(Base):
 class KitsaFhirAllergyIntolerance(Base):
     __tablename__ = 'fhir_allergy_intolerance'
     __table_args__ = (
-        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'internal_id', name='uq_fhir_allergy_intolerance'),
+        UniqueConstraint('org_id', 'ehr', 'volunteer_id', 'source_id', name='uq_fhir_allergy_intolerance'),
         {'schema': 'fhir'}
     )
 
@@ -398,8 +386,7 @@ class KitsaFhirAllergyIntolerance(Base):
     org_id          = Column(String, nullable=False)
     ehr             = Column(String, nullable=False)
     volunteer_id    = Column(String, nullable=False)
-    internal_id     = Column(Integer, nullable=False)
-    source_id       = Column(String)
+    source_id       = Column(String, nullable=False)
 
     # Other columns
     clinical_status_coding      = Column(JSONB)
