@@ -605,7 +605,7 @@ class MyVolunteersDocuments(Base):
 
     org_id                  = Column(String, nullable=False)
     volunteer_id            = Column(String, nullable=False)
-    source_id               = Column(Integer, nullable=False)
+    source_id               = Column(String, nullable=False)
 
     source                  = Column(String)
     fhir_reference          = Column(String)
