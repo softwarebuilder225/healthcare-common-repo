@@ -8,8 +8,9 @@ from common.sqlalchemy_models.base_class import Base
 # -------------------------------------------------------------------------
 # Imports for relationships
 # -------------------------------------------------------------------------
-from common.sqlalchemy_models.user.org    import OrganizationMember
+from common.sqlalchemy_models.user.org      import OrganizationMember
 from common.sqlalchemy_models.user.profile  import UserProfile, UserContact
+from common.sqlalchemy_models.user.query    import QueryFeedback
 # -------------------------------------------------------------------------
 
 
@@ -30,13 +31,14 @@ class User(Base):
     password            = Column(String(255)            , nullable=True)  # For storing hashed passwords
     
     # Relationships
-    accounts            = relationship("Account"            , back_populates="user", cascade="all, delete-orphan")
-    sessions            = relationship("Session"            , back_populates="user", cascade="all, delete-orphan")
-    verification_tokens = relationship("VerificationToken"  , back_populates="user", cascade="all, delete-orphan")
-    organizations       = relationship("OrganizationMember" , back_populates="user")
-    profile             = relationship("UserProfile"        , back_populates="user", uselist=False, cascade="all, delete-orphan")
-    contact             = relationship("UserContact"        , back_populates="user", uselist=False, cascade="all, delete-orphan")
-    password_reset_tokens = relationship("PasswordResetToken", back_populates="user", cascade="all, delete-orphan")
+    accounts                = relationship("Account"            , back_populates="user", cascade="all, delete-orphan")
+    sessions                = relationship("Session"            , back_populates="user", cascade="all, delete-orphan")
+    verification_tokens     = relationship("VerificationToken"  , back_populates="user", cascade="all, delete-orphan")
+    organizations           = relationship("OrganizationMember" , back_populates="user")
+    profile                 = relationship("UserProfile"        , back_populates="user", uselist=False, cascade="all, delete-orphan")
+    contact                 = relationship("UserContact"        , back_populates="user", uselist=False, cascade="all, delete-orphan")
+    password_reset_tokens   = relationship("PasswordResetToken" , back_populates="user", cascade="all, delete-orphan")
+    query_feedback          = relationship("QueryFeedback"      , back_populates="user", uselist=False, cascade="all, delete-orphan")
 
 #  Account model (for OAuth providers)
 class Account(Base):
