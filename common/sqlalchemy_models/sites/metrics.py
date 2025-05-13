@@ -24,7 +24,6 @@ class SiteStatistics(Base):
     site_id                     = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, unique=True)
     
     # Trial statistics  
-    recruitment_status          = Column(String(100))
     active_trials_count         = Column(Integer, default=0)
     recruiting_trials_count     = Column(Integer, default=0)
     completed_trials_count      = Column(Integer, default=0)
