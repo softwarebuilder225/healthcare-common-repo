@@ -21,9 +21,9 @@ elif stage == "stg":
 elif stage == "prd":
     allowed_origins = "'https://my.kitsa.ai'"
 elif stage == "operations":
-    allowed_origins = "'https://kitsa.site'"    
+    allowed_origins = "'https://kitsa.com'"    
 elif stage == "web":
-    allowed_origins = "'https://kitsa.site'"    
+    allowed_origins = "'https://kitsa.com'"    
 
 if stage in ['dev', 'stg', 'prd', 'operations', 'web']:
 
