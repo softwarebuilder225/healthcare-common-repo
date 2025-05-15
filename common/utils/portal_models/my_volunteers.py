@@ -614,6 +614,7 @@ class MyVolunteersDocuments(Base):
     doc_hash                = Column(Text)
     doc_date                = Column(DateTime(timezone=True))
     doc_type                = Column(String)
+    doc_category            = Column(String)
     doc_status              = Column(String)
 
     doc_filename            = Column(String)
