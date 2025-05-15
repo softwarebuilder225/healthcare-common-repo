@@ -279,3 +279,25 @@ class SmartMatchInterimGlobalCode(Base):
 
     last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class SmartMatchTrialVolunteerDetails(Base):
+    __tablename__ = 'kitsa_smart_match_trial_volunteer_details'
+    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'volunteer_id', name='uq_kitsa_smart_match_trial_volunteer_details'), {'schema': 'smart_match'})
+
+    id                              = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                          = Column(String, nullable=False)
+    nct_id                          = Column(String, nullable=False)
+    version_id                      = Column(Integer, nullable=False)
+    volunteer_id                    = Column(String, nullable=False)
+
+    notes                           = Column(String)
+    tags                            = Column(ARRAY(String), server_default='{}')
+
+    current_stage_id                = Column(String)
+    current_stage_status_id         = Column(String)
+    workflow_initiated              = Column(Boolean)
+
+    last_updated_user_id            = Column(String)
+    last_updated_timestamp          = Column(DateTime, server_default=func.now(), onupdate=func.now())
