@@ -605,7 +605,7 @@ class MyVolunteersDocuments(Base):
 
     org_id                  = Column(String, nullable=False)
     volunteer_id            = Column(String, nullable=False)
-    source_id               = Column(Integer, nullable=False)
+    source_id               = Column(String, nullable=False)
 
     source                  = Column(String)
     fhir_reference          = Column(String)
@@ -614,6 +614,7 @@ class MyVolunteersDocuments(Base):
     doc_hash                = Column(Text)
     doc_date                = Column(DateTime(timezone=True))
     doc_type                = Column(String)
+    doc_category            = Column(String)
     doc_status              = Column(String)
 
     doc_filename            = Column(String)
