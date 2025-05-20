@@ -5,6 +5,9 @@ import logging
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator, Any, Callable, Optional, Literal
 
+from common.db.direct_async_db_connect import get_db_session
+from common.cache.redis_session import get_redis_session
+
 logger = logging.getLogger(__name__)
 
 
@@ -78,12 +81,59 @@ async def get_test_db():
         logger.error(f"Error in get_test_db: {str(e)}")
         raise
 
-async def run_handler_test(handler_func, request_obj):
-    """Test a handler function with the given request object"""
-    async with get_test_db() as session:
-        return await handler_func(request_obj, session)
+async def run_handler_test(handler_func: Callable, request_obj: Any) -> Any:
+    """
+    Run a handler function with request object and database session
+    Now with Redis support
+    """
+    try:
+        # Get database session
+        async with get_db_session() as db_session:
+            # Try to get Redis session, with fallback for handlers that need it
+            try:
+                async with get_redis_session() as redis_session:
+                    # Check the handler's signature to see if it needs Redis
+                    import inspect
+                    sig = inspect.signature(handler_func)
+                    
+                    # If handler expects Redis parameter, provide it
+                    if 'redis' in sig.parameters:
+                        return await handler_func(request_obj, db_session, redis_session)
+                    else:
+                        return await handler_func(request_obj, db_session)
+            except ImportError:
+                # Redis might not be available in the test environment
+                logger.warning("Redis session not available for testing")
+                return await handler_func(request_obj, db_session)
+            except Exception as e:
+                # Fallback to just DB session if Redis fails
+                logger.warning(f"Redis error in test handler: {e}. Trying without Redis.")
+                
+                # Create a simple mock Redis for testing
+                class MockRedis:
+                    async def get(self, key):
+                        return None
+                    async def setex(self, key, ttl, value):
+                        return True
+                    async def ping(self):
+                        return True
+                
+                # If handler expects Redis, provide mock
+                if 'redis' in inspect.signature(handler_func).parameters:
+                    return await handler_func(request_obj, db_session, MockRedis())
+                else:
+                    return await handler_func(request_obj, db_session)
+    except Exception as e:
+        logger.error(f"Error in get_test_db: {e}", exc_info=True)
+        raise
 
-def test_handler(handler_func, request_obj, stage: str = 'dev', run_local: bool = True):
-
-    setup_test_environment(stage, run_local=run_local)    
+def test_handler(handler_func: Callable, request_obj: Any, stage: Optional[str] = None) -> Any:
+    """
+    Test utility for handler functions
+    If stage is provided, it will be used to determine the database connection
+    """
+    if stage:
+        # Set environment variable for stage
+        os.environ["STAGE"] = stage
+    
     return asyncio.run(run_handler_test(handler_func, request_obj))

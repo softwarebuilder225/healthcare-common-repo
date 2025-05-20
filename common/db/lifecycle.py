@@ -4,6 +4,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from common.db.session import init_db_engine, dispose_engines, close_ssh_tunnel
+from common.cache.redis_config import get_redis_client, close_redis_connection
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -29,11 +30,29 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to initialize database connection: {str(e)}")
     
+    # Startup: Initialize Redis connection
+    try:
+        logger.info("Initializing Redis connection")
+        redis_client = await get_redis_client()
+        await redis_client.ping()  # Simple test
+        logger.info("Redis connection initialized successfully")
+    except Exception as e:
+        logger.warning(f"Redis initialization failed: {str(e)}. Some features may be degraded.")
+        # Continue without Redis
+    
     # Store startup time in application state
     app.state.startup_complete = True
     
     # Yield control to FastAPI
     yield
+    
+    # Shutdown: Clean up Redis resources
+    try:
+        logger.info("Cleaning up Redis resources")
+        await close_redis_connection()
+        logger.info("Redis resources cleaned up successfully")
+    except Exception as e:
+        logger.error(f"Error during Redis cleanup: {str(e)}")
     
     # Shutdown: Clean up database resources
     try:
