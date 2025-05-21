@@ -26,4 +26,5 @@ class KitsaPipelineEHRETLStatus(Base):
 
     tags                            = Column(ARRAY(String), nullable=False, server_default='{}')
     notes                           = Column(String)
+    resource_config                 = Column(JSONB, nullable=False, server_default='{}')
     additional_info                 = Column(JSONB, nullable=False, server_default='{}')
