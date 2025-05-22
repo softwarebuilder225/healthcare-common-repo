@@ -24,6 +24,7 @@ class OrgType(enum.Enum):
 
 
 class OrganizationRoleType(enum.Enum):
+    SUPERADMIN = "superadmin"
     ADMIN = "admin"
     MEMBER = "member"
     VIEWER = "viewer"
@@ -44,12 +45,12 @@ class Organization(Base):
     """Organization model"""
     __tablename__ = "organizations"
     __table_args__ = (
-        UniqueConstraint('org_uq_id', name='uq_users_orgs'),
+        UniqueConstraint('org_id', name='uq_users_orgs'),
         {'schema': 'users'}
     )
     
     id          = Column(BigInteger, primary_key=True, autoincrement=True)
-    org_uq_id   = Column(String(255), nullable=False)
+    org_id      = Column(String(255), nullable=False)
     org_type    = Column(Enum(OrgType, schema='users'), nullable=False)
     name        = Column(String(255), nullable=False)
     description = Column(Text)
