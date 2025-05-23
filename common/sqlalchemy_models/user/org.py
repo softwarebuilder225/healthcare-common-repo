@@ -51,7 +51,7 @@ class Organization(Base):
     
     id          = Column(BigInteger, primary_key=True, autoincrement=True)
     org_id      = Column(String(255), nullable=False)
-    org_type    = Column(Enum(OrgType, schema='users'), nullable=False)
+    org_type    = Column(Enum(OrgType, values_callable=lambda x: [e.value for e in x], schema='users'), nullable=False)
     name        = Column(String(255), nullable=False)
     description = Column(Text)
     website     = Column(String(512))
@@ -112,7 +112,7 @@ class OrganizationMember(Base):
     user_id         = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False)
 
     # Role and permissions
-    role            = Column(Enum(OrganizationRoleType, schema='users'), nullable=False, default="member")
+    role            = Column(Enum(OrganizationRoleType, values_callable=lambda x: [e.value for e in x], schema='users'), nullable=False, default="member")
     permissions     = Column(JSONB, default={})
     is_primary      = Column(Boolean, default=False)  # Whether this is the user's primary organization
     

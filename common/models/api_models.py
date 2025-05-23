@@ -1,9 +1,10 @@
-from typing import Optional, Dict, Any, Generic, TypeVar, List
-from pydantic import BaseModel, Field
+from typing import Optional, Dict, Any, Generic, TypeVar, List, Union
+from pydantic import BaseModel, Field, RootModel
 from enum import Enum
 
-# Define a generic type for the data field
+# Define generic types
 T = TypeVar('T')
+K = TypeVar('K')  # For keyed collections
 
 class ResponseStatus(str, Enum):
     SUCCESS = "success"
@@ -25,7 +26,7 @@ class StandardResponse(BaseModel, Generic[T]):
 
 class PaginationRequest(BaseModel):
     """Pagination request parameters"""
-    page        : int           = Field(0   , ge=0  , description="Page number")
+    page        : int           = Field(0   , ge=0  , description="Page number (0-based indexing)")
     limit       : int           = Field(25  , gt=0  , description="Results per page")
     sort_by     : Optional[str] = Field(None        , description="Field to sort by")
     sort_dir    : Optional[str] = Field("asc"       , description="Sort direction (asc/desc)")
@@ -41,24 +42,54 @@ class PaginationRequest(BaseModel):
         }
     }
 
+class PaginationMeta(BaseModel):
+    """Metadata for paginated responses"""
+    total_items     : int   = Field(..., description="Total number of items across all pages")
+    total_pages     : int   = Field(..., description="Total number of pages")
+    current_page    : int   = Field(..., description="Current page number (0-based)")
+    page_size       : int   = Field(..., description="Number of items per page")
+    has_next        : bool  = Field(..., description="Whether there is a next page")
+    has_previous    : bool  = Field(..., description="Whether there is a previous page")
 
-class PaginatedResponse(StandardResponse, Generic[T]):
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "total_items": 100,
+                "total_pages": 4,
+                "current_page": 0,
+                "page_size": 25,
+                "has_next": True,
+                "has_previous": False
+            }
+        }
+    }
+
+class ResourceCollection(BaseModel, Generic[T]):
+    """List of resources without pagination metadata"""
+    items: List[T] = Field(..., description="List of items")
+
+# Using RootModel with the generic parameter directly
+class KeyedResourceCollection(RootModel[Dict[K, List[T]]], Generic[T, K]):
+    """Resource collection with domain-specific key"""
+    # The RootModel[Dict[K, List[T]]] syntax is the correct way to parametrize RootModel in Pydantic v2
+
+# Using a simpler approach - for immediate compatibility
+class ResourceResponse(BaseModel):
+    """Model for paginated resources with flexible structure"""
+    # This will accept any resources structure while maintaining type hints for pagination
+    resources: Dict[str, List[Any]] = Field(..., description="Resources by name")
+    pagination: PaginationMeta = Field(..., description="Pagination metadata")
+
+class PaginatedResponse(StandardResponse):
     """
     Paginated response format for list endpoints
     
     Attributes:
-        total: Total number of records
-        page: Current page number
-        page_size: Number of records per page
-        results: List of records for the current page
+        status: Response status (success, error, warning)
+        message: Human-readable message
+        data: Object containing resources and pagination metadata
     """
-    data: Dict[str, Any] = {
-        "total": 0,
-        "page": 0,
-        "limit": 25,
-        "results": List[T]
-    }
-
+    data: ResourceResponse
 
 # Common error responses
 class ValidationError(BaseModel):
