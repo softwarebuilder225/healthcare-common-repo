@@ -91,7 +91,7 @@ class IdInformation(Base):
     __tablename__ = 'id_information'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     id_source                   = Column(String)
     id_value                    = Column(String)
@@ -107,7 +107,7 @@ class Interventions(Base):
     __tablename__ = 'interventions'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     intervention_type           = Column(String)
     name                        = Column(String)
@@ -121,7 +121,7 @@ class Keywords(Base):
     __tablename__ = 'keywords'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     name                        = Column(String)
     downcase_name               = Column(String)
@@ -134,7 +134,7 @@ class Facilities(Base):
     __tablename__ = 'facilities'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     status                      = Column(String)
     name                        = Column(String)
@@ -153,7 +153,7 @@ class FacilityContacts(Base):
     __tablename__ = 'facility_contacts'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     facility_id                 = Column(Integer)
     contact_type                = Column(String)
@@ -170,7 +170,7 @@ class Eligibilities(Base):
     __tablename__ = 'eligibilities'
     __table_args__ = (UniqueConstraint('nct_id', name='uq_eligibilities_nct_id'), {'schema': 'ctgov'})
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     sampling_method             = Column(String)
     gender                      = Column(String)
@@ -193,7 +193,7 @@ class DesignOutcomes(Base):
     __tablename__ = 'design_outcomes'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     outcome_type                = Column(String)
     measure                     = Column(Text)
@@ -209,7 +209,7 @@ class BriefSummaries(Base):
     __tablename__ = 'brief_summaries'
     __table_args__ = (UniqueConstraint('nct_id', name='uq_brief_summaries_nct_id'), {'schema': 'ctgov'})
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     description                 = Column(Text)
 
@@ -221,7 +221,7 @@ class BrowseConditions(Base):
     __tablename__ = 'browse_conditions'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     mesh_term                   = Column(String)
     downcase_mesh_term          = Column(String)
@@ -235,7 +235,7 @@ class Sponsors(Base):
     __tablename__ = 'sponsors'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     agency_class                = Column(String)
     lead_or_collaborator        = Column(String)
@@ -249,7 +249,7 @@ class CentralContacts(Base):
     __tablename__ = 'central_contacts'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     contact_type                = Column(String)
     name                        = Column(String)
@@ -266,7 +266,7 @@ class BrowseInterventions(Base):
     __tablename__ = 'browse_interventions'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     mesh_term                   = Column(String)
     downcase_mesh_term          = Column(String)
@@ -280,7 +280,7 @@ class Conditions(Base):
     __tablename__ = 'conditions'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     name                        = Column(String)
     downcase_name               = Column(String)
@@ -293,7 +293,7 @@ class DesignGroups(Base):
     __tablename__ = 'design_groups'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     group_type                  = Column(String)
     title                       = Column(String)
@@ -307,7 +307,7 @@ class DesignGroupInterventions(Base):
     __tablename__ = 'design_group_interventions'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     design_group_id             = Column(Integer)
     intervention_id             = Column(Integer)
@@ -320,7 +320,7 @@ class FacilityInvestigators(Base):
     __tablename__ = 'facility_investigators'
     __table_args__ = {'schema': 'ctgov'}
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     facility_id                 = Column(Integer)
     role                        = Column(String)
@@ -334,7 +334,7 @@ class Designs(Base):
     __tablename__ = 'designs'
     __table_args__ = (UniqueConstraint('nct_id', name='uq_designs_nct_id'), {'schema': 'ctgov'})
 
-    id                          = Column(Integer, primary_key=True)
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
     nct_id                      = Column(String)
     allocation                  = Column(String)
     intervention_model          = Column(String)
