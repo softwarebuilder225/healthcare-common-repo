@@ -103,6 +103,7 @@ class SmartMatchJobs(Base):
     status_smart_match_llm_in   = Column(postgresql.JSONB, server_default='{}')
     status_smart_match_post     = Column(postgresql.JSONB, server_default='{}')
     status_smart_match_final    = Column(postgresql.JSONB, server_default='{}')
+    resource_config             = Column(postgresql.JSONB, server_default='{}')
 
     job_owner_info              = Column(postgresql.JSONB, server_default='{}')
     created_user_id             = Column(String)
