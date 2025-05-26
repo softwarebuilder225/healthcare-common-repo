@@ -45,12 +45,12 @@ class Organization(Base):
     """Organization model"""
     __tablename__ = "organizations"
     __table_args__ = (
-        UniqueConstraint('org_id', name='uq_users_orgs'),
+        UniqueConstraint('org_uq_id', name='uq_users_orgs'),
         {'schema': 'users'}
     )
     
     id          = Column(BigInteger, primary_key=True, autoincrement=True)
-    org_id      = Column(String(255), nullable=False)
+    org_uq_id   = Column(String(255), nullable=False)
     org_type    = Column(Enum(OrgType, values_callable=lambda x: [e.value for e in x], schema='users'), nullable=False)
     name        = Column(String(255), nullable=False)
     description = Column(Text)

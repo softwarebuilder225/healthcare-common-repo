@@ -250,7 +250,6 @@ def create_indexes_for_unique_constraints(constraints_and_indexes, specific_tabl
         specific_key = f"{specific_schema}.{specific_table}"
         if specific_key not in constraints_and_indexes:
             print(f"Warning: Table {specific_key} not found in constraints_and_indexes dictionary")
-            print(f"Available tables: {list(constraints_and_indexes.keys())}")
             return
     
     for table_key, data in constraints_and_indexes.items():
@@ -261,9 +260,7 @@ def create_indexes_for_unique_constraints(constraints_and_indexes, specific_tabl
             continue
         if specific_table and table_name != specific_table:
             continue
-        
-        print(f"Processing table {table_key}")
-        
+               
         # Get existing index columns as sets for better comparison
         existing_index_columns = []
         for idx in data["existing_indexes"]:
@@ -271,18 +268,12 @@ def create_indexes_for_unique_constraints(constraints_and_indexes, specific_tabl
             # Also add each column individually for single-column index detection
             for col in idx["columns"]:
                 existing_index_columns.append({col})
-        
-        print(f"Found {len(data['existing_indexes'])} existing indexes on {table_key}")
-        for idx in data["existing_indexes"]:
-            print(f"  - {idx['name']} on columns: {', '.join(idx['columns'])}")
-        
+                
         # Process each unique constraint
         for constraint in data["unique_constraints"]:
             constraint_name = constraint["name"]
             column_names = constraint["columns"]
-            
-            print(f"Processing unique constraint {constraint_name} on {table_key} with columns: {column_names}")
-            
+                        
             # Create individual indexes for each column
             for column in column_names:
                 column_set = {column}
