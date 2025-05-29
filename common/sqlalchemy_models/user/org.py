@@ -114,7 +114,7 @@ class OrganizationMember(Base):
     # Role and permissions
     role            = Column(Enum(OrganizationRoleType, values_callable=lambda x: [e.value for e in x], schema='users'), nullable=False, default="member")
     permissions     = Column(JSONB, default={})
-    is_primary      = Column(Boolean, default=False)  # Whether this is the user's primary organization
+    is_active       = Column(Boolean, default=False)
     
     
     # Relationships
