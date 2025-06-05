@@ -29,7 +29,7 @@ class SiteCurationMaster(Base):
     __table_args__ = (
         # Unique constraint on the combination of facility attributes
         UniqueConstraint(
-            'ctgov_name', 'ctgov_city', 'ctgov_state', 'ctgov_zip', 'ctgov_country',
+            'ctgov_name', 'ctgov_city', 'ctgov_state', 'ctgov_zip', 'ctgov_country', 'ctgov_latitude', 'ctgov_longitude',
             name='uq_site_curation_master_ctgov'
         ),
         UniqueConstraint('kitsa_id', name='uq_site_curation_master_kitsa_id'),
