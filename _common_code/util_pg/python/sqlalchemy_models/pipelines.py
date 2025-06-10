@@ -23,6 +23,7 @@ class KitsaPipelineEHRETLStatus(Base):
     data_download_status            = Column(JSONB, nullable=False, server_default='{}')
     data_load_to_fhir_status        = Column(JSONB, nullable=False, server_default='{}')
     data_download_docs_status       = Column(JSONB, nullable=False, server_default='{}')
+    data_docs_ocr_status            = Column(JSONB, nullable=False, server_default='{}')
     data_load_to_patschema_status   = Column(JSONB, nullable=False, server_default='{}')
     data_post_process_status        = Column(JSONB, nullable=False, server_default='{}')
     job_owner                       = Column(JSONB, nullable=False, server_default='{}')
