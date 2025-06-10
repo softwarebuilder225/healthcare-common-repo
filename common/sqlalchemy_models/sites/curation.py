@@ -44,7 +44,7 @@ class SiteCurationMaster(Base):
     ctgov_name = Column(String(255), nullable=False)
     ctgov_city = Column(String(100))
     ctgov_state = Column(String(100))
-    ctgov_zip = Column(String(20))
+    ctgov_zip = Column(String(100))
     ctgov_country = Column(String(100))
     ctgov_latitude = Column(Numeric(10, 6))
     ctgov_longitude = Column(Numeric(10, 6))
@@ -56,10 +56,8 @@ class SiteCurationMaster(Base):
     
     # Site identifiers
     profile_id = Column(String(255), nullable=False)  # SEO-friendly ID
-    current_site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='SET NULL'))
     
     # Relationships
-    current_site = relationship("KitsaSite", foreign_keys=[current_site_id])
     name_history = relationship("SiteCurationName", back_populates="curation_master")
     merge_history = relationship("SiteCurationMerge", back_populates="curation_master")  # Added
     location_history = relationship("SiteCurationLocation", back_populates="curation_master")
@@ -73,8 +71,6 @@ class SiteCurationName(Base):
     """
     __tablename__ = 'site_curation_name'
     __table_args__ = (
-        UniqueConstraint('kitsa_id', 'is_current', name='uq_site_curation_name',
-                        postgresql_where=Column('is_current') == True),
         {'schema': 'kitsa'}
     )
     
@@ -102,8 +98,6 @@ class SiteCurationMerge(Base):
     """
     __tablename__ = 'site_curation_merge'
     __table_args__ = (
-        UniqueConstraint('kitsa_id', 'is_current', name='uq_site_curation_merge',
-                        postgresql_where=Column('is_current') == True),
         {'schema': 'kitsa'}
     )
     
@@ -131,8 +125,6 @@ class SiteCurationLocation(Base):
     """
     __tablename__ = 'site_curation_location'
     __table_args__ = (
-        UniqueConstraint('kitsa_id', 'is_current', name='uq_site_curation_location',
-                        postgresql_where=Column('is_current') == True),
         {'schema': 'kitsa'}
     )
     
@@ -166,8 +158,6 @@ class SiteCurationCoordinates(Base):
     """
     __tablename__ = 'site_curation_coordinates'
     __table_args__ = (
-        UniqueConstraint('kitsa_id', 'is_current', name='uq_site_curation_coordinates',
-                        postgresql_where=Column('is_current') == True),
         {'schema': 'kitsa'}
     )
     
@@ -197,8 +187,6 @@ class SiteCurationVisibility(Base):
     """
     __tablename__ = 'site_curation_visibility'
     __table_args__ = (
-        UniqueConstraint('kitsa_id', 'is_current', name='uq_site_curation_visibility',
-                        postgresql_where=Column('is_current') == True),
         {'schema': 'kitsa'}
     )
 
