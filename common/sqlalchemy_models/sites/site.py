@@ -88,7 +88,7 @@ class KitsaSiteNameLocation(Base):
     address2            = Column(String(255))
     city                = Column(String(100))
     state               = Column(String(100))
-    zip                 = Column(String(20))
+    zip                 = Column(String(100))
     country             = Column(String(100))
     latitude            = Column(Numeric(10, 6))
     longitude           = Column(Numeric(10, 6))

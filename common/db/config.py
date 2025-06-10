@@ -2,6 +2,9 @@
 import os
 import json
 import logging
+import tempfile
+import platform
+import hashlib
 from typing import Dict, Any, Optional
 from pathlib import Path
 
@@ -22,6 +25,7 @@ class GlobalCache:
     ssm_parameters: Dict[str, str] = {}
     secrets: Dict[str, Dict[str, Any]] = {}
     boto3_clients: Dict[str, Any] = {}
+    ssh_key_files: Dict[str, str] = {}  # Cache for SSH key temp files
     
     # Optimized database pool configuration for RDS Proxy
     DB_POOL_CONFIG = {
@@ -74,16 +78,17 @@ def get_boto3_client(service_name: str, region: Optional[str] = None) -> Any:
         GlobalCache.boto3_clients[key] = client
     return GlobalCache.boto3_clients[key]
 
-def get_parameter_value(parameter_name: str) -> str:
+def get_parameter_value(parameter_name: str, with_decryption: bool = False) -> str:
     """Get parameter from SSM Parameter Store with caching"""
-    if parameter_name in GlobalCache.ssm_parameters:
-        return GlobalCache.ssm_parameters[parameter_name]
+    cache_key = f"{parameter_name}_{with_decryption}"
+    if cache_key in GlobalCache.ssm_parameters:
+        return GlobalCache.ssm_parameters[cache_key]
     
     try:
         ssm_client = get_boto3_client('ssm')
-        response = ssm_client.get_parameter(Name=parameter_name)
+        response = ssm_client.get_parameter(Name=parameter_name, WithDecryption=with_decryption)
         value = response['Parameter']['Value']
-        GlobalCache.ssm_parameters[parameter_name] = value
+        GlobalCache.ssm_parameters[cache_key] = value
         return value
     except Exception as e:
         logger.error(f"Failed to get parameter {parameter_name}: {str(e)}")
@@ -141,6 +146,7 @@ def get_db_config() -> Dict[str, str]:
 def get_ssh_tunnel_config() -> Dict[str, str]:
     """
     Get SSH tunnel configuration for connecting to database
+    Uses caching to avoid recreating temp files on every call
     """
     env_vars = get_environment_variables()
     
@@ -155,33 +161,85 @@ def get_ssh_tunnel_config() -> Dict[str, str]:
         stage = env_vars['stage']
         type = env_vars['type']
         
-        # Get SSH key filename
-        ssh_key_filename = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_pem_file')
+        # Create cache key for this SSH configuration
+        cache_key = f"{project_name}_{stage}_{type}"
         
-        # Get SSH host
+        # Check if we already have a cached SSH key file
+        if cache_key in GlobalCache.ssh_key_files:
+            cached_key_path = GlobalCache.ssh_key_files[cache_key]
+            if os.path.exists(cached_key_path):
+                logger.debug(f"Using cached SSH key file: {cached_key_path}")
+                
+                # Still need to get other parameters (these are cached in get_parameter_value)
+                ssh_host = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_public_dns_name')
+                ssh_username = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_username')
+                rds_pg_proxy_endpoint = get_parameter_value(f'/{project_name}/{stage}/{type}/cdk/rds_pgdb/proxy_endpoint')
+                
+                return {
+                    'ssh_host': ssh_host,
+                    'ssh_username': ssh_username,
+                    'ssh_key_path': cached_key_path,
+                    'remote_host': rds_pg_proxy_endpoint,
+                    'remote_port': 5432,
+                    'local_port': 5435,
+                    'temp_key_file': True,
+                    'cached': True
+                }
+        
+        # Get SSH key ID from Parameter Store (cached)
+        ssh_key_id = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_key_id')
+        
+        # Get SSH key contents from Parameter Store (cached)
+        ssh_key_contents = get_parameter_value(f'/ec2/keypair/{ssh_key_id}', with_decryption=True)
+        
+        # Get other parameters (cached)
         ssh_host = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_public_dns_name')
-        
-        # Get SSH username
         ssh_username = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_username')
-        
-        # Get RDS proxy endpoint
         rds_pg_proxy_endpoint = get_parameter_value(f'/{project_name}/{stage}/{type}/cdk/rds_pgdb/proxy_endpoint')
         
-        # Get directory path for SSH key
-        dir_path = os.path.dirname(os.path.realpath(__file__))
-        ssh_key_path = f"{dir_path}/{ssh_key_filename}.pem"
-        if not os.path.exists(ssh_key_path):
-            raise FileNotFoundError(f"SSH key file not found: {ssh_key_path}")
+        # Create temporary file for SSH key (only if not cached)
+        temp_key_file = tempfile.NamedTemporaryFile(mode='w', suffix='.pem', delete=False)
+        temp_key_file.write(ssh_key_contents)
+        temp_key_file.close()
+        
+        # Set proper permissions for SSH key file (cross-platform)
+        try:
+            if platform.system() != 'Windows':
+                # Unix-like systems (Mac, Linux)
+                os.chmod(temp_key_file.name, 0o600)
+            else:
+                # Windows - use different approach
+                import stat
+                os.chmod(temp_key_file.name, stat.S_IREAD | stat.S_IWRITE)
+        except Exception as e:
+            logger.warning(f"Could not set file permissions: {e}")
+        
+        # Cache the SSH key file path
+        GlobalCache.ssh_key_files[cache_key] = temp_key_file.name
+        logger.debug(f"Created and cached SSH key file: {temp_key_file.name}")
         
         # Return SSH tunnel configuration
         return {
             'ssh_host': ssh_host,
             'ssh_username': ssh_username,
-            'ssh_key_path': ssh_key_path,
+            'ssh_key_path': temp_key_file.name,
             'remote_host': rds_pg_proxy_endpoint,
             'remote_port': 5432,
-            'local_port': 5435  # Use different port to avoid conflicts
+            'local_port': 5435,
+            'temp_key_file': True,
+            'cached': False  # Indicates this was just created
         }
     except Exception as e:
         logger.error(f"Failed to get SSH tunnel configuration: {str(e)}")
         raise
+
+def cleanup_all_ssh_key_files() -> None:
+    """Clean up all cached SSH key files - call this on application shutdown"""
+    for cache_key, key_path in GlobalCache.ssh_key_files.items():
+        try:
+            if os.path.exists(key_path):
+                os.unlink(key_path)
+                logger.info(f"Cleaned up SSH key file for {cache_key}: {key_path}")
+        except Exception as e:
+            logger.warning(f"Failed to clean up SSH key file {key_path}: {e}")
+    GlobalCache.ssh_key_files.clear()
