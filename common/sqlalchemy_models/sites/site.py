@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 import uuid
 import enum
 
-
 from common.sqlalchemy_models.base_class import Base
 from common.sqlalchemy_models.sites.enums   import OrganizationType, DataSource, MediaType, SiteStatus, SiteRelationshipType
 
@@ -36,35 +35,35 @@ class KitsaSite(Base):
     organization_id     = Column(BigInteger, ForeignKey('sites.site_organizations.id'))
 
     
-    # Relationships - no cascade="all, delete-orphan" and all passive relationships from the other side
-    locations               = relationship("KitsaSiteNameLocation", back_populates="site")
-    ctgov_mappings          = relationship("KitsaCtGovSiteMapping", back_populates="site")
-    capabilities            = relationship("SiteCapability", back_populates="site")
-    staff_members           = relationship("SiteStaffMember", back_populates="site")
-    scraped_data            = relationship("SiteScrapedData", back_populates="site")
-    media                   = relationship("SiteMedia", back_populates="site")
-    therapeutic_areas       = relationship("SiteTherapeuticArea", back_populates="site")
+    # CORRECTED RELATIONSHIPS with proper cascade configuration
+    locations               = relationship("KitsaSiteNameLocation", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    ctgov_mappings          = relationship("KitsaCtGovSiteMapping", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    capabilities            = relationship("SiteCapability", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    staff_members           = relationship("SiteStaffMember", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    scraped_data            = relationship("SiteScrapedData", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    media                   = relationship("SiteMedia", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    therapeutic_areas       = relationship("SiteTherapeuticArea", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
 
     # Sites - Organizations ( SMOs, CROs, etc. ) - This is NOT User ORG
     organization            = relationship("SiteOrganization", foreign_keys=[organization_id], back_populates="sites")
-    outgoing_relationships  = relationship("SiteRelationship", foreign_keys="SiteRelationship.source_site_id", back_populates="source_site")
-    incoming_relationships  = relationship("SiteRelationship", foreign_keys="SiteRelationship.target_site_id", back_populates="target_site")
-    operational_info        = relationship("SiteOperationalInfo", back_populates="site", uselist=False)
-    managing_organizations  = relationship("SiteOrganizationManagement", back_populates="site")
+    outgoing_relationships  = relationship("SiteRelationship", foreign_keys="SiteRelationship.source_site_id", back_populates="source_site", cascade="all, delete-orphan", passive_deletes=True)
+    incoming_relationships  = relationship("SiteRelationship", foreign_keys="SiteRelationship.target_site_id", back_populates="target_site", cascade="all, delete-orphan", passive_deletes=True)
+    operational_info        = relationship("SiteOperationalInfo", back_populates="site", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
+    managing_organizations  = relationship("SiteOrganizationManagement", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
 
     # Forms
-    submitted_forms         = relationship("SiteSubmittedForm", back_populates="site")
+    submitted_forms         = relationship("SiteSubmittedForm", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
 
     # Metrics
-    statistics              = relationship("SiteStatistics", back_populates="site", uselist=False)
-    metrics                 = relationship("SiteMetricValue", back_populates="site")
-    statistics_snapshots    = relationship("SiteStatisticsSnapshot", back_populates="site")
-    compliance              = relationship("SiteComplianceRecord", back_populates="site", uselist=False)
+    statistics              = relationship("SiteStatistics", back_populates="site", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
+    metrics                 = relationship("SiteMetricValue", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    statistics_snapshots    = relationship("SiteStatisticsSnapshot", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    compliance              = relationship("SiteComplianceRecord", back_populates="site", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
 
     # Helpers
-    site_conditions         = relationship("SiteConditions", back_populates="site") 
-    site_sponsors           = relationship("SiteSponsors", back_populates="site")   
-    featured_listings       = relationship("FeaturedSite", back_populates="site", uselist=False)
+    site_conditions         = relationship("SiteConditions", back_populates="site", cascade="all, delete-orphan", passive_deletes=True) 
+    site_sponsors           = relationship("SiteSponsors", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)   
+    featured_listings       = relationship("FeaturedSite", back_populates="site", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
 
     @classmethod
     def generate_kitsa_id(cls):
@@ -81,7 +80,7 @@ class KitsaSiteNameLocation(Base):
     )
 
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id             = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     name                = Column(String(255), nullable=False)
     alternate_name      = Column(String(255))
     address             = Column(String(255))
@@ -97,7 +96,6 @@ class KitsaSiteNameLocation(Base):
     email               = Column(String(255))
     hours_of_operation  = Column(JSONB)  # Store as JSON: {"monday": "9am-5pm", "tuesday": "9am-5pm", etc.}
 
-    
     # Relationship - Add passive_deletes=True
     site = relationship("KitsaSite", back_populates="locations", passive_deletes=True)
 
@@ -287,7 +285,7 @@ class SiteOperationalInfo(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, unique=True)
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, unique=True)
     
     status = Column(Enum(SiteStatus, schema='sites'), nullable=False, default=SiteStatus.PENDING_VERIFICATION)
     status_reason = Column(Text)
@@ -308,7 +306,7 @@ class SiteOperationalInfo(Base):
     has_imaging = Column(Boolean)
     
     # Relationship - changed from backref to back_populates
-    site = relationship("KitsaSite", back_populates="operational_info")
+    site = relationship("KitsaSite", back_populates="operational_info", passive_deletes=True)
 
 
 
