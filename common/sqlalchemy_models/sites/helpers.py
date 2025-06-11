@@ -3,7 +3,6 @@ from sqlalchemy.orm import relationship, backref
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from datetime import datetime, timezone
 
-
 from common.sqlalchemy_models.base_class import Base
 
 
@@ -16,7 +15,7 @@ class SiteConditions(Base):
     )
     
     id              = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id         = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False)
+    site_id         = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     condition_name  = Column(String(255), nullable=False)
     normalized_name = Column(String(255), nullable=False)
     trial_count     = Column(Integer)  # How many trials at this site with this condition
@@ -33,7 +32,7 @@ class SiteSponsors(Base):
     )
     
     id              = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id         = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False)
+    site_id         = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     sponsor_name    = Column(String(255), nullable=False)
     normalized_name = Column(String(255), nullable=False)
     agency_class    = Column(String(50))  # Industry, NIH, etc.
@@ -51,7 +50,7 @@ class FeaturedSite(Base):
         {'schema': 'sites'}
     )    
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False)
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     
     # Feature details
     title           = Column(String(255), nullable=True)  # Custom title to display (falls back to site name if null)
@@ -73,4 +72,4 @@ class FeaturedSite(Base):
 
     # Relationships
     site                = relationship("KitsaSite", back_populates="featured_listings", uselist=False, passive_deletes=True)
-    
+
