@@ -7,6 +7,8 @@ import enum
 import uuid
 
 from common.sqlalchemy_models.base_class import Base
+from common.sqlalchemy_models.protocol.agent import AIAgentSession
+
 
 class KnowledgeBaseType(enum.Enum):
     INTERNAL            = "internal"

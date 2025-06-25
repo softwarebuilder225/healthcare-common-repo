@@ -16,7 +16,7 @@ class AIAgentSession(Base):
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     session_id = Column(String(64), nullable=False, unique=True)
-    user_id = Column(BigInteger, ForeignKey('users.users.id'), nullable=False)
+    user_id = Column(BigInteger, nullable=False)
     protocol_id = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"))
     section_id = Column(BigInteger, ForeignKey('protocol.protocol_sections.id', ondelete="SET NULL"))
     
@@ -31,7 +31,6 @@ class AIAgentSession(Base):
     context_data = Column(JSONB)  # Initial context provided to agent
     
     # Relationships
-    user = relationship("User")
     protocol = relationship("MyProtocol")
     section = relationship("ProtocolSection", back_populates="ai_agent_sessions")
     messages = relationship("AIAgentMessage", back_populates="session", cascade="all, delete-orphan")
@@ -54,7 +53,7 @@ class AIAgentMessage(Base):
     content = Column(Text, nullable=False)
     
     # Additional data
-    metadata = Column(JSONB)  # Tool calls, sources used, etc.
+    additional_metadata = Column(JSONB)  # Tool calls, sources used, etc.
     timestamp = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     
     # For tracking edits/regenerations
