@@ -1,6 +1,8 @@
 import logging
 import asyncio
 import os
+import tempfile
+import platform
 from typing import Dict, Any, Optional
 
 import redis.asyncio as redis
@@ -11,10 +13,11 @@ from common.db.config import get_environment_variables, get_parameter_value
 # Set up logging
 logger = logging.getLogger(__name__)
 
-# Global Redis client and tunnel
+# Global Redis client and tunnel with SSH key caching
 class RedisCache:
     client: Optional[redis.Redis] = None
     ssh_tunnel = None
+    ssh_key_files: Dict[str, str] = {}  # Cache for SSH key temp files
     
     # Redis connection configuration with TLS support
     REDIS_CONFIG = {
@@ -41,31 +44,73 @@ def get_redis_ssh_tunnel_config() -> Optional[Dict[str, str]]:
         stage = env_vars['stage']
         type = env_vars['type']
         
-        # Get SSH parameters from Parameter Store
-        ssh_key_filename    = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_pem_file')
-        ssh_host            = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_public_dns_name')
-        ssh_username        = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_username')
+        # Create cache key for this SSH configuration
+        cache_key = f"redis_{project_name}_{stage}_{type}"
         
-        # Get Redis endpoint
-        redis_endpoint      = get_parameter_value(f'/{project_name}/{stage}/{type}/cdk/valkey/endpoint')
+        # Check if we already have a cached SSH key file
+        if cache_key in RedisCache.ssh_key_files:
+            cached_key_path = RedisCache.ssh_key_files[cache_key]
+            if os.path.exists(cached_key_path):
+                logger.debug(f"Using cached SSH key file for Redis: {cached_key_path}")
+                
+                # Still need to get other parameters (these are cached in get_parameter_value)
+                ssh_host = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_public_dns_name')
+                ssh_username = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_username')
+                redis_endpoint = get_parameter_value(f'/{project_name}/{stage}/{type}/cdk/valkey/endpoint')
+                
+                return {
+                    'ssh_host': ssh_host,
+                    'ssh_username': ssh_username,
+                    'ssh_key_path': cached_key_path,
+                    'remote_host': redis_endpoint.split(':')[0],
+                    'remote_port': 6379,  # Default Redis port
+                    'local_port': 6380,  # Use different port to avoid conflicts
+                    'temp_key_file': True,
+                    'cached': True
+                }
         
-        # Find SSH key path
-        dir_path = os.path.dirname(os.path.realpath(__file__))
-        ssh_key_path = f"{dir_path}/{ssh_key_filename}.pem"
-        if not os.path.exists(ssh_key_path):
-            db_dir_path = os.path.dirname(os.path.dirname(os.path.realpath(__file__))) + "/db"
-            ssh_key_path = f"{db_dir_path}/{ssh_key_filename}.pem"
-            if not os.path.exists(ssh_key_path):
-                raise FileNotFoundError(f"SSH key file not found in cache or db directory")
+        # Get SSH key ID from Parameter Store (cached)
+        ssh_key_id = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_key_id')
+        
+        # Get SSH key contents from Parameter Store (cached)
+        ssh_key_contents = get_parameter_value(f'/ec2/keypair/{ssh_key_id}', with_decryption=True)
+        
+        # Get other parameters (cached)
+        ssh_host = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_public_dns_name')
+        ssh_username = get_parameter_value(f'/{project_name}/{stage}/cdk/kitsa_pre_cicd_infra/bastion_ec2_username')
+        redis_endpoint = get_parameter_value(f'/{project_name}/{stage}/{type}/cdk/valkey/endpoint')
+        
+        # Create temporary file for SSH key (only if not cached)
+        temp_key_file = tempfile.NamedTemporaryFile(mode='w', suffix='.pem', delete=False)
+        temp_key_file.write(ssh_key_contents)
+        temp_key_file.close()
+        
+        # Set proper permissions for SSH key file (cross-platform)
+        try:
+            if platform.system() != 'Windows':
+                # Unix-like systems (Mac, Linux)
+                os.chmod(temp_key_file.name, 0o600)
+            else:
+                # Windows - use different approach
+                import stat
+                os.chmod(temp_key_file.name, stat.S_IREAD | stat.S_IWRITE)
+        except Exception as e:
+            logger.warning(f"Could not set file permissions for Redis SSH key: {e}")
+        
+        # Cache the SSH key file path
+        RedisCache.ssh_key_files[cache_key] = temp_key_file.name
+        logger.debug(f"Created and cached SSH key file for Redis: {temp_key_file.name}")
         
         # Return configuration
         return {
             'ssh_host': ssh_host,
             'ssh_username': ssh_username,
-            'ssh_key_path': ssh_key_path,
+            'ssh_key_path': temp_key_file.name,
             'remote_host': redis_endpoint.split(':')[0],
             'remote_port': 6379,  # Default Redis port
-            'local_port': 6380  # Use different port to avoid conflicts
+            'local_port': 6380,  # Use different port to avoid conflicts
+            'temp_key_file': True,
+            'cached': False  # Indicates this was just created
         }
     except Exception as e:
         logger.error(f"Failed to get SSH tunnel configuration for Redis: {str(e)}")
@@ -78,12 +123,6 @@ def setup_redis_ssh_tunnel() -> Optional[SSHTunnelForwarder]:
         ssh_config = get_redis_ssh_tunnel_config()
         if not ssh_config:
             return None
-        
-        # Set proper permissions for SSH key
-        try:
-            os.chmod(ssh_config["ssh_key_path"], 0o600)
-        except Exception:
-            pass
         
         # Create and start SSH tunnel
         tunnel = SSHTunnelForwarder(
@@ -192,3 +231,14 @@ async def close_redis_connection():
             RedisCache.ssh_tunnel = None
         except Exception as e:
             logger.error(f"Error closing Redis SSH tunnel: {str(e)}")
+
+def cleanup_redis_ssh_key_files() -> None:
+    """Clean up all cached SSH key files for Redis - call this on application shutdown"""
+    for cache_key, key_path in RedisCache.ssh_key_files.items():
+        try:
+            if os.path.exists(key_path):
+                os.unlink(key_path)
+                logger.info(f"Cleaned up Redis SSH key file for {cache_key}: {key_path}")
+        except Exception as e:
+            logger.warning(f"Failed to clean up Redis SSH key file {key_path}: {e}")
+    RedisCache.ssh_key_files.clear()
