@@ -8,6 +8,8 @@ import uuid
 
 from common.sqlalchemy_models.base_class import Base
 
+from common.sqlalchemy_models.protocol.agent import AIAgentSession
+
 
 class SectionType(enum.Enum):
     SYNOPSIS                = "synopsis"
@@ -35,6 +37,33 @@ class SectionStatus(enum.Enum):
     APPROVED            = "approved"
     LOCKED              = "locked"
 
+
+class ContentVersionStatus(enum.Enum):
+    DRAFT               = "draft"
+    AI_GENERATED        = "ai_generated"
+    SUBMITTED           = "submitted"
+    IN_REVIEW           = "in_review"
+    APPROVED            = "approved"
+    REJECTED            = "rejected"
+    SUPERSEDED          = "superseded"
+
+
+class ApprovalAction(enum.Enum):
+    SUBMIT_FOR_REVIEW   = "submit_for_review"
+    APPROVE             = "approve"
+    REJECT              = "reject"
+    REQUEST_REVISION    = "request_revision"
+    WITHDRAW            = "withdraw"
+    REASSIGN            = "reassign"
+
+
+class WorkflowAction(enum.Enum):
+    SUBMIT_FOR_REVIEW = "submit_for_review"
+    APPROVE           = "approve"
+    REQUEST_REVISION  = "request_revision"
+    REJECT            = "reject"
+    LOCK              = "lock"
+    UNLOCK            = "unlock"
 
 # -------------------------------------------------------------------------
 # Association Tables
@@ -78,13 +107,13 @@ class ProtocolSection(Base):
     
     # Relationships
     protocol                = relationship("MyProtocol", back_populates="sections")
-    reviewers               = relationship("User", secondary=section_reviewers_association)
     content_versions        = relationship("SectionContentVersion", back_populates="section", cascade="all, delete-orphan", foreign_keys="SectionContentVersion.section_id")
     current_version         = relationship("SectionContentVersion", foreign_keys=[current_version_id], post_update=True)
     latest_approved_version = relationship("SectionContentVersion", foreign_keys=[latest_approved_version_id], post_update=True)
     approval_history        = relationship("SectionApprovalHistory", back_populates="section", cascade="all, delete-orphan")
     ai_agent_sessions       = relationship("AIAgentSession", back_populates="section", cascade="all, delete-orphan")
     comments                = relationship("SectionComment", back_populates="section", cascade="all, delete-orphan")
+    workflow_history        = relationship("SectionWorkflowHistory", back_populates="section", cascade="all, delete-orphan")
 
 
 
@@ -155,8 +184,6 @@ class SectionApprovalHistory(Base):
     # Relationships
     section = relationship("ProtocolSection", back_populates="approval_history")
     content_version = relationship("SectionContentVersion", back_populates="approval_history")
-    performer = relationship("User", foreign_keys=[performed_by])
-    assignee = relationship("User", foreign_keys=[assigned_to])
 
 class SectionWorkflowHistory(Base):
     __tablename__ = "section_workflow_history"
