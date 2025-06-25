@@ -8,6 +8,9 @@ import uuid
 
 from common.sqlalchemy_models.base_class import Base
 
+from common.sqlalchemy_models.protocol.sections         import ProtocolSection
+from common.sqlalchemy_models.protocol.knowledge_base   import KnowledgeBase
+
 # -------------------------------------------------------------------------
 # Enums
 # -------------------------------------------------------------------------
@@ -20,32 +23,6 @@ class ProtocolStatus(enum.Enum):
     FINALIZED   = "finalized"
     ARCHIVED    = "archived"
 
-
-
-class ContentVersionStatus(enum.Enum):
-    DRAFT               = "draft"
-    AI_GENERATED        = "ai_generated"
-    SUBMITTED           = "submitted"
-    IN_REVIEW           = "in_review"
-    APPROVED            = "approved"
-    REJECTED            = "rejected"
-    SUPERSEDED          = "superseded"
-
-class ApprovalAction(enum.Enum):
-    SUBMIT_FOR_REVIEW   = "submit_for_review"
-    APPROVE             = "approve"
-    REJECT              = "reject"
-    REQUEST_REVISION    = "request_revision"
-    WITHDRAW            = "withdraw"
-    REASSIGN            = "reassign"
-
-class WorkflowAction(enum.Enum):
-    SUBMIT_FOR_REVIEW = "submit_for_review"
-    APPROVE           = "approve"
-    REQUEST_REVISION  = "request_revision"
-    REJECT            = "reject"
-    LOCK              = "lock"
-    UNLOCK            = "unlock"
 
 
 # -------------------------------------------------------------------------
@@ -132,7 +109,7 @@ class ProtocolDocument(Base):
     is_processed = Column(Boolean, default=False)
     processed_at = Column(DateTime(timezone=True))
     extracted_content = Column(Text)  # Extracted text for search/AI
-    metadata = Column(JSONB)  # Additional metadata from processing
+    additional_metadata = Column(JSONB)  # Additional metadata from processing
     
     # Relationships
     protocol = relationship("MyProtocol", back_populates="documents")
