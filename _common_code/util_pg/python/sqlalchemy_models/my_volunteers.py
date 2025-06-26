@@ -631,28 +631,3 @@ class MyVolunteersDocuments(Base):
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
-    
-
-class MyVolunteersDocumentsOcr(Base):
-    __tablename__ = 'my_volunteers_documents_ocr'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'source_id', name='uq_my_volunteers_documents_ocr'), {'schema': 'patschema'})
-
-    id = Column(BigInteger, primary_key=True, autoincrement=True)    
-
-    org_id                  = Column(String, nullable=False)
-    volunteer_id            = Column(String, nullable=False)
-    source_id               = Column(String, nullable=False)
-
-    ocr_text                = Column(Text)
-    ocr_text_hash           = Column(String)
-
-    notes                   = Column(String)
-    tags                    = Column(ARRAY(String), server_default='{}')
-    additional_info         = Column(JSONB, server_default='{}')
-
-    # Metadata
-    last_updated_user_id    = Column(String)
-    last_updated_timestamp  = Column(DateTime, server_default=func.now(), onupdate=func.now())
-
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
