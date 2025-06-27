@@ -95,6 +95,7 @@ class SmartMatchJobs(Base):
     patients_identified         = Column(String)
     total_patients              = Column(String)
 
+    status_smart_match_ocr      = Column(postgresql.JSONB, server_default='{}')
     status_smart_match_basic    = Column(postgresql.JSONB, server_default='{}')
     status_smart_match_interim  = Column(postgresql.JSONB, server_default='{}')
     status_ehr_embed            = Column(postgresql.JSONB, server_default='{}')
