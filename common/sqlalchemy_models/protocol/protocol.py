@@ -41,7 +41,8 @@ class MyProtocol(Base):
     org_id                  = Column(BigInteger, nullable=False)
     trial_id                = Column(String(255), nullable=False)
     protocol_version_name   = Column(String(100), nullable=False)
-    status                  = Column(Enum(ProtocolStatus, schema='protocol'), nullable=False, default=ProtocolStatus.DRAFT)
+    status                  = Column(Enum(ProtocolStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False, default="draft")
+
     tags                    = Column(ARRAY(String), server_default='{}')
     notes                   = Column(Text)
 
@@ -73,6 +74,7 @@ class ProtocolTrialInfo(Base):
     conditions              = Column(ARRAY(String))
     background_scientific   = Column(Text)
     trial_rationale         = Column(Text)
+    trial_constraints       = Column(Text)
     target_demographic      = Column(JSONB)  # Age range, gender, etc.
     
     # Additional trial metadata
@@ -81,6 +83,7 @@ class ProtocolTrialInfo(Base):
     study_type              = Column(String(100))  # Interventional, Observational
     intervention_model      = Column(String(100))  # Parallel, Crossover, Single Group
     primary_purpose         = Column(String(255))  # Treatment, Prevention, Diagnostic
+    study_design            = Column(JSONB, default={})  # Study design (e.g., Randomized, Observational)
     
     # Relationships
     protocol = relationship("MyProtocol", back_populates="trial_info")
