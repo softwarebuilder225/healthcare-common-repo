@@ -130,7 +130,7 @@ class KitsaOperationsPipelineRunDetail(Base):
     id                  = Column(BigInteger             , primary_key=True, autoincrement=True)
     run_id              = Column(String                 , ForeignKey('kitsa.kitsa_operations_pipeline_run.id', ondelete='CASCADE'), nullable=False)
     pipeline_stage_id   = Column(String                 , ForeignKey('kitsa.kitsa_operations_pipeline_definition.pipeline_stage_id'), nullable=False)
-    pipeline_stage      = Column(String                 , nullable=False)  # Human readable stage name
+    pipeline_stage_name = Column(String                 , nullable=False)  # Human readable stage name
 
     stage_status        = Column(Enum(PipelineStageStatus, schema='kitsa'), nullable=False, default=PipelineStageStatus.PENDING)
     stage_order         = Column(Integer                , nullable=False)  # Execution order within the run
