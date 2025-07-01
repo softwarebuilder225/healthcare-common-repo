@@ -91,7 +91,7 @@ class KitsaOperationsPipelineRun(Base):
     pipeline_name   = Column(String                 , nullable=False)
 
     # Link to recurring run if this was triggered by a schedule
-    recurring_run_id = Column(String               , ForeignKey('kitsa.kitsa_operations_pipeline_recurring_run.id'), nullable=True)
+    recurring_run_id = Column(BigInteger            , ForeignKey('kitsa.kitsa_operations_pipeline_recurring_run.id'), nullable=True)
 
     status      = Column(Enum(PipelineRunStatus, schema='kitsa'), nullable=False, default=PipelineRunStatus.INITIATED)
     started_at      = Column(DateTime(timezone=True), nullable=False)
@@ -128,7 +128,7 @@ class KitsaOperationsPipelineRunDetail(Base):
     )
 
     id                  = Column(BigInteger             , primary_key=True, autoincrement=True)
-    run_id              = Column(String                 , ForeignKey('kitsa.kitsa_operations_pipeline_run.id', ondelete='CASCADE'), nullable=False)
+    run_id              = Column(BigInteger             , ForeignKey('kitsa.kitsa_operations_pipeline_run.id', ondelete='CASCADE'), nullable=False)
     pipeline_stage_id   = Column(String                 , ForeignKey('kitsa.kitsa_operations_pipeline_definition.pipeline_stage_id'), nullable=False)
     pipeline_stage_name = Column(String                 , nullable=False)  # Human readable stage name
 
