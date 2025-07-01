@@ -137,6 +137,9 @@ class KitsaOperationsPipelineRunDetail(Base):
 
     started_at          = Column(DateTime(timezone=True), nullable=True)
     completed_at        = Column(DateTime(timezone=True), nullable=True)
+
+    stage_run_config    = Column(JSONB                  , nullable=False, server_default='{}')  # Stage-specific configuration
+
     details             = Column(JSONB                  , nullable=False, server_default='{}')
     run_count           = Column(Integer                , nullable=False, default=0)
     run_config          = Column(JSONB                  , nullable=False, server_default='{}')  # Configuration used for this run
@@ -171,6 +174,7 @@ class KitsaOperationsPipelineRecurringRun(Base):
 
     # Owner and team information
     run_owner           = Column(BigInteger             , ForeignKey("users.users.id", ondelete="SET NULL"), nullable=True)
+    team_info           = Column(ARRAY(BigInteger)      , nullable=True)  # Array of user IDs
 
     # Default configuration for all runs
     default_run_config  = Column(JSONB                  , nullable=False, server_default='{}')  # Default configuration for runs
