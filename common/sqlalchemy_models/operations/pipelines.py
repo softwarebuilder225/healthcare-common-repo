@@ -142,7 +142,6 @@ class KitsaOperationsPipelineRunDetail(Base):
 
     details             = Column(JSONB                  , nullable=False, server_default='{}')
     run_count           = Column(Integer                , nullable=False, default=0)
-    run_config          = Column(JSONB                  , nullable=False, server_default='{}')  # Configuration used for this run
     notes               = Column(String                 , nullable=True)
 
     # Relationships
