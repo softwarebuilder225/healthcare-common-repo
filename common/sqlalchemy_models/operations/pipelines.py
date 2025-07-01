@@ -65,13 +65,13 @@ class KitsaOperationsPipelineDefinition(Base):
 class KitsaOperationsPipelineStageDefinition(Base):
     __tablename__ = 'kitsa_operations_pipeline_stage_definition'
     __table_args__ = (
-        UniqueConstraint('pipeline_stage_id', name='uq_kitsa_operations_pipeline_stage_definition'), 
+        UniqueConstraint('stage_id', name='uq_kitsa_operations_pipeline_stage_definition'), 
         {'schema': 'kitsa'}
     )
 
     id                  = Column(BigInteger , primary_key=True, autoincrement=True)
-    pipeline_stage_id   = Column(String     , nullable=False)  # Unique identifier for this specific stage
-    pipeline_stage      = Column(String     , nullable=False)  # Human readable stage name
+    stage_id            = Column(String     , nullable=False)  # Unique identifier for this specific stage
+    stage_name          = Column(String     , nullable=False)  # Human readable stage name
 
     display_order       = Column(Integer    , nullable=False, server_default='1')
     stage_description   = Column(String     , nullable=True)
@@ -139,6 +139,7 @@ class KitsaOperationsPipelineRunDetail(Base):
     completed_at        = Column(DateTime(timezone=True), nullable=True)
     details             = Column(JSONB                  , nullable=False, server_default='{}')
     run_count           = Column(Integer                , nullable=False, default=0)
+    run_config          = Column(JSONB                  , nullable=False, server_default='{}')  # Configuration used for this run
     notes               = Column(String                 , nullable=True)
 
     # Relationships
@@ -183,6 +184,7 @@ class KitsaOperationsPipelineRecurringRun(Base):
     max_failures        = Column(Integer                , nullable=True)  # Max consecutive failures before auto-disable
     notify_on_failure   = Column(Boolean                , nullable=False, default=True)
     notification_config = Column(JSONB                  , nullable=False, server_default='{}')  # Email, Slack, etc.
+    team_info           = Column(ARRAY(BigInteger)      , nullable=True)  # Array of user IDs
 
     tags                = Column(ARRAY(String)          , nullable=False, server_default='{}')
     notes               = Column(String                 , nullable=True)
