@@ -570,5 +570,190 @@ async def update_site_coordinates_without_approval(
         }
 
 
-def merge_sites_with_curation():
-    pass
+async def merge_sites_without_approval(
+    db: Session, 
+    site_merges: List[Dict[str, int]], 
+    reason: str, 
+    merged_by: int
+) -> Dict[str, Any]:
+    """
+    Merge multiple sites immediately without approval workflow (for admin/legacy use)
+    
+    Args:
+        db: Database session
+        site_merges: List of dictionaries with child_site_id and parent_site_id keys
+        reason: Reason for merge
+        merged_by: User ID performing the merge
+        
+    Returns:
+        dict: Result dictionary with success status and details
+    """
+    try:
+        successful_merges = []
+        failed_merges = []
+        
+        for site_merge_item in site_merges:
+            try:
+                child_site_id = site_merge_item.get("child_site_id")
+                parent_site_id = site_merge_item.get("parent_site_id")
+                
+                if not child_site_id or not parent_site_id:
+                    failed_merges.append({
+                        "child_site_id": child_site_id,
+                        "parent_site_id": parent_site_id,
+                        "error": "Missing child_site_id or parent_site_id"
+                    })
+                    continue
+                
+                # Step 1: Find the child site
+                child_site_query = select(KitsaSite).where(KitsaSite.id == child_site_id)
+                child_site_result = await db.execute(child_site_query)
+                child_site = child_site_result.scalar_one_or_none()
+                
+                if not child_site:
+                    failed_merges.append({
+                        "child_site_id": child_site_id,
+                        "parent_site_id": parent_site_id,
+                        "error": f"Child site with ID {child_site_id} not found"
+                    })
+                    continue
+                
+                child_kitsa_id = child_site.kitsa_id
+                
+                # Step 2: Find the parent site
+                parent_site_query = select(KitsaSite).where(KitsaSite.id == parent_site_id)
+                parent_site_result = await db.execute(parent_site_query)
+                parent_site = parent_site_result.scalar_one_or_none()
+                
+                if not parent_site:
+                    failed_merges.append({
+                        "child_site_id": child_site_id,
+                        "parent_site_id": parent_site_id,
+                        "child_kitsa_id": child_kitsa_id,
+                        "error": f"Parent site with ID {parent_site_id} not found"
+                    })
+                    continue
+                
+                parent_kitsa_id = parent_site.kitsa_id
+                
+                # Step 3: Handle ctgov site mappings - transfer from child to parent
+                from common.sqlalchemy_models.sites.site import KitsaCtGovSiteMapping
+                
+                ctgov_mappings_query = select(KitsaCtGovSiteMapping).where(
+                    KitsaCtGovSiteMapping.site_id == child_site.id
+                )
+                ctgov_mappings_result = await db.execute(ctgov_mappings_query)
+                ctgov_mappings = ctgov_mappings_result.scalars().all()
+                
+                transferred_mappings = []
+                for mapping in ctgov_mappings:
+                    # Transfer the mapping to parent site (no need to check for duplicates due to unique constraint)
+                    update_mapping_stmt = (
+                        update(KitsaCtGovSiteMapping)
+                        .where(KitsaCtGovSiteMapping.id == mapping.id)
+                        .values(site_id=parent_site.id)
+                    )
+                    await db.execute(update_mapping_stmt)
+                    transferred_mappings.append({
+                        "ctgov_facility_id": mapping.ctgov_facility_id,
+                        "confidence_score": mapping.confidence_score
+                    })
+                    logger.info(f"Transferred ctgov mapping for facility {mapping.ctgov_facility_id} from child site {child_site.id} to parent site {parent_site.id}")
+                
+                # Step 4: Update SiteCurationMaster for child to MERGED status
+                update_master_stmt = (
+                    update(SiteCurationMaster)
+                    .where(SiteCurationMaster.kitsa_id == child_kitsa_id)
+                    .values(action_type=CurationStatus.MERGED)
+                )
+                await db.execute(update_master_stmt)
+                
+                # Step 5: Add new SiteCurationMerge record with APPROVED status
+                from common.sqlalchemy_models.sites.curation import SiteCurationMerge
+                
+                # Set existing SiteCurationMerge records for this child to is_current = False
+                update_merge_stmt = (
+                    update(SiteCurationMerge)
+                    .where(
+                        and_(
+                            SiteCurationMerge.kitsa_id == child_kitsa_id,
+                            SiteCurationMerge.is_current == True
+                        )
+                    )
+                    .values(is_current=False)
+                )
+                await db.execute(update_merge_stmt)
+                
+                # Add new merge record
+                new_merge_record = SiteCurationMerge(
+                    kitsa_id=child_kitsa_id,
+                    target_kitsa_id=parent_kitsa_id,
+                    is_current=True,
+                    change_reason=reason,
+                    status=CurationVerificationStatus.APPROVED
+                )
+                db.add(new_merge_record)
+                
+                # Step 6: Handle chain merging - check if child was previously a parent
+                existing_children_query = select(SiteCurationMerge).where(
+                    and_(
+                        SiteCurationMerge.target_kitsa_id == child_kitsa_id,
+                        SiteCurationMerge.status == CurationVerificationStatus.APPROVED
+                    )
+                )
+                existing_children_result = await db.execute(existing_children_query)
+                existing_children = existing_children_result.scalars().all()
+                
+                # Update all previous children to point to the new parent
+                for child_record in existing_children:
+                    update_child_stmt = (
+                        update(SiteCurationMerge)
+                        .where(SiteCurationMerge.id == child_record.id)
+                        .values(target_kitsa_id=parent_kitsa_id)
+                    )
+                    await db.execute(update_child_stmt)
+                    logger.info(f"Updated merge chain: {child_record.kitsa_id} now points to {parent_kitsa_id} instead of {child_kitsa_id}")
+                
+                # Step 7: Delete the child site from KitsaSite
+                from sqlalchemy import delete
+                delete_site_stmt = delete(KitsaSite).where(KitsaSite.id == child_site.id)
+                await db.execute(delete_site_stmt)
+                
+                successful_merges.append({
+                    "child_site_id": child_site_id,
+                    "parent_site_id": parent_site_id,
+                    "child_kitsa_id": child_kitsa_id,
+                    "parent_kitsa_id": parent_kitsa_id,
+                    "child_profile_id": child_site.profile_id,
+                    "parent_profile_id": parent_site.profile_id,
+                    "redirected_children": len(existing_children),
+                    "transferred_ctgov_mappings": transferred_mappings,
+                    "total_ctgov_mappings_processed": len(ctgov_mappings)
+                })
+                
+                logger.info(f"Successfully merged site {child_site_id} (kitsa_id: {child_kitsa_id}) into site {parent_site_id} (kitsa_id: {parent_kitsa_id}) by user {merged_by}. Processed {len(ctgov_mappings)} ctgov mappings.")
+                
+            except Exception as e:
+                failed_merges.append({
+                    "child_site_id": site_merge_item.get("child_site_id"),
+                    "parent_site_id": site_merge_item.get("parent_site_id"),
+                    "error": f"Error processing merge: {str(e)}"
+                })
+                logger.error(f"Error merging sites {site_merge_item.get('child_site_id')} -> {site_merge_item.get('parent_site_id')}: {str(e)}")
+        
+        return {
+            "success": len(successful_merges) > 0,
+            "message": f"Merged {len(successful_merges)} sites, {len(failed_merges)} failed",
+            "successful_merges": successful_merges,
+            "failed_merges": failed_merges,
+            "total_requested": len(site_merges),
+            "total_successful": len(successful_merges),
+            "total_failed": len(failed_merges)
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in merge_sites_without_approval: {str(e)}")
+        return {
+            "success": False,
+            "error": f"Database error: {str(e)}"
+        }
