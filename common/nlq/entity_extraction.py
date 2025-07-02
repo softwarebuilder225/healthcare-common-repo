@@ -8,8 +8,9 @@ import litellm
 from litellm import completion
 from sqlalchemy import select, update
 
-from common.nlq.prompt_map_nlq import get_system_prompt, get_user_prompt
-from common.sqlalchemy_models.user.query import NLQ
+from common.nlq.prompt_nlq_sites            import get_system_prompt, get_user_prompt
+from _common.common.nlq.prompt_nlq_trials   import get_trial_system_prompt, get_trial_user_prompt
+from common.sqlalchemy_models.user.query    import NLQ
 
 
 # Configure logging
@@ -18,20 +19,25 @@ logger = logging.getLogger(__name__)
 class LLMEntityExtractor:
     """Helper class for extracting entities from natural language queries using various LLMs."""
     
-    def __init__(self, model_name: Optional[str] = None):
-
+    def __init__(self, model_name: Optional[str] = None, search_context: str = "site_search"):
         # Get model from param or environment, with a fallback default
         self.model_name = model_name or os.environ.get("WEBSITE_MAP_NLQ_LLM_MODEL", "groq/llama3-70b-8192")
-        logger.info(f"Initialized LLMEntityExtractor with model: {self.model_name}")
+        self.search_context = search_context
+        logger.info(f"Initialized LLMEntityExtractor with model: {self.model_name}, context: {search_context}")
     
     async def extract_entities(self, nlq_text: str) -> Dict[str, List[str]]:
 
         logger.info(f"Extracting entities from NLQ using model {self.model_name}: {nlq_text}")
         
         try:
-
-            system_prompt = get_system_prompt()
-            user_message = get_user_prompt(nlq_text)
+            # Choose the appropriate prompts based on search context
+            if self.search_context == "trial_search":
+                system_prompt = get_trial_system_prompt()
+                user_message = get_trial_user_prompt(nlq_text)
+            else:
+                # Default to site search prompts
+                system_prompt = get_system_prompt()
+                user_message = get_user_prompt(nlq_text)
             
             response = await litellm.acompletion(  
                 model=self.model_name,
@@ -49,23 +55,44 @@ class LLMEntityExtractor:
             # Parse the JSON response
             try:
                 extracted = json.loads(content)
-                print("********** Extracted Entities  **********")
+                print(f"********** Extracted Entities ({self.search_context}) **********")
                 print(extracted)
                 print("**********  **********")
                 
-                # Ensure we have the expected keys with lists
-                result = {
-                    "conditions": extracted.get("conditions", []),
-                    "sponsors": extracted.get("sponsors", []),
-                    # Add location entities
-                    "city": extracted.get("city", None),
-                    "state": extracted.get("state", None),
-                    "zip": extracted.get("zip", None),
-                    "country": extracted.get("country", None)
-                }
-                
-                logger.info(f"Successfully extracted entities: {result}")
-                return result
+                # Return the extracted entities as-is for trial search
+                # For backward compatibility with site search, ensure we have the expected keys
+                if self.search_context == "trial_search":
+                    # Ensure we have the expected structure for trial search
+                    result = {
+                        "conditions": extracted.get("conditions", []),
+                        "sponsors": extracted.get("sponsors", []),
+                        "facilities": extracted.get("facilities", []),
+                        "interventions": extracted.get("interventions", []),
+                        "nct_id": extracted.get("nct_id", []),
+                        "gender": extracted.get("gender", None),
+                        "adult": extracted.get("adult", None),
+                        "child": extracted.get("child", None),
+                        "older_adult": extracted.get("older_adult", None),
+                        "location": extracted.get("location", None),
+                        "location_type": extracted.get("location_type", None),
+                        "use_local_coordinates": extracted.get("use_local_coordinates", False),
+                        "distance": extracted.get("distance", None)
+                    }
+                    logger.info(f"Successfully extracted trial entities: {result}")
+                    return result
+                else:
+                    # Site search format
+                    result = {
+                        "conditions": extracted.get("conditions", []),
+                        "sponsors": extracted.get("sponsors", []),
+                        # Add location entities
+                        "city": extracted.get("city", None),
+                        "state": extracted.get("state", None),
+                        "zip": extracted.get("zip", None),
+                        "country": extracted.get("country", None)
+                    }
+                    logger.info(f"Successfully extracted entities: {result}")
+                    return result
                 
             except json.JSONDecodeError:
                 logger.warning(f"Failed to parse LLM response as JSON: {content}")
@@ -75,18 +102,52 @@ class LLMEntityExtractor:
         except Exception as e:
             logger.error(f"Error extracting entities from NLQ with {self.model_name}: {str(e)}", exc_info=True)
             # Return empty results on error
-            return {"conditions": [], "sponsors": []}
+            if self.search_context == "trial_search":
+                return {
+                    "conditions": [], 
+                    "sponsors": [],
+                    "facilities": [],
+                    "interventions": [],
+                    "nct_id": [],
+                    "gender": None,
+                    "adult": None,
+                    "child": None,
+                    "older_adult": None,
+                    "location": None,
+                    "location_type": None,
+                    "use_local_coordinates": False,
+                    "distance": None
+                }
+            else:
+                return {"conditions": [], "sponsors": []}
     
     def _fallback_extraction(self, content: str) -> Dict[str, List[str]]:
         """Fallback extraction method if JSON parsing fails."""
-        result = {
-            "conditions": [], 
-            "sponsors": [],
-            "city": None,
-            "state": None,
-            "zip": None,
-            "country": None
-        }
+        if self.search_context == "trial_search":
+            result = {
+                "conditions": [], 
+                "sponsors": [],
+                "facilities": [],
+                "interventions": [],
+                "nct_id": [],
+                "gender": None,
+                "adult": None,
+                "child": None,
+                "older_adult": None,
+                "location": None,
+                "location_type": None,
+                "use_local_coordinates": False,
+                "distance": None
+            }
+        else:
+            result = {
+                "conditions": [], 
+                "sponsors": [],
+                "city": None,
+                "state": None,
+                "zip": None,
+                "country": None
+            }
         
         # Look for conditions section
         if "conditions" in content.lower():
@@ -103,21 +164,22 @@ class LLMEntityExtractor:
             result["sponsors"] = [w for w in words if w and w not in [":", "-", "none", "n/a"]]
             
         # Extract location entities if present
-        location_keys = ["city", "state", "zip", "country"]
-        for key in location_keys:
-            if key in content.lower():
-                key_text = content.lower().split(key)[1].split("\n")[0]
-                value = key_text.replace(":", "").strip().replace("\"", "").replace("'", "")
-                if value and value.lower() not in ["none", "n/a", "-"]:
-                    result[key] = value
+        if self.search_context != "trial_search":
+            location_keys = ["city", "state", "zip", "country"]
+            for key in location_keys:
+                if key in content.lower():
+                    key_text = content.lower().split(key)[1].split("\n")[0]
+                    value = key_text.replace(":", "").strip().replace("\"", "").replace("'", "")
+                    if value and value.lower() not in ["none", "n/a", "-"]:
+                        result[key] = value
             
         logger.info(f"Fallback extraction returned: {result}")
         return result
 
-# Function to create a new extractor with a specific model
-def create_extractor(model_name: str) -> LLMEntityExtractor:
-    """Create a new extractor with a specific model"""
-    return LLMEntityExtractor(model_name)
+# Function to create a new extractor with a specific model and context
+def create_extractor(model_name: str, search_context: str = "site_search") -> LLMEntityExtractor:
+    """Create a new extractor with a specific model and search context"""
+    return LLMEntityExtractor(model_name, search_context)
 
 async def get_or_create_nlq_result(db, query_text: str, llm_model: str = "groq/llama3-70b-8192", 
                                  search_context: str = "site_search", cache_days: int = 7) -> Dict[str, Any]:
@@ -128,7 +190,7 @@ async def get_or_create_nlq_result(db, query_text: str, llm_model: str = "groq/l
         db: Database session
         query_text: The natural language query text
         llm_model: The LLM model to use
-        search_context: Context identifier for this search
+        search_context: Context identifier for this search ("site_search" or "trial_search")
         cache_days: Number of days to cache the result
         
     Returns:
@@ -172,7 +234,7 @@ async def get_or_create_nlq_result(db, query_text: str, llm_model: str = "groq/l
             return existing_query.processed_result
     
     # If not found or expired, extract using LLM
-    extractor = LLMEntityExtractor(llm_model)
+    extractor = LLMEntityExtractor(llm_model, search_context)
     extracted = await extractor.extract_entities(query_text)
     
     # Calculate expiration date
@@ -214,7 +276,7 @@ async def extract_nlq_entities(nlq_text: str, db=None, model_name: Optional[str]
         nlq_text: The natural language query text
         db: Optional database session for caching
         model_name: LLM model to use
-        search_context: Context identifier for this search
+        search_context: Context identifier for this search ("site_search" or "trial_search")
         cache_days: Number of days to cache the result
         
     Returns:
@@ -239,5 +301,5 @@ async def extract_nlq_entities(nlq_text: str, db=None, model_name: Optional[str]
             # Fall back to direct extraction if database operations fail
     
     # Direct extraction without caching if no DB or if caching fails
-    extractor = LLMEntityExtractor(model_name)
+    extractor = LLMEntityExtractor(model_name, search_context)
     return await extractor.extract_entities(nlq_text)
