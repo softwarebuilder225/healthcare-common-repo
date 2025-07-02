@@ -181,7 +181,6 @@ def get_ssh_tunnel_config() -> Dict[str, str]:
                     'ssh_key_path': cached_key_path,
                     'remote_host': rds_pg_proxy_endpoint,
                     'remote_port': 5432,
-                    'local_port': 5435,
                     'temp_key_file': True,
                     'cached': True
                 }
@@ -225,7 +224,6 @@ def get_ssh_tunnel_config() -> Dict[str, str]:
             'ssh_key_path': temp_key_file.name,
             'remote_host': rds_pg_proxy_endpoint,
             'remote_port': 5432,
-            'local_port': 5435,
             'temp_key_file': True,
             'cached': False  # Indicates this was just created
         }
