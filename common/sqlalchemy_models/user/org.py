@@ -117,7 +117,7 @@ class OrganizationMember(Base):
     is_active       = Column(Boolean, default=False)
     
     
-    # Relationships
+    # Relationships - use string references instead of imported classes
     organization = relationship("Organization", back_populates="members")
     user = relationship("User", back_populates="organizations")
 
