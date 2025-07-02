@@ -64,7 +64,6 @@ def get_redis_ssh_tunnel_config() -> Optional[Dict[str, str]]:
                     'ssh_key_path': cached_key_path,
                     'remote_host': redis_endpoint.split(':')[0],
                     'remote_port': 6379,  # Default Redis port
-                    'local_port': 6380,  # Use different port to avoid conflicts
                     'temp_key_file': True,
                     'cached': True
                 }
@@ -108,7 +107,6 @@ def get_redis_ssh_tunnel_config() -> Optional[Dict[str, str]]:
             'ssh_key_path': temp_key_file.name,
             'remote_host': redis_endpoint.split(':')[0],
             'remote_port': 6379,  # Default Redis port
-            'local_port': 6380,  # Use different port to avoid conflicts
             'temp_key_file': True,
             'cached': False  # Indicates this was just created
         }
@@ -130,7 +128,7 @@ def setup_redis_ssh_tunnel() -> Optional[SSHTunnelForwarder]:
             ssh_username=ssh_config["ssh_username"],
             ssh_pkey=ssh_config["ssh_key_path"],
             remote_bind_address=(ssh_config["remote_host"], ssh_config["remote_port"]),
-            local_bind_address=("127.0.0.1", int(ssh_config.get("local_port", 6380))),
+            local_bind_address=("127.0.0.1", 0),
             set_keepalive=10
         )
         
