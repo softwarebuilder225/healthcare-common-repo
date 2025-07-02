@@ -9,7 +9,7 @@ from litellm import completion
 from sqlalchemy import select, update
 
 from common.nlq.prompt_nlq_sites            import get_system_prompt, get_user_prompt
-from _common.common.nlq.prompt_nlq_trials   import get_trial_system_prompt, get_trial_user_prompt
+from common.nlq.prompt_nlq_trials           import get_trial_system_prompt, get_trial_user_prompt
 from common.sqlalchemy_models.user.query    import NLQ
 
 
