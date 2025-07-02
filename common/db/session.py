@@ -92,7 +92,7 @@ def setup_ssh_tunnel() -> Optional[Any]:
             ssh_username=ssh_config["ssh_username"],
             ssh_pkey=ssh_config["ssh_key_path"],
             remote_bind_address=(ssh_config["remote_host"], ssh_config["remote_port"]),
-            local_bind_address=("127.0.0.1", int(ssh_config.get("local_port", 5433))),
+            local_bind_address=("127.0.0.1", 0),
             set_keepalive=10  # Add keepalive for connection stability
         )
         
