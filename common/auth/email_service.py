@@ -200,9 +200,8 @@ The Kitsa Team
     <p>Please note that this link will expire in 24 hours.</p>
     <p>If you did not create an account, you can safely ignore this email.</p>
     
-    <div class="footer">
-        <p>Best regards,<br>The Kitsa Team</p>
-    </div>
+    <p>Best regards,<br>The Kitsa Team</p>
+
 </body>
 </html>
         """
@@ -306,9 +305,8 @@ The Kitsa Team
     <p>Please note that this link will expire in 24 hours.</p>
     <p>If you did not request a password reset, you can safely ignore this email.</p>
     
-    <div class="footer">
-        <p>Best regards,<br>The Kitsa Team</p>
-    </div>
+    <p>Best regards,<br>The Kitsa Team</p>
+
 </body>
 </html>
         """
