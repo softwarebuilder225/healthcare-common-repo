@@ -193,7 +193,6 @@ class KitsaOperationsPipelineRecurringRun(Base):
     max_failures        = Column(Integer                , nullable=True)  # Max consecutive failures before auto-disable
     notify_on_failure   = Column(Boolean                , nullable=False, default=True)
     notification_config = Column(JSONB                  , nullable=False, server_default='{}')  # Email, Slack, etc.
-    team_info           = Column(ARRAY(BigInteger)      , nullable=True)  # Array of user IDs
 
     tags                = Column(ARRAY(String)          , nullable=False, server_default='{}')
     notes               = Column(String                 , nullable=True)
