@@ -1,6 +1,3 @@
-from typing                 import Any, Dict
-from datetime               import datetime, date
-import uuid
 import enum
 
 from sqlalchemy             import ARRAY, BigInteger, Column, String, DateTime, Integer, UniqueConstraint, ForeignKey, Enum, Boolean
@@ -8,6 +5,7 @@ from sqlalchemy.orm         import relationship
 from sqlalchemy.dialects.postgresql import JSONB
 
 from common.sqlalchemy_models.base_class import Base
+from common.sqlalchemy_models.user.user import User     # required for the relationship to User model
 
 
 # Enums for pipeline operations
@@ -61,23 +59,31 @@ class KitsaOperationsPipelineDefinition(Base):
 
     resource_config     = Column(JSONB      , nullable=False, server_default='{}')
 
+    stage_definitions   = relationship("KitsaOperationsPipelineStageDefinition", back_populates="pipeline_definition", cascade="all, delete-orphan")
+
 
 class KitsaOperationsPipelineStageDefinition(Base):
     __tablename__ = 'kitsa_operations_pipeline_stage_definition'
     __table_args__ = (
-        UniqueConstraint('stage_id', name='uq_kitsa_operations_pipeline_stage_definition'), 
+        UniqueConstraint('pipeline_id', 'stage_id', name='uq_kitsa_operations_pipeline_stage_definition'), 
         {'schema': 'kitsa'}
     )
 
     id                  = Column(BigInteger , primary_key=True, autoincrement=True)
+    pipeline_id         = Column(String     , ForeignKey('kitsa.kitsa_operations_pipeline_definition.pipeline_id'), nullable=False)
     stage_id            = Column(String     , nullable=False)  # Unique identifier for this specific stage
     stage_name          = Column(String     , nullable=False)  # Human readable stage name
 
     display_order       = Column(Integer    , nullable=False, server_default='1')
     stage_description   = Column(String     , nullable=True)
+
+    stage_run_config    = Column(JSONB                  , nullable=False, server_default='{}')  # Stage-specific configuration
+
     details             = Column(JSONB      , nullable=False, server_default='{}')
     tags                = Column(ARRAY(String), nullable=False, server_default='{}')
     notes               = Column(String     , nullable=True)
+
+    pipeline_definition = relationship("KitsaOperationsPipelineDefinition", back_populates="stage_definitions")
 
 
 class KitsaOperationsPipelineRun(Base):
@@ -91,9 +97,9 @@ class KitsaOperationsPipelineRun(Base):
     pipeline_name   = Column(String                 , nullable=False)
 
     # Link to recurring run if this was triggered by a schedule
-    recurring_run_id = Column(String               , ForeignKey('kitsa.kitsa_operations_pipeline_recurring_run.id'), nullable=True)
+    recurring_run_id = Column(BigInteger            , ForeignKey('kitsa.kitsa_operations_pipeline_recurring_run.id'), nullable=True)
 
-    status      = Column(Enum(PipelineRunStatus, schema='kitsa'), nullable=False, default=PipelineRunStatus.INITIATED)
+    status          = Column(Enum(PipelineRunStatus, values_callable=lambda x: [e.value for e in x], schema='kitsa'), nullable=False, default=PipelineRunStatus.INITIATED)
     started_at      = Column(DateTime(timezone=True), nullable=False)
     completed_at    = Column(DateTime(timezone=True), nullable=True)
 
@@ -116,7 +122,6 @@ class KitsaOperationsPipelineRun(Base):
 
     # Relationships
     run_details     = relationship("KitsaOperationsPipelineRunDetail", back_populates="pipeline_run", cascade="all, delete-orphan")
-    owner_user      = relationship("User", foreign_keys=[run_owner], post_update=True)
     recurring_run   = relationship("KitsaOperationsPipelineRecurringRun", back_populates="triggered_runs")
 
 
@@ -128,12 +133,13 @@ class KitsaOperationsPipelineRunDetail(Base):
     )
 
     id                  = Column(BigInteger             , primary_key=True, autoincrement=True)
-    run_id              = Column(String                 , ForeignKey('kitsa.kitsa_operations_pipeline_run.id', ondelete='CASCADE'), nullable=False)
-    pipeline_stage_id   = Column(String                 , ForeignKey('kitsa.kitsa_operations_pipeline_definition.pipeline_stage_id'), nullable=False)
+    run_id              = Column(BigInteger             , ForeignKey('kitsa.kitsa_operations_pipeline_run.id', ondelete='CASCADE'), nullable=False)
+    pipeline_stage_id   = Column(BigInteger             , ForeignKey('kitsa.kitsa_operations_pipeline_stage_definition.id'), nullable=False)
+    pipeline_stage_key  = Column(String                 , nullable=False)
     pipeline_stage_name = Column(String                 , nullable=False)  # Human readable stage name
 
-    stage_status        = Column(Enum(PipelineStageStatus, schema='kitsa'), nullable=False, default=PipelineStageStatus.PENDING)
-    stage_order         = Column(Integer                , nullable=False)  # Execution order within the run
+    stage_status        = Column(Enum(PipelineStageStatus, values_callable=lambda x: [e.value for e in x], schema='kitsa'), nullable=False, default=PipelineStageStatus.PENDING)
+    stage_order         = Column(Integer                 , nullable=False)  # Execution order within the run
 
     started_at          = Column(DateTime(timezone=True), nullable=True)
     completed_at        = Column(DateTime(timezone=True), nullable=True)
@@ -159,12 +165,12 @@ class KitsaOperationsPipelineRecurringRun(Base):
     recurring_run_name  = Column(String                 , nullable=False)
 
     # Schedule configuration
-    schedule_type       = Column(Enum(RecurringScheduleType, schema='kitsa'), nullable=False)
+    schedule_type       = Column(Enum(RecurringScheduleType, values_callable=lambda x: [e.value for e in x], schema='kitsa'), nullable=False)
     schedule_expression = Column(String                 , nullable=False)  # Cron expression, interval string, etc.
     schedule_config     = Column(JSONB                  , nullable=False, server_default='{}')  # Additional schedule details
 
     # Status and timing
-    status              = Column(Enum(RecurringRunStatus, schema='kitsa'), nullable=False, default=RecurringRunStatus.ACTIVE)
+    status              = Column(Enum(RecurringRunStatus, values_callable=lambda x: [e.value for e in x], schema='kitsa'), nullable=False, default=RecurringRunStatus.ACTIVE)
     last_run_time       = Column(DateTime(timezone=True), nullable=True)
 
     # Validity period
@@ -192,5 +198,4 @@ class KitsaOperationsPipelineRecurringRun(Base):
     tags                = Column(ARRAY(String)          , nullable=False, server_default='{}')
     notes               = Column(String                 , nullable=True)
 
-    owner_user          = relationship("User", foreign_keys=[run_owner], post_update=True)
     triggered_runs      = relationship("KitsaOperationsPipelineRun", back_populates="recurring_run")
