@@ -2,11 +2,11 @@
 import os
 import logging
 from typing import Optional, Dict, Any
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import sessionmaker, Session
 
 from common.db.config             import get_db_config, get_ssh_tunnel_config, GlobalCache
 from common.utils.config_settings import get_settings
@@ -14,10 +14,15 @@ from common.utils.config_settings import get_settings
 # Set up logging
 logger = logging.getLogger(__name__)
 
-# Global variables
-_engine = None
+# Global variables for async
 _async_engine = None
 _async_session_factory = None
+
+# Global variables for sync
+_sync_engine = None
+_sync_session_factory = None
+
+# Global SSH tunnel (shared between sync and async)
 _ssh_tunnel = None
 
 
@@ -111,9 +116,13 @@ def setup_ssh_tunnel() -> Optional[Any]:
         return None
 
 
+# =============================================================================
+# ASYNC DATABASE FUNCTIONS
+# =============================================================================
+
 def init_db_engine() -> None:
     """Initialize database engines for async connections"""
-    global _engine, _async_engine, _async_session_factory
+    global _async_engine, _async_session_factory
     
     # Only initialize if engines don't exist
     if _async_engine is not None and _async_session_factory is not None:
@@ -196,6 +205,113 @@ async def get_async_session():
         await session.close()
 
 
+# =============================================================================
+# SYNC DATABASE FUNCTIONS
+# =============================================================================
+
+def init_sync_db_engine() -> None:
+    """Initialize database engines for synchronous connections"""
+    global _sync_engine, _sync_session_factory
+    
+    # Only initialize if engines don't exist
+    if _sync_engine is not None and _sync_session_factory is not None:
+        return
+    
+    # Use settings instead of direct environment variables
+    settings = get_settings()
+    
+    # Determine if we need to use SSH tunnel
+    use_tunnel = settings.USE_SSH_TUNNEL
+    if use_tunnel:
+        logger.info("Using SSH tunnel for synchronous database connection")
+        setup_ssh_tunnel()
+    
+    # Get database configuration
+    db_config = get_db_config()
+    
+    try:
+        # Create synchronous engine with production-optimized settings
+        sync_url = get_connection_url(db_config, is_async=False, use_tunnel=use_tunnel)
+        _sync_engine = create_engine(
+            sync_url,
+            pool_size=GlobalCache.DB_POOL_CONFIG['pool_size'],
+            max_overflow=GlobalCache.DB_POOL_CONFIG['max_overflow'],
+            pool_timeout=GlobalCache.DB_POOL_CONFIG['pool_timeout'],
+            pool_recycle=GlobalCache.DB_POOL_CONFIG['pool_recycle'],
+            pool_pre_ping=GlobalCache.DB_POOL_CONFIG['pool_pre_ping'],
+            echo=False
+        )
+        
+        # Create session factory
+        _sync_session_factory = sessionmaker(
+            autocommit=False,
+            autoflush=False,
+            bind=_sync_engine
+        )
+        
+        logger.info("Synchronous database engine and session factory initialized successfully")
+    
+    except Exception as e:
+        logger.error(f"Failed to initialize synchronous database engine: {str(e)}")
+        raise
+
+
+def get_sync_db_connection():
+    """Get synchronous database connection"""
+    # Initialize database engine if not already initialized
+    if _sync_engine is None:
+        init_sync_db_engine()
+    
+    return _sync_engine.connect()
+
+
+def get_sync_connection_url() -> str:
+    """Get synchronous database connection URL"""
+    # Use settings instead of direct environment variables
+    settings = get_settings()
+    
+    # Determine if we need to use SSH tunnel
+    use_tunnel = settings.USE_SSH_TUNNEL
+    if use_tunnel:
+        setup_ssh_tunnel()
+    
+    # Get database configuration
+    db_config = get_db_config()
+    
+    # Get connection URL
+    return get_connection_url(db_config, is_async=False, use_tunnel=use_tunnel)
+
+
+@contextmanager
+def get_sync_session():
+    """
+    Synchronous context manager to get a database session
+    
+    Example usage:
+    with get_sync_session() as session:
+        result = session.execute(query)
+        session.commit()
+    """
+    # Initialize database engine if not already initialized
+    if _sync_engine is None or _sync_session_factory is None:
+        init_sync_db_engine()
+    
+    # Create synchronous database session
+    session = _sync_session_factory()
+    try:
+        yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+# =============================================================================
+# CLEANUP FUNCTIONS (SHARED)
+# =============================================================================
+
 def close_ssh_tunnel() -> None:
     """Close SSH tunnel if active"""
     global _ssh_tunnel
@@ -211,7 +327,7 @@ def close_ssh_tunnel() -> None:
 
 async def dispose_engines() -> None:
     """Dispose database engines"""
-    global _engine, _async_engine, _async_session_factory
+    global _async_engine, _async_session_factory, _sync_engine, _sync_session_factory
     
     try:
         # Dispose asynchronous engine
@@ -219,10 +335,16 @@ async def dispose_engines() -> None:
             await _async_engine.dispose()
             _async_engine = None
         
-        # Reset session factory
-        _async_session_factory = None
+        # Dispose synchronous engine
+        if _sync_engine is not None:
+            _sync_engine.dispose()
+            _sync_engine = None
         
-        logger.info("Database engine disposed successfully")
+        # Reset session factories
+        _async_session_factory = None
+        _sync_session_factory = None
+        
+        logger.info("Database engines disposed successfully")
     
     except Exception as e:
-        logger.error(f"Failed to dispose database engine: {str(e)}")
+        logger.error(f"Failed to dispose database engines: {str(e)}")
