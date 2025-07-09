@@ -59,7 +59,10 @@ class KitsaOperationsPipelineDefinition(Base):
 
     resource_config     = Column(JSONB      , nullable=False, server_default='{}')
 
-    stage_definitions   = relationship("KitsaOperationsPipelineStageDefinition", back_populates="pipeline_definition", cascade="all, delete-orphan")
+    stage_definitions   = relationship(
+        "KitsaOperationsPipelineStageDefinition",
+        order_by="KitsaOperationsPipelineStageDefinition.display_order",
+        back_populates="pipeline_definition", cascade="all, delete-orphan")
 
 
 class KitsaOperationsPipelineStageDefinition(Base):
