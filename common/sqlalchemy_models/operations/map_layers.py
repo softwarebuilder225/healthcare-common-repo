@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Float, BigInteger, Integer, Boolean, UniqueConstraint
+from sqlalchemy import Column, String, Float, BigInteger, Integer, Boolean, UniqueConstraint , JSON, ForeignKey
 from geoalchemy2 import Geometry
 
 from common.sqlalchemy_models.base_class import Base
@@ -156,3 +156,45 @@ class USCountyDemographicsLayer(Base):
     hia_male                = Column(Integer)
     hia_female              = Column(Integer)
     geometry                = Column(Geometry(geometry_type='MULTIPOLYGON', srid=4326))
+
+##############################################################################
+# Layer Metadata Data Model
+##############################################################################
+
+class LayerMetadata(Base):
+    __tablename__ = 'layer_metadata'
+    __table_args__ = {'schema': 'map_layers'}
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    layer_id = Column(String, nullable=False, unique=True)    # Actual DB table name
+    name = Column(String, nullable=False, unique=True)  # Human-readable name
+    l1_id = Column(String(100))
+    l1_name = Column(String(100))
+    l1_v_value = Column(String(255))
+    l1_v_label = Column(String(255))
+    l2_id = Column(String(100))
+    l2_name = Column(String(100))
+    l2_v_value = Column(String(255))
+    l2_v_label = Column(String(255))
+    l3_id = Column(String(100))
+    l3_name = Column(String(100))
+    l3_v_value = Column(String(255))
+    l3_v_label = Column(String(255))
+    is_active = Column(Boolean, nullable=False, default=True)
+    is_public = Column(Boolean, nullable=False, default=False)
+
+##############################################################################
+# Organization Layer Access Data Model
+##############################################################################
+
+class OrganizationLayerAccess(Base):
+    __tablename__ = 'organization_layer_access'
+    __table_args__ = (
+        UniqueConstraint('org_id', 'layer_id', name='uix_org_layer'),
+        {'schema': 'map_layers'}
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    org_id = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"))
+    layer_id = Column(Integer, ForeignKey("map_layers.layer_metadata.id", ondelete="CASCADE"), nullable=False)
+
