@@ -166,8 +166,8 @@ class LayerMetadata(Base):
     __table_args__ = {'schema': 'map_layers'}
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    layer_id = Column(String, nullable=False, unique=True)    # Actual DB table name
-    name = Column(String, nullable=False, unique=True)  # Human-readable name
+    layer_id = Column(String, nullable=False)    # Actual DB table name
+    name = Column(String, nullable=False)  # Human-readable name
     l1_id = Column(String(100))
     l1_name = Column(String(100))
     l1_v_value = Column(String(255))
@@ -196,5 +196,5 @@ class OrganizationLayerAccess(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     org_id = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"))
-    layer_id = Column(Integer, ForeignKey("map_layers.layer_metadata.id", ondelete="CASCADE"), nullable=False)
+    layer_id = Column(Integer, nullable=False)
 
