@@ -46,6 +46,12 @@ class RecurringRunStatus(enum.Enum):
     EXPIRED = "expired"
 
 
+class ParameterType(enum.Enum):
+    TEXT = "text"
+    NUMBER = "number"
+    SELECT = "select"
+
+
 class KitsaOperationsPipelineDefinition(Base):
     __tablename__ = 'kitsa_operations_pipeline_definition'
     __table_args__ = (
@@ -87,6 +93,7 @@ class KitsaOperationsPipelineStageDefinition(Base):
     notes               = Column(String     , nullable=True)
 
     pipeline_definition = relationship("KitsaOperationsPipelineDefinition", back_populates="stage_definitions")
+    parameters          = relationship("KitsaStageParameterAssociation", backref="stage", cascade="all, delete-orphan")
 
 
 class KitsaOperationsPipelineRun(Base):
@@ -201,3 +208,30 @@ class KitsaOperationsPipelineRecurringRun(Base):
     notes               = Column(String                 , nullable=True)
 
     triggered_runs      = relationship("KitsaOperationsPipelineRun", back_populates="recurring_run")
+
+
+class KitsaPipelineParameter(Base):
+    __tablename__ = 'kitsa_pipeline_parameter'
+    __table_args__ = ({'schema': 'kitsa'},)
+
+    id          = Column(BigInteger, primary_key=True, autoincrement=True)
+    name        = Column(String, nullable=False)
+    description = Column(String, nullable=True)
+
+    param_type  = Column(Enum(ParameterType, values_callable=lambda x: [e.value for e in x], schema='kitsa'), nullable=False, default=ParameterType.TEXT)
+    default     = Column(String, nullable=True)
+    choices     = Column(ARRAY(String), nullable=True)
+
+
+class KitsaStageParameterAssociation(Base):
+    __tablename__ = 'kitsa_stage_parameter_association'
+    __table_args__ = (
+        UniqueConstraint('stage_id', 'parameter_id', name='uq_stage_parameter'),
+        {'schema': 'kitsa'}
+    )
+
+    id           = Column(BigInteger, primary_key=True, autoincrement=True)
+    stage_id     = Column(BigInteger, ForeignKey('kitsa.kitsa_operations_pipeline_stage_definition.id', ondelete='CASCADE'), nullable=False)
+    parameter_id = Column(BigInteger, ForeignKey('kitsa.kitsa_pipeline_parameter.id', ondelete='CASCADE'), nullable=False)
+
+    parameter = relationship("KitsaPipelineParameter")
