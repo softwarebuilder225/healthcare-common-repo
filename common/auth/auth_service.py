@@ -1,4 +1,6 @@
 # app/auth/auth_service.py
+import logging
+
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import and_, delete
 from sqlalchemy.future import select
@@ -6,11 +8,10 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from common.sqlalchemy_models.user.user import User, Account, Session as UserSession, VerificationToken, OAuthState
-from common.utils.utils_email import normalize_email
+from common.sqlalchemy_models.user.org      import OrganizationMember
+from common.sqlalchemy_models.user.user     import User, Account, Session as UserSession, VerificationToken, OAuthState
+from common.utils.utils_email               import normalize_email
 
-
-import logging
 logger = logging.getLogger(__name__)
 
 
@@ -300,6 +301,16 @@ async def verify_email_create_user(db: AsyncSession, email: str, token: str) -> 
         name=user_data.get("name"),
         is_email_verified=True  # Set this to True since we're verifying the email
     )
+    
+    if user_data.get("org_id") and user_data.get("role"):
+        # Add user to organization
+        new_member = OrganizationMember(
+            org_id  = user_data.get("org_id"),
+            user_id = user.id,
+            role    = user_data.get("role")
+        )
+        
+        db.add(new_member)
     
     # Delete the verification token regardless of whether user was created
     await db.delete(verification)
