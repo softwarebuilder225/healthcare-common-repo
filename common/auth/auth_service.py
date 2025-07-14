@@ -6,11 +6,11 @@ from sqlalchemy import and_, delete
 from sqlalchemy.future import select
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Optional, Dict, Any
 
-from common.sqlalchemy_models.user.org      import OrganizationMember
-from common.sqlalchemy_models.user.user     import User, Account, Session as UserSession, VerificationToken, OAuthState
-from common.utils.utils_email               import normalize_email
+from common.sqlalchemy_models.user.org import Organization, OrganizationMember, OrgType, OrganizationRoleType
+from common.sqlalchemy_models.user.user import User, Account, Session as UserSession, VerificationToken, OAuthState
+from common.utils.utils_email import normalize_email
 
 logger = logging.getLogger(__name__)
 
@@ -405,3 +405,51 @@ async def get_account_by_provider_id(db: AsyncSession, provider: str, provider_a
         )
     )
     return result.scalar_one_or_none()
+
+
+async def get_user_active_org_data(db: AsyncSession, user_id: int) -> Dict[str, Any]:
+    """
+    Get user's active organization data for JWT token creation
+    
+    Args:
+        db: Database session
+        user_id: User ID
+        
+    Returns:
+        Dictionary with active_org_id, role, and org_type (or None values if no active org)
+    """
+    try:
+        # Query for active organization membership with organization and role info
+        query = select(
+            Organization,
+            OrganizationMember.role
+        ).join(OrganizationMember).where(
+            OrganizationMember.user_id == user_id,
+            OrganizationMember.is_active == True
+        )
+        
+        result = await db.execute(query)
+        org_data = result.first()
+        
+        if org_data:
+            organization, role = org_data
+            return {
+                "active_org_id": organization.id,
+                "role": role.value,  # Convert enum to string for JWT
+                "org_type": organization.org_type.value  # Convert enum to string for JWT
+            }
+        else:
+            # User has no active organization - this is perfectly normal
+            return {
+                "active_org_id": None,
+                "role": None,
+                "org_type": None
+            }
+            
+    except Exception as e:
+        logger.warning(f"Error getting org data for user {user_id}: {str(e)}")
+        return {
+            "active_org_id": None,
+            "role": None,
+            "org_type": None
+        }
