@@ -3,30 +3,30 @@ from datetime import datetime, timedelta, timezone
 import logging
 from typing import Dict, Optional, Tuple, Any
 
-from common.auth.secrets            import get_jwt_keys
-from common.utils.config_settings   import get_settings
+from common.auth.secrets import get_jwt_keys
+from common.utils.config_settings import get_settings
 
 logger = logging.getLogger(__name__)
 
 def get_project_and_stage():
     """Get project name and stage from settings or environment variables"""
-
-    settings        = get_settings()
-    project_name    = settings.PROJECT_NAME
-    stage           = settings.STAGE
+    settings = get_settings()
+    project_name = settings.PROJECT_NAME
+    stage = settings.STAGE
     
     return project_name, stage
 
-def create_access_token(
+async def create_access_token(
     data: Dict[str, Any], 
+    db=None,
     algorithm: str = "HS256"
 ) -> Tuple[str, datetime]:
     """
-    Create a new JWT access token
+    Create a new JWT access token with organization data
     
     Args:
-        data: Payload data to include in the token
-        expires_delta: Optional override for token expiration
+        data: Payload data to include in the token (must include 'sub' for user_id)
+        db: Database session for fetching org data (optional)
         algorithm: JWT algorithm to use
     
     Returns:
@@ -37,6 +37,18 @@ def create_access_token(
     
     to_encode = data.copy()
     
+    # If db is provided and we have a user_id, fetch org data
+    if db and "sub" in data:
+        try:
+            # Import here to avoid circular imports
+            from common.auth.auth_service import get_user_active_org_data
+            
+            user_id = int(data["sub"])
+            org_data = await get_user_active_org_data(db, user_id)
+            to_encode.update(org_data)  # Add active_org_id, role, org_type
+        except Exception as e:
+            logger.warning(f"Could not fetch org data for token creation: {str(e)}")
+            # Continue without org data - this is fine for users without orgs
 
     settings = get_settings()
     if hasattr(settings, 'ACCESS_TOKEN_EXPIRE_MINUTES'):
