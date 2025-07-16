@@ -69,6 +69,7 @@ class KitsaOperationsPipelineDefinition(Base):
         "KitsaOperationsPipelineStageDefinition",
         order_by="KitsaOperationsPipelineStageDefinition.display_order",
         back_populates="pipeline_definition", cascade="all, delete-orphan")
+    parameters          = relationship("KitsaPipelineParameter", back_populates="pipeline_definition", cascade="all, delete-orphan")
 
 
 class KitsaOperationsPipelineStageDefinition(Base):
@@ -215,12 +216,15 @@ class KitsaPipelineParameter(Base):
     __table_args__ = ({'schema': 'kitsa'},)
 
     id          = Column(BigInteger, primary_key=True, autoincrement=True)
+    pipeline_id = Column(String, ForeignKey('kitsa.kitsa_operations_pipeline_definition.pipeline_id'), nullable=False)
     name        = Column(String, nullable=False)
     description = Column(String, nullable=True)
 
     param_type  = Column(Enum(ParameterType, values_callable=lambda x: [e.value for e in x], schema='kitsa'), nullable=False, default=ParameterType.TEXT)
     default     = Column(String, nullable=True)
     choices     = Column(ARRAY(String), nullable=True)
+
+    pipeline_definition = relationship("KitsaOperationsPipelineDefinition", back_populates="parameters")
 
 
 class KitsaStageParameterAssociation(Base):
