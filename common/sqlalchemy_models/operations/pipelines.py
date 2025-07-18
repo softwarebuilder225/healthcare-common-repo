@@ -225,6 +225,7 @@ class KitsaPipelineParameter(Base):
     choices     = Column(ARRAY(String), nullable=True)
 
     pipeline_definition = relationship("KitsaOperationsPipelineDefinition", back_populates="parameters")
+    associations        = relationship("KitsaStageParameterAssociation", back_populates="parameter")
 
 
 class KitsaStageParameterAssociation(Base):
@@ -238,4 +239,4 @@ class KitsaStageParameterAssociation(Base):
     stage_id     = Column(BigInteger, ForeignKey('kitsa.kitsa_operations_pipeline_stage_definition.id', ondelete='CASCADE'), nullable=False)
     parameter_id = Column(BigInteger, ForeignKey('kitsa.kitsa_pipeline_parameter.id', ondelete='CASCADE'), nullable=False)
 
-    parameter = relationship("KitsaPipelineParameter")
+    parameter = relationship("KitsaPipelineParameter", back_populates='associations')
