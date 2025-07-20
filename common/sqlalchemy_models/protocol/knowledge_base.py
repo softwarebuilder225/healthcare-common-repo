@@ -1,32 +1,20 @@
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, func
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, func, UUID as SQLAlchemyUUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from pgvector.sqlalchemy import Vector
 from datetime import datetime, timezone
 import enum
 import uuid
+from uuid import uuid4
 
 from common.sqlalchemy_models.base_class import Base
 from common.sqlalchemy_models.protocol.agent import AIAgentSession
-
-
-class KnowledgeBaseType(enum.Enum):
-    INTERNAL            = "internal"
-    EXTERNAL            = "external"
-    CLINICAL_TRIALS_GOV = "clinical_trials_gov"
-    RESEARCH_AGENT      = "research_agent"
-    PROTOCOL_SPECIFIC   = "protocol_specific"
-
-
-
-class KnowledgeBaseScope(enum.Enum):
-    GLOBAL    = "global"
-    PROTOCOL  = "protocol"
+from common.sqlalchemy_models.protocol.enum import KnowledgeSourceType, KnowledgeBaseType, KnowledgeBaseScope
 
 
 
 # Unified Knowledge Base Model
-class KnowledgeBase(Base):
+class KnowledgeBaseOrig(Base):
     __tablename__ = "knowledge_base"
     __table_args__ = (
         UniqueConstraint('source_id', 'source_type', 'scope', 'protocol_id', name='uq_kb_source_scope'),
@@ -56,13 +44,29 @@ class KnowledgeBase(Base):
     # Research agent specific fields
     agent_session_id = Column(BigInteger, ForeignKey('protocol.ai_agent_sessions.id'))
     research_context = Column(JSONB)  # What the agent was researching
-    
+    summary = Column(Text)  # AI-generated summary of all research
+
     # Relationships
     protocol = relationship("MyProtocol", back_populates="knowledge_base")
     agent_session = relationship("AIAgentSession")
     embeddings = relationship("KnowledgeBaseEmbeddings", back_populates="knowledge_base", cascade="all, delete-orphan")
 
 
+class KnowledgeBase(Base):
+    __tablename__ = "knowledge_bases"
+    
+    id = Column(SQLAlchemyUUID(as_uuid=True), primary_key=True, default=uuid4)
+    protocol_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("protocols.id"), nullable=False)
+    molecule_name = Column(String(200), nullable=False)
+    indication = Column(String(500), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    research_status = Column(String(50), default="pending")  # pending, in_progress, completed
+    summary = Column(Text)  # AI-generated summary of all research
+    
+    # Relationships
+    protocol = relationship("Protocol", back_populates="knowledge_base")
+    research_items = relationship("KnowledgeItem", back_populates="knowledge_base")
 
 class KnowledgeBaseEmbeddings(Base):
     __tablename__ = 'knowledge_base_embeddings'
@@ -99,3 +103,41 @@ class KnowledgeBaseEmbeddings(Base):
             if not c.name.startswith('embeddings_'):
                 result[c.name] = getattr(self, c.name)
         return result
+   
+
+
+
+class KnowledgeItem(Base):
+    __tablename__ = "knowledge_items"
+    
+    id = Column(SQLAlchemyUUID(as_uuid=True), primary_key=True, default=uuid4)
+    knowledge_base_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("knowledge_bases.id"), nullable=False)
+    source_type = Column(Enum(KnowledgeSourceType), nullable=False)
+    title = Column(String(1000))
+    url = Column(Text)
+    content = Column(Text)
+    summary = Column(Text)  # AI-generated summary
+    key_findings = Column(JSONB)  # Structured key points
+    relevance_score = Column(Integer)  # 1-10 relevance to the protocol
+    citations = Column(JSONB)  # Citation information
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    research_metadata = Column(JSONB)  # Source-specific metadata
+    
+    # Relationships
+    knowledge_base = relationship("KnowledgeBase", back_populates="research_items")
+
+
+
+# Research and Tool Usage Tracking
+class ResearchQuery(Base):
+    __tablename__ = "research_queries"
+    
+    id = Column(SQLAlchemyUUID(as_uuid=True), primary_key=True, default=uuid4)
+    knowledge_base_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("knowledge_bases.id"))
+    agent_run_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("agent_runs.id"))
+    query_text = Column(Text, nullable=False)
+    source_type = Column(Enum(KnowledgeSourceType), nullable=False)
+    results_count = Column(Integer)
+    execution_time_ms = Column(Integer)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    research_metadata = Column(JSONB)
