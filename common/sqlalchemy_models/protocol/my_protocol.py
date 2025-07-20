@@ -8,8 +8,8 @@ import uuid
 
 from common.sqlalchemy_models.base_class import Base
 
-from common.sqlalchemy_models.protocol.sections         import ProtocolSection
-from common.sqlalchemy_models.protocol.knowledge_base   import KnowledgeBase
+from common.sqlalchemy_models.protocol.sections import ProtocolSection
+from common.sqlalchemy_models.protocol.knowledge_base    import KnowledgeBase
 
 # -------------------------------------------------------------------------
 # Enums

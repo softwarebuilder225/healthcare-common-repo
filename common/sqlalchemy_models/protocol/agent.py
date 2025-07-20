@@ -1,11 +1,54 @@
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table
-from sqlalchemy.orm import relationship
+"""
+SQLAlchemy Models for Clinical Trial Protocol System
+"""
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, UUID as SQLAlchemyUUID
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
+from uuid import uuid4
 from datetime import datetime, timezone
 import enum
 import uuid
 
+
+
 from common.sqlalchemy_models.base_class import Base
+from common.sqlalchemy_models.protocol.enum import SectionType
+
+
+
+class AgentRun(Base):
+    __tablename__ = "agent_runs"
+    __table_args__ = {'schema': 'protocol'}
+
+    id = Column(SQLAlchemyUUID(as_uuid=True), primary_key=True, default=uuid4)
+    conversation_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("conversations.id"), nullable=False)
+    agent_type = Column(String(100), nullable=False)
+    user_input = Column(Text, nullable=False)
+    agent_response = Column(JSONB, nullable=False)  # Structured response
+    tool_calls = Column(JSONB)  # Array of tool calls made
+    knowledge_items_used = Column(JSONB)  # Array of knowledge item IDs used
+    execution_time_ms = Column(Integer)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    
+    # Relationships
+    conversation = relationship("Conversation", back_populates="agent_runs")
+
+
+
+class AgentState(Base):
+    __tablename__ = "agent_states"
+    __table_args__ = {'schema': 'protocol'}
+    
+    id = Column(SQLAlchemyUUID(as_uuid=True), primary_key=True, default=uuid4)
+    conversation_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("conversations.id"), nullable=False)
+    section_type = Column(Enum(SectionType), nullable=False)
+    gathered_information = Column(JSONB)  # Current state of gathered info
+    completeness_score = Column(Integer)  # 0-100
+    missing_elements = Column(JSONB)  # Array of missing elements
+    last_updated = Column(DateTime(timezone=True), server_default=func.now())
+    ready_for_finalization = Column(Boolean, default=False)
 
 
 
