@@ -70,6 +70,7 @@ class KitsaOperationsPipelineDefinition(Base):
         order_by="KitsaOperationsPipelineStageDefinition.display_order",
         back_populates="pipeline_definition", cascade="all, delete-orphan")
     parameters          = relationship("KitsaPipelineParameter", back_populates="pipeline_definition", cascade="all, delete-orphan")
+    pipeline_runs       = relationship("KitsaOperationsPipelineRun", back_populates="pipeline", cascade="all, delete-orphan")
 
 
 class KitsaOperationsPipelineStageDefinition(Base):
@@ -134,6 +135,7 @@ class KitsaOperationsPipelineRun(Base):
     # Relationships
     run_details     = relationship("KitsaOperationsPipelineRunDetail", back_populates="pipeline_run", cascade="all, delete-orphan")
     recurring_run   = relationship("KitsaOperationsPipelineRecurringRun", back_populates="triggered_runs")
+    pipeline        = relationship("KitsaOperationsPipelineDefinition", back_populates="pipeline_runs")
 
 
 class KitsaOperationsPipelineRunDetail(Base):
