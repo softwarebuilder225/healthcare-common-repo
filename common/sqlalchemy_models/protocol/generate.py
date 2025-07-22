@@ -33,7 +33,7 @@ class GeneratedDocument(Base):
     __tablename__ = "generated_documents"
     
     id = Column(SQLAlchemyUUID(as_uuid=True), primary_key=True, default=uuid4)
-    protocol_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("protocols.id"), nullable=False)
+    protocol_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("protocol.my_protocols.id"), nullable=False)
     template_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("document_templates.id"))
     file_path = Column(String(500))
     file_name = Column(String(255))
