@@ -11,6 +11,7 @@ class StartConversationRequest(BaseModel):
     protocol_id: int
     user_id: int
     section_type: str
+    model_id: int
     title: Optional[str] = None
 
 class GetConversationsRequest(BaseModel):
@@ -28,7 +29,7 @@ class SendMessageRequest(BaseModel):
     user_id: int
     conversation_id: int  
     message: str
-    model: Optional[str] = None
+    model_id: int
     metadata: Dict[str, Any] = {}
 
 
@@ -47,3 +48,10 @@ class ApproveSectionRequest(BaseModel):
     protocol_id: int  
     user_id: int
     section_id: int
+
+class ConversationSummaryResponse(BaseModel):
+    summary_type: str
+    content: str
+    key_topics: List[str]
+    important_facts: List[str]
+    user_preferences: Dict[str, Any]

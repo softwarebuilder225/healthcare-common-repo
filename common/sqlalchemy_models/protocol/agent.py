@@ -50,6 +50,17 @@ class AgentState(Base):
 
 
 
+class AgentModelList(Base):
+    tablename = "agent_model_list"
+    table_args = {'schema': 'protocol'}
+
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    model_name              = Column(String(255), nullable=False)
+    model_provider          = Column(String(255), nullable=False)
+    model_path              = Column(String(512), nullable=False)
+    config                  = Column(JSONB)
+
+
 
 # class AIAgentSession(Base):
 #     __tablename__ = "ai_agent_sessions"
