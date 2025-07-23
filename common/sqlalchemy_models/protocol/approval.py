@@ -60,9 +60,9 @@ class SectionContentVersion(Base):
     is_published = Column(Boolean, default=False)  # Is this version published/finalized?
     
     # Relationships
-    section = relationship("ProtocolSection", back_populates="content_versions", foreign_keys=[section_id])
-    ai_agent_session = relationship("AIAgentSession")
-    approval_history = relationship("SectionApprovalHistory", back_populates="content_version", cascade="all, delete-orphan")
+    # section = relationship("ProtocolSection", back_populates="content_versions", foreign_keys=[section_id])
+    # ai_agent_session = relationship("AIAgentSession")
+    # approval_history = relationship("SectionApprovalHistory", back_populates="content_version", cascade="all, delete-orphan")
 
 class SectionApprovalHistory(Base):
     __tablename__ = "section_approval_history"
@@ -95,8 +95,8 @@ class SectionApprovalHistory(Base):
     approval_type = Column(String(50))  # content_review, technical_review, final_approval
     
     # Relationships
-    section = relationship("ProtocolSection", back_populates="approval_history")
-    content_version = relationship("SectionContentVersion", back_populates="approval_history")
+    # section = relationship("ProtocolSection", back_populates="approval_history")
+    # content_version = relationship("SectionContentVersion", back_populates="approval_history")
 
 class SectionWorkflowHistory(Base):
     __tablename__ = "section_workflow_history"
@@ -119,7 +119,7 @@ class SectionWorkflowHistory(Base):
     content_snapshot    = Column(Text)  # Snapshot of content at this point
     
     # Relationships
-    section = relationship("ProtocolSection", back_populates="workflow_history")
+    # section = relationship("ProtocolSection", back_populates="workflow_history")
 
 
 
@@ -138,9 +138,9 @@ class SectionComment(Base):
     content_reference = Column(JSONB)  # {start_pos: X, end_pos: Y, text: "referenced text"}
     
     # Relationships
-    section = relationship("ProtocolSection", back_populates="comments")
-    content_version = relationship("SectionContentVersion")
-    parent = relationship("SectionComment", remote_side=[id], backref="replies")
+    # section = relationship("ProtocolSection", back_populates="comments")
+    # content_version = relationship("SectionContentVersion")
+    # parent = relationship("SectionComment", remote_side=[id], backref="replies")
 
 
 
@@ -155,4 +155,4 @@ class SectionApproval(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     
     # Relationships
-    section = relationship("ProtocolSection", back_populates="approvals")
+    # section = relationship("ProtocolSection", back_populates="approvals")
