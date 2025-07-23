@@ -46,7 +46,7 @@ class ConversationMessage(Base):
     content                     = Column(Text, nullable=False)
     
     token_count                 = Column(Integer)
-    model_id                    = Column(BigInteger, ForeignKey("protocol.models.id"), nullable=False)
+    model_id                    = Column(BigInteger, ForeignKey("protocol.agent_model_list.id"), nullable=False)
     parent_message_id           = Column(BigInteger, ForeignKey("protocol.conversation_messages.id"), nullable=True)
     is_current                  = Column(Boolean, default=True)
 
