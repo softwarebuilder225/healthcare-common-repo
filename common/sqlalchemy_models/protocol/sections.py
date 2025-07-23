@@ -22,10 +22,11 @@ from common.sqlalchemy_models.protocol.enum import ConversationStatus, SectionTy
 # Protocol Section Management
 class ProtocolSection(Base):
     __tablename__ = "protocol_sections"
+    __table_args__ = {'schema': 'protocol'}
     
     id = Column(SQLAlchemyUUID(as_uuid=True), primary_key=True, default=uuid4)
-    protocol_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("protocols.id"), nullable=False)
-    conversation_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("conversations.id"))
+    protocol_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("protocol.my_protocols.id"), nullable=False)
+    conversation_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("protocol.conversations.id"))
     section_type = Column(Enum(SectionType), nullable=False)
     content = Column(JSONB, nullable=False)  # Structured section content
     version = Column(Integer, default=1)
@@ -38,9 +39,8 @@ class ProtocolSection(Base):
     reviewer_notes = Column(Text)
     
     # Relationships
-    protocol = relationship("Protocol", back_populates="sections")
-    approvals = relationship("SectionApproval", back_populates="section")
-
+    # protocol = relationship("MyProtocol", back_populates="sections")
+    # approvals = relationship("SectionApproval", back_populates="section")
 
 class ProtocolSectionList(Base):
     __tablename__ = "sections_list"
@@ -70,11 +70,11 @@ class ProtocolSectionList(Base):
     locked_at = Column(DateTime(timezone=True))
     
     # Relationships
-    protocol                = relationship("MyProtocol", back_populates="sections")
-    content_versions        = relationship("SectionContentVersion", back_populates="section", cascade="all, delete-orphan", foreign_keys="SectionContentVersion.section_id")
-    current_version         = relationship("SectionContentVersion", foreign_keys=[current_version_id], post_update=True)
-    latest_approved_version = relationship("SectionContentVersion", foreign_keys=[latest_approved_version_id], post_update=True)
-    approval_history        = relationship("SectionApprovalHistory", back_populates="section", cascade="all, delete-orphan")
-    ai_agent_sessions       = relationship("AIAgentSession", back_populates="section", cascade="all, delete-orphan")
-    comments                = relationship("SectionComment", back_populates="section", cascade="all, delete-orphan")
-    workflow_history        = relationship("SectionWorkflowHistory", back_populates="section", cascade="all, delete-orphan")
+    # protocol                = relationship("MyProtocol", back_populates="sections")
+    # content_versions        = relationship("SectionContentVersion", back_populates="section", cascade="all, delete-orphan", foreign_keys="SectionContentVersion.section_id")
+    # current_version         = relationship("SectionContentVersion", foreign_keys=[current_version_id], post_update=True)
+    # latest_approved_version = relationship("SectionContentVersion", foreign_keys=[latest_approved_version_id], post_update=True)
+    # approval_history        = relationship("SectionApprovalHistory", back_populates="section", cascade="all, delete-orphan")
+    # ai_agent_sessions       = relationship("AIAgentSession", back_populates="section", cascade="all, delete-orphan")
+    # comments                = relationship("SectionComment", back_populates="section", cascade="all, delete-orphan")
+    # workflow_history        = relationship("SectionWorkflowHistory", back_populates="section", cascade="all, delete-orphan")

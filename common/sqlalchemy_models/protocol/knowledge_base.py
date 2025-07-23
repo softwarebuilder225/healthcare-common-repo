@@ -46,9 +46,9 @@ class KnowledgeBaseOrig(Base):
     summary = Column(Text)  # AI-generated summary of all research
 
     # Relationships
-    protocol = relationship("MyProtocol", back_populates="knowledge_base")
+    # protocol = relationship("MyProtocol", back_populates="knowledge_base")
     # agent_session = relationship("AIAgentSession")
-    embeddings = relationship("KnowledgeBaseEmbeddings", back_populates="knowledge_base", cascade="all, delete-orphan")
+    # embeddings = relationship("KnowledgeBaseEmbeddings", back_populates="knowledge_base", cascade="all, delete-orphan")
 
 
 class KnowledgeBase(Base):
@@ -64,8 +64,8 @@ class KnowledgeBase(Base):
     summary = Column(Text)  # AI-generated summary of all research
     
     # Relationships
-    protocol = relationship("Protocol", back_populates="knowledge_base")
-    research_items = relationship("KnowledgeItem", back_populates="knowledge_base")
+    # protocol = relationship("Protocol", back_populates="knowledge_base")
+    # research_items = relationship("KnowledgeItem", back_populates="knowledge_base")
 
 class KnowledgeBaseEmbeddings(Base):
     __tablename__ = 'knowledge_base_embeddings'
@@ -93,7 +93,7 @@ class KnowledgeBaseEmbeddings(Base):
     embeddings_1536 = Column(Vector(1536))
 
     # Relationships
-    knowledge_base = relationship("KnowledgeBase", back_populates="embeddings")
+    # knowledge_base = relationship("KnowledgeBase", back_populates="embeddings")
 
     def as_dict(self):
         """Convert to dictionary, excluding vector embeddings for serialization"""
@@ -123,7 +123,7 @@ class KnowledgeItem(Base):
     research_metadata = Column(JSONB)  # Source-specific metadata
     
     # Relationships
-    knowledge_base = relationship("KnowledgeBase", back_populates="research_items")
+    # knowledge_base = relationship("KnowledgeBase", back_populates="research_items")
 
 
 
