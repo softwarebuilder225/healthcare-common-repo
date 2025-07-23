@@ -37,4 +37,4 @@ class GeneratedDocument(Base):
     generation_metadata         = Column(JSONB)
 
     # Relationships
-    protocol = relationship("Protocol", back_populates="documents")
+    # protocol = relationship("Protocol", back_populates="documents")

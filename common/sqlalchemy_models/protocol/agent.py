@@ -51,8 +51,8 @@ class AgentState(Base):
 
 
 class AgentModelList(Base):
-    tablename = "agent_model_list"
-    table_args = {'schema': 'protocol'}
+    __tablename__ = "agent_model_list"
+    __table_args__ = {'schema': 'protocol'}
 
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     model_name              = Column(String(255), nullable=False)
