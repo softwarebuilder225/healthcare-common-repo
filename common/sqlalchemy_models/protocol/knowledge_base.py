@@ -8,7 +8,6 @@ import uuid
 from uuid import uuid4
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.protocol.agent import AIAgentSession
 from common.sqlalchemy_models.protocol.enum import KnowledgeSourceType, KnowledgeBaseType, KnowledgeBaseScope
 
 
@@ -48,7 +47,7 @@ class KnowledgeBaseOrig(Base):
 
     # Relationships
     protocol = relationship("MyProtocol", back_populates="knowledge_base")
-    agent_session = relationship("AIAgentSession")
+    # agent_session = relationship("AIAgentSession")
     embeddings = relationship("KnowledgeBaseEmbeddings", back_populates="knowledge_base", cascade="all, delete-orphan")
 
 
