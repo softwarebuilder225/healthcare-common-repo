@@ -18,7 +18,7 @@ class Conversation(Base):
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id"), nullable=False)
-    section_type                = Column(Enum(SectionType, values_callable=lambda x: [e.value for e in x], schema="protocol"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey("protocol.protocol_sections.id"), nullable=False)
     title                       = Column(String(255))
     status                      = Column(Enum(ConversationStatus, values_callable=lambda x: [e.value for e in x], schema="protocol"), default='active')
 
