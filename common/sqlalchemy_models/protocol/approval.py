@@ -26,10 +26,6 @@ section_reviewers_association = Table(
 )
 
 
-
-
-
-
 class SectionContentVersion(Base):
     __tablename__ = "section_content_versions"
     __table_args__ = (
@@ -152,7 +148,6 @@ class SectionApproval(Base):
     approver_id = Column(SQLAlchemyUUID(as_uuid=True), nullable=False)
     status = Column(String(20), nullable=False)  # approved, rejected, pending
     comments = Column(Text)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
     
     # Relationships
     # section = relationship("ProtocolSection", back_populates="approvals")
