@@ -14,19 +14,14 @@ from sqlalchemy import (
 
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
-import enum
+
+
 
 from common.sqlalchemy_models.base_class import Base
 
-
-
 from common.sqlalchemy_models.sites.site import KitsaSite
+from common.sqlalchemy_models.sites.enums import PublicSourceType
 
-class PublicSourceType(enum.Enum):
-    """Types of public data sources"""
-    GOOGLE_MAPS = "google_maps"
-    NPI_REGISTRY = "npi_registry"
-    COMBINED  = "combined"
 
 # -------------------------------------------------------------------------
 # Main Public Source Data Table
@@ -109,8 +104,8 @@ class SitePublicSourceData(Base):
     last_updated_source = Column(DateTime)
 
     # Relationships
-    site          = relationship("KitsaSite", backref="public_source_data")
-    npi_addresses = relationship("SitePublicSourceNPIAddress", backref="public_source_data", cascade="all, delete-orphan")
+    site          = relationship("KitsaSite", back_populates="public_source_data")
+    npi_addresses = relationship("SitePublicSourceNPIAddress", back_populates="public_source_data", cascade="all, delete-orphan")
     working_hours = relationship("SitePublicSourceWorkingHours", back_populates="public_source_data", cascade="all, delete-orphan")
 
 
