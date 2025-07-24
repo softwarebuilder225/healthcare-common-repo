@@ -98,3 +98,9 @@ class MetricCategory(enum.Enum):
     COMPLIANCE = "compliance"      
     FINANCIAL = "financial"       
     OTHER = "other"           
+
+class PublicSourceType(enum.Enum):
+    """Types of public data sources"""
+    GOOGLE_MAPS = "google_maps"
+    NPI_REGISTRY = "npi_registry"
+    COMBINED  = "combined"
