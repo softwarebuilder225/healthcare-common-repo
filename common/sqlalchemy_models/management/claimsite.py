@@ -20,7 +20,7 @@ class ClaimSite(Base):
     contact_email       = Column(String(255), nullable=False)
     contact_phone       = Column(String(255))
     role                = Column(String(255))
-    comment             = Column(String(500))
+    comment             = Column(String(500), nullable=True)
 
     # Relationship - Add passive_deletes=True
     site = relationship("KitsaSite", back_populates="claim_sites", passive_deletes=True)
