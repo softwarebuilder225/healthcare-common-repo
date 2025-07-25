@@ -2,9 +2,15 @@ from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey,
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from datetime import datetime, timezone
+import enum
 
 from common.sqlalchemy_models.base_class import Base
 
+class ClaimSiteStatus(enum.Enum):
+    NEW_REQUEST = "new_request"
+    IN_REVIEW   = "in_review"
+    VERIFIED    = "verified"
+    REJECTED    = "rejected"
 
 class ClaimSite(Base):
     __tablename__ = 'claim_sites'
@@ -22,6 +28,7 @@ class ClaimSite(Base):
     role                = Column(String(255))
     comment             = Column(String(500), nullable=True)
 
+    status              = Column(Enum(ClaimSiteStatus, schema='sites'), nullable=False, default=ClaimSiteStatus.NEW_REQUEST)
     tags                = Column(ARRAY(String), server_default='{}')
     notes               = Column(Text)
 
