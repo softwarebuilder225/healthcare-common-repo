@@ -19,6 +19,8 @@ class Conversation(Base):
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id"), nullable=False)
     section_id                  = Column(BigInteger, ForeignKey("protocol.protocol_sections.id"), nullable=False)
+    user_id                     = Column(BigInteger, nullable=False)
+
     title                       = Column(String(255))
     status                      = Column(Enum(ConversationStatus, values_callable=lambda x: [e.value for e in x], schema="protocol"), default='active')
 
@@ -72,8 +74,9 @@ class ConversationSummary(Base):
     important_facts             = Column(JSONB, default=list)
     user_preferences            = Column(JSONB, default=dict)
 
-    start_message_id            = Column(SQLAlchemyUUID(as_uuid=True), nullable=False)
-    end_message_id              = Column(SQLAlchemyUUID(as_uuid=True), nullable=False)
+    start_message_id            = Column(BigInteger, ForeignKey('protocol.conversation_messages.id'), nullable=False)
+    end_message_id              = Column(BigInteger, ForeignKey('protocol.conversation_messages.id'), nullable=False)
+
     message_count               = Column(Integer, nullable=False)
     token_count                 = Column(Integer, nullable=False)
     version                     = Column(Integer, default=1)

@@ -27,7 +27,7 @@ class ProtocolSections(Base):
     
     id              = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id     = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
-    section_type    = Column(Enum(SectionType, schema='protocol'), nullable=False)
+    section_type    = Column(Enum(SectionType, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
     section_number  = Column(String(50), nullable=False)  # e.g., "1.1", "2.3.1"
     title           = Column(String(255), nullable=False)
 
@@ -51,9 +51,9 @@ class ProtocolSectionInfo(Base):
     __tablename__ = "protocol_sections_info"
     __table_args__ = {'schema': 'protocol'}
     
-    id = Column(SQLAlchemyUUID(as_uuid=True), primary_key=True, default=uuid4)
-    protocol_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("protocol.my_protocols.id"), nullable=False)
-    section_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("protocol.protocol_sections.id"))
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
+    protocol_id     = Column(BigInteger, ForeignKey("protocol.my_protocols.id"), nullable=False)
+    section_id      = Column(BigInteger, ForeignKey("protocol.protocol_sections.id"))
 
     info_type = Column(String(50), nullable=False)  # e.g., "background", "rationale", "documentation"
     info_content = Column(Text)
