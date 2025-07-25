@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum, func
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from datetime import datetime, timezone
@@ -31,6 +31,9 @@ class ClaimSite(Base):
     status              = Column(Enum(ClaimSiteStatus, schema='sites'), nullable=False, default=ClaimSiteStatus.NEW_REQUEST)
     tags                = Column(ARRAY(String), server_default='{}')
     notes               = Column(Text)
+
+    created_at          = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at          = Column(DateTime(timezone=True), onupdate=func.now())
 
     # Relationship - Add passive_deletes=True
     site = relationship("KitsaSite", back_populates="claim_sites", passive_deletes=True)
