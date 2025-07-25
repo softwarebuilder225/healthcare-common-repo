@@ -22,6 +22,9 @@ class ClaimSite(Base):
     role                = Column(String(255))
     comment             = Column(String(500), nullable=True)
 
+    tags                = Column(ARRAY(String), server_default='{}')
+    notes               = Column(Text)
+
     # Relationship - Add passive_deletes=True
     site = relationship("KitsaSite", back_populates="claim_sites", passive_deletes=True)
 
