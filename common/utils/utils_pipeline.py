@@ -1,0 +1,317 @@
+import os
+import logging
+import traceback
+
+from datetime import datetime, timezone
+from typing import Any, Dict, Optional, Tuple, List
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from common.utils.config_settings import get_settings
+from common.utils.utils_email import send_email
+from common.sqlalchemy_models.operations.pipelines import (
+    PipelineRunStatus, PipelineStageStatus,
+    KitsaOperationsPipelineDefinition, KitsaOperationsPipelineStageDefinition, KitsaOperationsPipelineRun, KitsaOperationsPipelineRunDetail
+)
+
+
+logger = logging.getLogger(__name__)
+
+
+class PipeLineBase:
+    """ This class will be used as the base class of all the process for downloading, loading and so on
+        need to implement the process method to perform and call run() method, which will do the followings automatically
+            - status update when an exception occured. handle_exception method can be overwritten to customize the action
+            - status update when the process is done. handle_success method can be overwritten to customize the action
+
+        Usage example:
+        class MyAwesomePipeline(PipeLineBase):
+            pipeline_name = 'awesome'
+            stage = 'initialize'
+
+            async def process(self, session: AsyncSession) -> Dict[str, int]:
+                return await do_anything_you_want_here()
+
+        pipeline = MyAwesomePipeline(event, run_id, run_detail_id)
+        await pipeline.run(session)
+    """
+
+    project_name    : str
+    stage           : str
+
+    pipeline_name   : str
+    stage_name      : str
+    env_region      : str
+
+    is_local        : bool
+
+    event           : Dict[str, Any]
+    payload         : Dict[str, Any]
+
+    run_id          : int
+    run_detail_id   : int
+
+    def __init__(self, event: Dict[str, Any], run_id: int, run_detail_id: int):
+        """Initialize the pipeline base with session and event details.
+        Args:
+            event (Dict[str, Any]): The event data containing pipeline and stage details.
+            run_id (Optional[int]): The ID of the pipeline run, if available.
+            run_detail_id (Optional[int]): The ID of the pipeline run detail, if available.
+        """
+
+        self.event = event
+
+        self.project_name   = event['project_name']
+        self.stage          = event['stage']
+
+        self.is_local   = self.event.get('is_local', False)
+        self.payload    = self.event.get('payload') or {}
+        self.env_region = self.event.get('env_region')
+
+        if not self.pipeline_name:
+            raise Exception('pipeline_name should be specified in class level.')
+
+        if not self.stage_name:
+            raise Exception('stage_name should be specified in class level.')
+
+        self.run_id         = run_id
+        self.run_detail_id  = run_detail_id
+        self.dry_run        = self.event.get('dry_run', False)
+
+    async def validate(self, session: AsyncSession) -> bool:
+        """This method validates the pipeline name and stage name based inside the database.
+        """
+        stmt = select(KitsaOperationsPipelineStageDefinition).where(
+            KitsaOperationsPipelineStageDefinition.pipeline_id == self.pipeline_name,
+            KitsaOperationsPipelineStageDefinition.stage_id == self.stage_name
+        ).first()
+        result = await session.execute(stmt)
+        return result.scalar() is not None
+
+    async def process(self, session: AsyncSession) -> Dict[str, int]:
+        """This method should return the result details being shown in frontend.
+            key, value will be displayed in frontend.
+        """
+        raise NotImplementedError('You should implement the process method.')
+    
+    async def update_status(self, session: AsyncSession, current_status: str = None, others: Dict[str, Any] = {}, increase_run_count: bool = False, auto_commit: bool = True):
+        """Update the status of the pipeline run in the database.
+        Args:
+            session (AsyncSession): need to pass whenever it's called prevent the connection from closing
+            current_status (str): The current status of the pipeline run.
+            others (Dict[str, Any]): Additional fields to update in the pipeline run.
+            auto_commit (bool): Whether to commit the changes automatically.
+        """
+        record = await session.get(KitsaOperationsPipelineRunDetail, self.run_detail_id)
+        if record is None:
+            raise Exception(f"Pipeline run detail with ID {self.run_detail_id} not found.")
+
+        now = datetime.now(tz=None)
+
+        # Prepare base values for insert/update
+        base_values = {
+            'updated_by'    : None,
+            'updated_at'    : now
+        }
+
+        if current_status:
+            base_values['stage_status'] = current_status
+
+        if others:
+            base_values.update(others)
+
+        for key, value in base_values.items():
+            setattr(record, key, value)
+
+        if increase_run_count:
+            record.run_count += 1
+
+        if auto_commit:
+            await session.commit()
+
+    async def handle_exception(self, session: AsyncSession, ex: Exception):
+        logger.error(f"Failed to process with exception: {ex}")
+        traceback.print_exc()
+        return await self.update_status(
+            session, current_status=PipelineStageStatus.FAILED.value,
+            others={'details': {'message': str(ex)}}
+        )
+
+    async def handle_sucess(self, session: AsyncSession, result: Dict[str, int]):
+        details = dict([(key, value) for key, value in result.items() if isinstance(value, (str, int))])
+        await self.update_status(
+            session,
+            current_status=PipelineStageStatus.COMPLETED.value,
+            others={'details': details, 'completed_at': datetime.now(timezone.utc)}
+        )
+
+    async def run(self, session: AsyncSession) -> Tuple[bool, Optional[Exception]]:
+        await self.update_status(
+            session,
+            current_status=PipelineStageStatus.RUNNING.value,
+            others={
+                'started_at': datetime.now(timezone.utc)
+            },
+            increase_run_count=True)
+
+        try:
+            result = await self.process(session)
+            await self.handle_sucess(session, result)
+            return True, None
+        except Exception as ex:
+            await session.rollback()
+            await self.handle_exception(session, ex)
+            return False, ex
+        
+    @classmethod
+    def send_notification_email(cls, body_text: str, body_html: str):
+        settings = get_settings()
+        subject = f'{cls.pipeline_name} Pipeline Notification' \
+            if settings.STAGE == 'prd' else f'{cls.pipeline_name} Pipeline Notification - {settings.STAGE}'
+        recipients = os.getenv('RECIPIENTS', 'monitor@kitsa.ai').split(',')
+
+        if os.getenv('DRYRUN', 'false').lower() == 'true':
+            logger.info(f'DRYRUN: Would send email to {recipients} with subject "{subject}"')
+            logger.debug(f'Email body (text): {body_text}')
+            logger.debug(f'Email body (html): {body_html}')
+            return True
+        else:
+            return send_email(recipients, subject, body_text=body_text, body_html=body_html)
+
+    @staticmethod
+    async def get_pipeline_definition(session: AsyncSession, pipeline_id: str) -> Optional[KitsaOperationsPipelineDefinition]:
+        """Fetch the pipeline definition by name, including its stage definitions."""
+        stmt = (
+            select(KitsaOperationsPipelineDefinition)
+            .options(selectinload(KitsaOperationsPipelineDefinition.stage_definitions))
+            .where(KitsaOperationsPipelineDefinition.pipeline_id == pipeline_id)
+        )
+        result = await session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    @classmethod
+    async def initialize_pipeline(
+        cls, session: AsyncSession, pipeline_id: str, operations: List[str], event: dict
+    ) -> Tuple[KitsaOperationsPipelineRun, List[KitsaOperationsPipelineRunDetail]]:
+        """Validate the pipeline parameters and return the pipeline definition and stage definitions."""
+
+        pipeline_definition = await cls.get_pipeline_definition(session, pipeline_id)
+        pipeline_run_id = event.get('run_id')
+
+        if pipeline_definition is None:
+            body_text = f"Pipeline definition for {pipeline_id} not found."
+            body_html = f"<h4>Failed to run the Operations pipeline.</h4><p>{body_text}</p>"
+            cls.send_notification_email(body_text, body_html)
+            logger.error(f"Pipeline definition for {pipeline_id} not found.")
+            return None, None
+
+        payload = event.get('payload', {})
+
+        stage_definitions: List[KitsaOperationsPipelineStageDefinition] = pipeline_definition.stage_definitions
+
+        if 'all' in operations:
+            operations = [stage.stage_id for stage in stage_definitions]
+        else:
+            invalid_ops = [op for op in operations if op not in [stage.stage_id for stage in stage_definitions]]
+
+            if invalid_ops:
+                body_text = f"Invalid operation(s): {', '.join(invalid_ops)}"
+                body_html = f"<h4>Failed to run the Operations pipeline.</h4><p>{body_text}</p>"
+                cls.send_notification_email(body_text, body_html)
+                logger.error(body_text)
+                return None, None
+            else:
+                stage_definitions = [stage for stage in stage_definitions if stage.stage_id in operations]
+
+                # NOTE: Order stage_definitions by operations
+                stage_definitions.sort(key=lambda x: operations.index(x.stage_id))
+
+        pipeline_run_details = []
+
+        if pipeline_run_id is None:
+            # Create a new pipeline run entry
+            pipeline_run = KitsaOperationsPipelineRun(
+                pipeline_id=pipeline_id,
+                pipeline_name=pipeline_id,
+                status=PipelineRunStatus.INITIATED.value,
+                notify_on_failure=True,
+                notify_on_success=True,
+                run_config=payload,
+                run_count=0,
+                started_at=datetime.now(timezone.utc)
+            )
+            session.add(pipeline_run)
+            await session.commit()
+            pipeline_run_id = pipeline_run.id
+
+            for stage in stage_definitions:
+                stage_run_detail = KitsaOperationsPipelineRunDetail(
+                    run_id=pipeline_run.id,
+                    pipeline_stage_id=stage.id,
+                    pipeline_stage_key=stage.stage_id,
+                    pipeline_stage_name=stage.stage_name,
+                    stage_status=PipelineStageStatus.PENDING.value,
+                    stage_order=stage.display_order,
+                    stage_run_config=payload.get(stage.stage_id, {}),
+                    run_count=0,
+                    started_at=datetime.now(timezone.utc)
+                )
+                session.add(stage_run_detail)
+                pipeline_run_details.append(stage_run_detail)
+
+            await session.commit()
+        else:
+            pipeline_run_id = int(pipeline_run_id)
+            pipeline_run = await session.get(KitsaOperationsPipelineRun, pipeline_run_id)
+
+            if pipeline_run is None:
+                body_text = f"Pipeline run with ID {pipeline_run_id} not found."
+                body_html = f"<h4>Failed to run the Operations pipeline.</h4><p>{body_text}</p>"
+                cls.send_notification_email(body_text, body_html)
+                logger.error(f"Pipeline run with ID {pipeline_run_id} not found.")
+                return None, None
+
+            existing_run_details = await session.execute(
+                select(KitsaOperationsPipelineRunDetail)
+                .where(KitsaOperationsPipelineRunDetail.run_id == pipeline_run.id)
+            )
+            existing_run_details = existing_run_details.scalars().all()
+            existing_run_details_dictionary = {detail.pipeline_stage_key: detail for detail in existing_run_details}
+
+            new_operations = set(operations) - {detail.pipeline_stage_key for detail in existing_run_details}
+            for order, stage in enumerate(stage_definitions, start=1):
+                if stage.stage_id in new_operations:
+                    stage_run_detail = KitsaOperationsPipelineRunDetail(
+                        run_id=pipeline_run.id,
+                        pipeline_stage_id=stage.id,
+                        pipeline_stage_key=stage.stage_id,
+                        pipeline_stage_name=stage.stage_name,
+                        stage_status=PipelineStageStatus.PENDING.value,
+                        stage_order=order,
+                        stage_run_config=payload.get(stage.stage_id, {}),
+                        run_count=0,
+                        started_at=datetime.now(timezone.utc),
+                        updated_at=datetime.now(timezone.utc)
+                    )
+                    session.add(stage_run_detail)
+
+                    pipeline_run_details.append(stage_run_detail)
+                else:
+                    # Update existing run details if they are already present
+                    stage_run_detail = existing_run_details_dictionary.get(stage.stage_id)
+                    stage_run_detail.stage_status = PipelineStageStatus.PENDING.value
+                    stage_run_detail.stage_run_config = payload.get(stage.stage_id, {})
+                    stage_run_detail.stage_order = order
+                    stage_run_detail.updated_at = datetime.now(timezone.utc)
+
+                    pipeline_run_details.append(stage_run_detail)
+
+            pipeline_run.run_count += 1
+            pipeline_run.status = PipelineRunStatus.RUNNING.value
+            pipeline_run.updated_at = datetime.now(timezone.utc)
+
+            await session.commit()
+
+        return pipeline_run, pipeline_run_details
