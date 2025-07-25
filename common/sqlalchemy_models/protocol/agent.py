@@ -42,7 +42,7 @@ class AgentState(Base):
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     conversation_id             = Column(BigInteger, ForeignKey("protocol.conversations.id"), nullable=False)
-    section_type                = Column(Enum(SectionType, values_callable=lambda x: [e.value for e in x], schema="protocol"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey("protocol.protocol_sections.id"), nullable=False)
     gathered_information        = Column(JSONB)  # Current state of gathered info
     completeness_score          = Column(Integer)  # 0-100
     missing_elements            = Column(JSONB)  # Array of missing elements
