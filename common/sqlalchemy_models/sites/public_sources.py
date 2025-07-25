@@ -19,159 +19,169 @@ from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 
 from common.sqlalchemy_models.base_class import Base
 
-from common.sqlalchemy_models.sites.site import KitsaSite
-from common.sqlalchemy_models.sites.enums import PublicSourceType
+from common.sqlalchemy_models.base_class import Base
+from common.sqlalchemy_models.sites.enums import DataCollectionMethod, DataValueType, FormFieldType
 
 
 # -------------------------------------------------------------------------
-# Main Public Source Data Table
+# 1. CENTRALIZED ATTRIBUTE REGISTRY
+# -------------------------------------------------------------------------
+
+class DataAttribute(Base):
+    """
+    Centralized registry of all data attributes that can be collected from any source
+    This serves as the master catalog connecting all source tables
+    """
+    __tablename__  = 'data_attributes'
+    __table_args__ = {'schema': 'sites'}
+    
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    
+    # Core identification
+    attribute_key    = Column(String(100), nullable=False, unique=True)   # e.g., 'facility_type', 'phone_number'
+    attribute_name   = Column(String(200), nullable=False)                # e.g., 'Type of facility', 'Phone Number'
+    
+    # Categorization
+    category         = Column(String(100), nullable=False)                # e.g., 'Infrastructure', 'Contact', 'Business'
+    subcategory      = Column(String(100))                                # e.g., 'Facility Type', 'Address Details'  
+    
+    # Attribute characteristics
+    attribute_type   = Column(Enum(FormFieldType, schema='sites'), nullable=False) # SELECT, TEXT, BOOLEAN, etc.
+    data_value_type  = Column(Enum(DataValueType, schema='sites'), nullable=False) # For type casting                                   
+    
+    # System metadata
+    source_tables    = Column(ARRAY(String(100)))                        
+    is_active        = Column(Boolean, default=True)
+    
+    # Relationships
+    google_data      = relationship("SiteGoogleMapsData", back_populates="attribute")
+    ctgov_data       = relationship("SiteCtGovData", back_populates="attribute")
+    public_data      = relationship("SitePublicSourceData", back_populates="attribute")
+
+
+
+# -------------------------------------------------------------------------
+# 2. GOOGLE MAPS DATA MODEL
+# -------------------------------------------------------------------------
+
+class SiteGoogleMapsData(Base):
+    """
+    Google Maps source data with normalized structure
+    """
+    __tablename__  = 'site_google_maps_data'
+    __table_args__ = (
+        UniqueConstraint('site_id', 'attribute_id', name='uq_site_google_data'),
+        {'schema': 'sites'}
+    )
+    
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    
+    # Core relationships
+    site_id           = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+    attribute_id      = Column(BigInteger, ForeignKey('sites.data_attributes.id'), nullable=False)
+    
+    # Source information
+    source            = Column(String(512), nullable=False)                      # Google Maps API URL/endpoint
+    method            = Column(Enum(DataCollectionMethod, schema='sites'), nullable=False)  # API, SCRAPING, etc.
+    category          = Column(String(100), nullable=False)
+    subcategory       = Column(String(100))
+    
+    # Attribute and Value
+    value             = Column(Text)                                              # The actual value stored as TEXT
+    value_override    = Column(Text)                                              # User/admin override value
+    
+    # Collection metadata
+    source_record_id  = Column(String(255))                          # Google Place ID, etc.
+    
+    # Timestamps
+    source_updated_at = Column(DateTime)                             
+    
+    # Relationships
+    site              = relationship("KitsaSite", back_populates="google_maps_data")
+    attribute         = relationship("DataAttribute", back_populates="google_data")
+
+
+
+
+# -------------------------------------------------------------------------
+# 3. CTGOV DATA MODEL  
+# -------------------------------------------------------------------------
+
+
+class SiteCtGovData(Base):
+    """
+    ClinicalTrials.gov source data with normalized structure
+    """
+    __tablename__  = 'site_ctgov_data'
+    __table_args__ = (
+        UniqueConstraint('site_id', 'attribute_id', name='uq_site_ctgov_data'),
+        {'schema': 'sites'}
+    )
+    
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    
+    # Core relationships
+    site_id           = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+    attribute_id      = Column(BigInteger, ForeignKey('sites.data_attributes.id'), nullable=False)
+    
+    # Source information
+    source            = Column(String(512), nullable=False)                      
+    method            = Column(Enum(DataCollectionMethod, schema='sites'), nullable=False)  
+    category          = Column(String(100), nullable=False)
+    subcategory       = Column(String(100))
+    
+    # Attribute and Value              
+    value             = Column(Text)                                              
+    value_override    = Column(Text)                                     
+    
+    # Collection metadata
+    source_record_id  = Column(String(255))                          
+    
+    # Timestamps
+    source_updated_at = Column(DateTime)                             
+    
+    # Relationships
+    site              = relationship("KitsaSite", back_populates="ctgov_data")
+    attribute         = relationship("DataAttribute", back_populates="ctgov_data")
+
+
+
+# -------------------------------------------------------------------------
+# 4. PUBLIC SOURCE DATA MODEL
 # -------------------------------------------------------------------------
 
 class SitePublicSourceData(Base):
     """
-    Main table for storing public source data linked to sites
+    Other public sources (NPI Registry, State databases, etc.) with normalized structure
     """
-    __tablename__ = 'site_public_source_data'
+    __tablename__  = 'site_public_source_data'
     __table_args__ = (
-        UniqueConstraint('site_id', name='uq_site_public_source_data'),
+        UniqueConstraint('site_id', 'attribute_id', name='uq_site_public_data'),
         {'schema': 'sites'}
     )
-    id       = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id  = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
-
-    # Source specific fields
-    primary_source = Column(Enum(PublicSourceType, schema='sites'), nullable=False)
-    source_id      = Column(String(255), nullable=False)
-    source_url     = Column(String(512))
-
-
-    # Basic fields 
-    name            = Column(String(255), nullable=False)
-    phone_number    = Column(String(255))
-    website         = Column(String(512))
-    business_status = Column(String(255))
-    verified        = Column(Boolean, default=False)
-
-    # Primary Address fields
-    latitude       = Column(Numeric(10, 6))
-    longitude      = Column(Numeric(10, 6))
-    full_address   = Column(String(512))
-    street_address = Column(String(255))
-    city           = Column(String(100))
-    state          = Column(String(100))
-    zipcode        = Column(String(20))
-    country        = Column(String(100))
-
-    # Business Related Fields
-    primary_type = Column(String(100))  # Medical clinic, Hospital, etc.
-    subtypes     = Column(ARRAY(String(100))) # Nephrologist, Oncologist, etc.
-    summary      = Column(Text)
     
-    thumbnail_url = Column(String(512))
-    other_images  = Column(ARRAY(String(512)))
-    review_count  = Column(Integer)
-    rating        = Column(Numeric(3, 2))
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
     
-    wheelchair_accessible_entrance    = Column(Boolean)
-    wheelchair_accessible_parking_lot = Column(Boolean)
-    wheelchair_accessible_restroom    = Column(Boolean)
-    has_restroom                      = Column(Boolean)
-
-    appointment_required              = Column(Boolean)
-    appointments_recommended          = Column(Boolean)
-
-    accepts_credit_cards              = Column(Boolean)
-    accepts_debit_cards               = Column(Boolean)
-    accepts_nfc_mobile_payments       = Column(Boolean)
+    # Core relationships
+    site_id           = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+    attribute_id      = Column(BigInteger, ForeignKey('sites.data_attributes.id'), nullable=False)
     
-    has_parking_lot                   = Column(Boolean)
+    # Source information
+    source            = Column(String(512), nullable=False)                      
+    method            = Column(Enum(DataCollectionMethod, schema='sites'), nullable=False)
+    category          = Column(String(100), nullable=False)
+    subcategory       = Column(String(100))
     
-    # NPI specific fields - Authorized Official
-    authorized_official_first_name = Column(String(100))
-    authorized_official_last_name  = Column(String(100))
-    authorized_official_title      = Column(String(100))
-    authorized_official_telephone  = Column(String(20))
+    # Attribute and Value
+    value             = Column(Text)                                              
+    value_override    = Column(Text)                                     
     
-    # NPI specific fields - Primary Specialty
-    primary_taxonomy_code = Column(String(12))
-    primary_taxonomy_desc = Column(String(255))
+    # Collection metadata
+    source_record_id  = Column(String(255))                          
     
-    # NPI specific fields - Other Names
-    other_names     = Column(String(255))
-    other_name_type = Column(String(255))
+    # Timestamps
+    source_updated_at = Column(DateTime)                            
     
-    # Data quality and metadata
-    last_updated_source = Column(DateTime)
-
     # Relationships
-    site          = relationship("KitsaSite", back_populates="public_source_data")
-    npi_addresses = relationship("SitePublicSourceNPIAddress", back_populates="public_source_data", cascade="all, delete-orphan")
-    working_hours = relationship("SitePublicSourceWorkingHours", back_populates="public_source_data", cascade="all, delete-orphan")
-
-
-
-# -------------------------------------------------------------------------
-# Working Hours Table
-# -------------------------------------------------------------------------
-
-
-class SitePublicSourceWorkingHours(Base):
-    """
-    Working hours for public source data (from Google Maps)
-    """
-    __tablename__ = 'site_public_source_working_hours'
-    __table_args__ = (
-        UniqueConstraint('public_source_data_id', 'day_of_week', name='uq_working_hours_day'),
-        {'schema': 'sites'}
-    )
-    
-    id                     = Column(BigInteger, primary_key=True, autoincrement=True)
-    public_source_data_id  = Column(BigInteger, ForeignKey('sites.site_public_source_data.id', ondelete='CASCADE'), nullable=False)
-    
-    # Day and hours
-    day_of_week = Column(String(10), nullable=False)  # monday, tuesday, wednesday, etc.
-    is_closed   = Column(Boolean, default=False)      # True if closed on this day
-    open_time   = Column(String(10))                  # e.g., "9:00 AM"
-    close_time  = Column(String(10))                  # e.g., "5:00 PM"
-    
-    # For places with multiple time slots per day (e.g., lunch break)
-    additional_hours = Column(JSONB)  # [{"open": "1:00 PM", "close": "5:00 PM"}]
-    
-    # Relationship
-    public_source_data = relationship("SitePublicSourceData", back_populates="working_hours")
-
-
-
-
-# -------------------------------------------------------------------------
-# Separate NPI Address Table
-# -------------------------------------------------------------------------
-
-class SitePublicSourceNPIAddress(Base):
-    """
-    NPI provider addresses (separate from Google Maps address)
-    """
-    __tablename__ = 'site_public_source_npi_addresses'
-    __table_args__ = {'schema': 'sites'}
-    
-    id                     = Column(BigInteger, primary_key=True, autoincrement=True)
-    public_source_data_id  = Column(BigInteger, ForeignKey('sites.site_public_source_data.id', ondelete='CASCADE'), nullable=False)
-    
-    # Address details
-    address_purpose = Column(String(20), nullable=False)   # LOCATION or MAILING
-    address_1       = Column(String(255), nullable=False)
-    address_2       = Column(String(255))
-    city            = Column(String(100), nullable=False)
-    state           = Column(String(100))
-    postal_code     = Column(String(20))
-    country_name    = Column(String(100))
-    
-    # Contact information
-    telephone_number = Column(String(20))
-    fax_number       = Column(String(20))
-    
-    # Relationship
-    public_source_data = relationship("SitePublicSourceData", back_populates="npi_addresses")
-
-
-
+    site              = relationship("KitsaSite", back_populates="public_source_data")
+    attribute         = relationship("DataAttribute", back_populates="public_data")

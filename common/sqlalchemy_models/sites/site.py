@@ -15,7 +15,7 @@ from common.sqlalchemy_models.sites.enums   import OrganizationType, DataSource,
 from common.sqlalchemy_models.sites.forms   import SiteSubmittedForm
 from common.sqlalchemy_models.sites.metrics import SiteStatistics, SiteMetricValue, SiteStatisticsSnapshot, SiteComplianceRecord
 from common.sqlalchemy_models.sites.helpers import SiteConditions, SiteSponsors, FeaturedSite
-from common.sqlalchemy_models.sites.public_sources import SitePublicSourceData
+from common.sqlalchemy_models.sites.public_sources import SitePublicSourceData, SiteGoogleMapsData, SiteCtGovData
 
 
 class KitsaSite(Base):
@@ -68,6 +68,8 @@ class KitsaSite(Base):
 
     # Public Sources
     public_source_data      = relationship("SitePublicSourceData", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    google_maps_data        = relationship("SiteGoogleMapsData", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    ctgov_data              = relationship("SiteCtGovData", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
     
     @classmethod
     def generate_kitsa_id(cls):
