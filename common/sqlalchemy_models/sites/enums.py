@@ -99,8 +99,24 @@ class MetricCategory(enum.Enum):
     FINANCIAL = "financial"       
     OTHER = "other"           
 
-class PublicSourceType(enum.Enum):
-    """Types of public data sources"""
-    GOOGLE_MAPS = "google_maps"
-    NPI_REGISTRY = "npi_registry"
-    COMBINED  = "combined"
+class DataCollectionMethod(enum.Enum):
+    """Methods of collecting data from public sources"""
+    API        = "api"
+    SCRAPING   = "scraping" 
+    PURCHASED  = "purchased"
+    MANUAL     = "manual"
+    IMPORT     = "import"
+    WEBHOOK    = "webhook"
+
+class DataValueType(enum.Enum):
+    """Data types for stored values (for casting)"""
+    TEXT     = "text"
+    NUMBER   = "number"
+    BOOLEAN  = "boolean"
+    DATE     = "date"
+    DATETIME = "datetime"
+    ARRAY    = "array"
+    JSON     = "json"
+    EMAIL    = "email"
+    PHONE    = "phone"
+    URL      = "url"
