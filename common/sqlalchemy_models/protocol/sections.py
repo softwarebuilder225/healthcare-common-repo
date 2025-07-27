@@ -55,9 +55,9 @@ class ProtocolSectionInfo(Base):
     protocol_id     = Column(BigInteger, ForeignKey("protocol.my_protocols.id"), nullable=False)
     section_id      = Column(BigInteger, ForeignKey("protocol.protocol_sections.id"))
 
-    info_type = Column(String(50), nullable=False)  # e.g., "background", "rationale", "documentation"
-    info_content = Column(Text)
-    info_metadata = Column(JSONB)
+    info_type               = Column(String(50), nullable=False)  # e.g., "background", "rationale", "documentation"
+    info_content            = Column(Text)
+    info_metadata           = Column(JSONB)
 
     
     # Relationships
