@@ -11,7 +11,6 @@ from common.sqlalchemy_models.base_class import Base
 class LayerList(Base):
     __tablename__ = '_layer_list'
     __table_args__ = (
-        UniqueConstraint('layer_id', name='uq_layer_list'),
         {'schema': 'map_layers'}
     )
 
