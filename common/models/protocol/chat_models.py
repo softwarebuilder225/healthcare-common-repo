@@ -67,6 +67,7 @@ class ConversationResponse(BaseModel):
     knowledge_items_referenced: List[str] = []  # IDs of knowledge items used
 
 
+
 class ConversationSummaryResponse(BaseModel):
     summary_type: str
     content: str
