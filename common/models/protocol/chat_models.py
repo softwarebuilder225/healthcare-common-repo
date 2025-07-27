@@ -47,6 +47,7 @@ class SendMessageForm(BaseModel):
     conversation_id: int
     message: str
     model_id: int
+    section_id: int
     section_type: str
     additional_metadata: Optional[Dict[str, Any]] = {}
 
