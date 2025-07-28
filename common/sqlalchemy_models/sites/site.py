@@ -15,7 +15,7 @@ from common.sqlalchemy_models.sites.enums   import OrganizationType, DataSource,
 from common.sqlalchemy_models.sites.forms                   import SiteSubmittedForm
 from common.sqlalchemy_models.sites.metrics                 import SiteStatistics, SiteMetricValue, SiteStatisticsSnapshot, SiteComplianceRecord
 from common.sqlalchemy_models.sites.helpers                 import SiteConditions, SiteSponsors, FeaturedSite
-from common.sqlalchemy_models.manage.claim_register_site    import ClaimRegisterSiteRequest
+from common.sqlalchemy_models.manage.claim_register_site    import ClaimSiteRequest
 
 
 class KitsaSite(Base):
@@ -67,7 +67,7 @@ class KitsaSite(Base):
     featured_listings       = relationship("FeaturedSite", back_populates="site", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
 
     # Claim Sites
-    claim_register_site     = relationship("ClaimRegisterSiteRequest", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    claim_site              = relationship("ClaimSiteRequest", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
 
     @classmethod
     def generate_kitsa_id(cls):
