@@ -107,13 +107,14 @@ class EmailService:
             logger.error(f"Error sending email: {e}")
             raise
 
-    def send_verification_email(self, email: str, token: str) -> Dict[str, Any]:
+    def send_verification_email(self, email: str, token: str, required_password_set: bool = False) -> Dict[str, Any]:
         """
         Send a verification email with a verification link
         
         Args:
             email: Recipient email address
             token: Verification token
+            required_password_set: Flag to indicate if a password setting is required (default: False)
             
         Returns:
             SES response object
@@ -126,6 +127,8 @@ class EmailService:
         encoded_email = urllib.parse.quote(email)
         encoded_token = urllib.parse.quote(token)
         verification_url = f"{self.frontend_url}/auth/verify-email?email={encoded_email}&token={encoded_token}"
+        if required_password_set:
+            verification_url += "&required_password_set=true"
         
         subject = "Verify your email address for Kitsa"
         

@@ -268,7 +268,7 @@ async def create_verification_token(
     return db_token
 
 
-async def verify_email_create_user(db: AsyncSession, email: str, token: str) -> Optional[User]:
+async def verify_email_create_user(db: AsyncSession, email: str, token: str, password: str = None) -> Optional[User]:
     normalized_email = normalize_email(email)
     logger.info(f"Verifying email for {normalized_email} with token {token}")
 
@@ -297,7 +297,7 @@ async def verify_email_create_user(db: AsyncSession, email: str, token: str) -> 
     user = await create_user(
         db=db,
         email=normalized_email,
-        password=user_data.get("password"),
+        password=user_data.get("password") or password,  # Use provided password or from user_data
         name=user_data.get("name"),
         is_email_verified=True  # Set this to True since we're verifying the email
     )
