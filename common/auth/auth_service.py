@@ -1,5 +1,6 @@
 # app/auth/auth_service.py
 import logging
+import re
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import and_, delete
@@ -7,12 +8,73 @@ from sqlalchemy.future import select
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
+from fastapi import HTTPException, status
 
 from common.sqlalchemy_models.user.org import Organization, OrganizationMember, OrgType, OrganizationRoleType
 from common.sqlalchemy_models.user.user import User, Account, Session as UserSession, VerificationToken, OAuthState
 from common.utils.utils_email import normalize_email
 
 logger = logging.getLogger(__name__)
+
+# Password validation constants
+PASSWORD_MIN_LENGTH = 8
+PASSWORD_MAX_LENGTH = 128
+UPPERCASE_REGEX = re.compile(r'[A-Z]')
+LOWERCASE_REGEX = re.compile(r'[a-z]')
+NUMBER_REGEX = re.compile(r'[0-9]')
+SPECIAL_CHAR_REGEX = re.compile(r'[!@#$%^&*(),.?":{}|<>]')
+
+
+def validate_password(password: str) -> None:
+    """
+    Validate password according to security requirements.
+    Raises HTTPException if password doesn't meet requirements.
+    
+    Args:
+        password: The password to validate
+        
+    Raises:
+        HTTPException: If password doesn't meet requirements
+    """
+    if not password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password is required"
+        )
+    
+    if len(password) < PASSWORD_MIN_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Password must be at least {PASSWORD_MIN_LENGTH} characters long"
+        )
+    
+    if len(password) > PASSWORD_MAX_LENGTH:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Password must not exceed {PASSWORD_MAX_LENGTH} characters"
+        )
+    
+    # Check for required character types
+    validation_errors = []
+    
+    if not UPPERCASE_REGEX.search(password):
+        validation_errors.append("at least one uppercase letter")
+    
+    if not LOWERCASE_REGEX.search(password):
+        validation_errors.append("at least one lowercase letter")
+    
+    if not NUMBER_REGEX.search(password):
+        validation_errors.append("at least one number")
+    
+    if not SPECIAL_CHAR_REGEX.search(password):
+        validation_errors.append("at least one special character (!@#$%^&*(),.?\":{}|<>)")
+    
+    if validation_errors:
+        error_message = f"Password must contain {', '.join(validation_errors)}"
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=error_message
+        )
 
 
 async def get_user_by_email(db: AsyncSession, email: str) -> Optional[User]:
