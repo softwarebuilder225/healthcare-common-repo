@@ -107,16 +107,3 @@ class DataCollectionMethod(enum.Enum):
     MANUAL     = "manual"
     IMPORT     = "import"
     WEBHOOK    = "webhook"
-
-class DataValueType(enum.Enum):
-    """Data types for stored values (for casting)"""
-    TEXT     = "text"
-    NUMBER   = "number"
-    BOOLEAN  = "boolean"
-    DATE     = "date"
-    DATETIME = "datetime"
-    ARRAY    = "array"
-    JSON     = "json"
-    EMAIL    = "email"
-    PHONE    = "phone"
-    URL      = "url"

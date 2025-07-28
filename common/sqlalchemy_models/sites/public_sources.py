@@ -20,43 +20,43 @@ from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from common.sqlalchemy_models.base_class import Base
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.sites.enums import DataCollectionMethod, DataValueType, FormFieldType
+from common.sqlalchemy_models.sites.enums import DataCollectionMethod, FormFieldType
 
 
 # -------------------------------------------------------------------------
-# 1. CENTRALIZED ATTRIBUTE REGISTRY
+# 1. CENTRALIZED QUESTION REGISTRY
 # -------------------------------------------------------------------------
 
-class DataAttribute(Base):
+class QuestionRegistry(Base): 
     """
     Centralized registry of all data attributes that can be collected from any source
     This serves as the master catalog connecting all source tables
     """
-    __tablename__  = 'data_attributes'
+    __tablename__  = 'questions_registry'
     __table_args__ = {'schema': 'sites'}
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     
     # Core identification
-    attribute_key    = Column(String(100), nullable=False, unique=True)   # e.g., 'facility_type', 'phone_number'
-    attribute_name   = Column(String(200), nullable=False)                # e.g., 'Type of facility', 'Phone Number'
+    name    = Column(String(100), nullable=False, unique=True)   # e.g., 'facility_type', 'phone_number'
+    label   = Column(String(200), nullable=False)                # e.g., 'Type of facility', 'Phone Number'
     
     # Categorization
     category         = Column(String(100), nullable=False)                # e.g., 'Infrastructure', 'Contact', 'Business'
     subcategory      = Column(String(100))                                # e.g., 'Facility Type', 'Address Details'  
     
     # Attribute characteristics
-    attribute_type   = Column(Enum(FormFieldType, schema='sites'), nullable=False) # SELECT, TEXT, BOOLEAN, etc.
-    data_value_type  = Column(Enum(DataValueType, schema='sites'), nullable=False) # For type casting                                   
+    form_type      = Column(Enum(FormFieldType, schema='sites'), nullable=False)
+    answer_type    = Column(Enum(FormFieldType, schema='sites'), nullable=False) # For type casting                                   
     
     # System metadata
     source_tables    = Column(ARRAY(String(100)))                        
     is_active        = Column(Boolean, default=True)
     
     # Relationships
-    google_data      = relationship("SiteGoogleMapsData", back_populates="attribute")
-    ctgov_data       = relationship("SiteCtGovData", back_populates="attribute")
-    public_data      = relationship("SitePublicSourceData", back_populates="attribute")
+    google_data      = relationship("SiteGoogleMapsData", back_populates="questions")
+    ctgov_data       = relationship("SiteCtGovData", back_populates="questions")
+    public_data      = relationship("SitePublicSourceData", back_populates="questions")
 
 
 
@@ -70,7 +70,7 @@ class SiteGoogleMapsData(Base):
     """
     __tablename__  = 'site_google_maps_data'
     __table_args__ = (
-        UniqueConstraint('site_id', 'attribute_id', name='uq_site_google_data'),
+        UniqueConstraint('site_id', 'question_id', name='uq_site_google_data'),
         {'schema': 'sites'}
     )
     
@@ -78,7 +78,7 @@ class SiteGoogleMapsData(Base):
     
     # Core relationships
     site_id           = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
-    attribute_id      = Column(BigInteger, ForeignKey('sites.data_attributes.id'), nullable=False)
+    question_id      = Column(BigInteger, ForeignKey('sites.questions_registry.id'), nullable=False)
     
     # Source information
     source            = Column(String(512), nullable=False)                      # Google Maps API URL/endpoint
@@ -87,8 +87,9 @@ class SiteGoogleMapsData(Base):
     subcategory       = Column(String(100))
     
     # Attribute and Value
-    value             = Column(Text)                                              # The actual value stored as TEXT
-    value_override    = Column(Text)                                              # User/admin override value
+    answer             = Column(Text)                                              # The actual value stored as TEXT
+    answer_override    = Column(Text)
+    not_mapped         = Column(JSONB, default=False)
     
     # Collection metadata
     source_record_id  = Column(String(255))                          # Google Place ID, etc.
@@ -98,7 +99,7 @@ class SiteGoogleMapsData(Base):
     
     # Relationships
     site              = relationship("KitsaSite", back_populates="google_maps_data")
-    attribute         = relationship("DataAttribute", back_populates="google_data")
+    questions         = relationship("QuestionRegistry", back_populates="google_data")
 
 
 
@@ -114,7 +115,7 @@ class SiteCtGovData(Base):
     """
     __tablename__  = 'site_ctgov_data'
     __table_args__ = (
-        UniqueConstraint('site_id', 'attribute_id', name='uq_site_ctgov_data'),
+        UniqueConstraint('site_id', 'question_id', name='uq_site_ctgov_data'),
         {'schema': 'sites'}
     )
     
@@ -122,7 +123,7 @@ class SiteCtGovData(Base):
     
     # Core relationships
     site_id           = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
-    attribute_id      = Column(BigInteger, ForeignKey('sites.data_attributes.id'), nullable=False)
+    question_id       = Column(BigInteger, ForeignKey('sites.questions_registry.id'), nullable=False)
     
     # Source information
     source            = Column(String(512), nullable=False)                      
@@ -131,8 +132,9 @@ class SiteCtGovData(Base):
     subcategory       = Column(String(100))
     
     # Attribute and Value              
-    value             = Column(Text)                                              
-    value_override    = Column(Text)                                     
+    answer             = Column(Text)                                              
+    answer_override    = Column(Text)
+    not_mapped         = Column(JSONB, default=False)
     
     # Collection metadata
     source_record_id  = Column(String(255))                          
@@ -142,7 +144,7 @@ class SiteCtGovData(Base):
     
     # Relationships
     site              = relationship("KitsaSite", back_populates="ctgov_data")
-    attribute         = relationship("DataAttribute", back_populates="ctgov_data")
+    questions         = relationship("QuestionRegistry", back_populates="ctgov_data")
 
 
 
@@ -156,7 +158,7 @@ class SitePublicSourceData(Base):
     """
     __tablename__  = 'site_public_source_data'
     __table_args__ = (
-        UniqueConstraint('site_id', 'attribute_id', name='uq_site_public_data'),
+        UniqueConstraint('site_id', 'question_id', name='uq_site_public_data'),
         {'schema': 'sites'}
     )
     
@@ -164,7 +166,7 @@ class SitePublicSourceData(Base):
     
     # Core relationships
     site_id           = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
-    attribute_id      = Column(BigInteger, ForeignKey('sites.data_attributes.id'), nullable=False)
+    question_id       = Column(BigInteger, ForeignKey('sites.questions_registry.id'), nullable=False)
     
     # Source information
     source            = Column(String(512), nullable=False)                      
@@ -173,8 +175,9 @@ class SitePublicSourceData(Base):
     subcategory       = Column(String(100))
     
     # Attribute and Value
-    value             = Column(Text)                                              
-    value_override    = Column(Text)                                     
+    answer             = Column(Text)                                              
+    answer_override    = Column(Text)
+    not_mapped         = Column(JSONB, default=False)
     
     # Collection metadata
     source_record_id  = Column(String(255))                          
@@ -184,4 +187,4 @@ class SitePublicSourceData(Base):
     
     # Relationships
     site              = relationship("KitsaSite", back_populates="public_source_data")
-    attribute         = relationship("DataAttribute", back_populates="public_data")
+    questions         = relationship("QuestionRegistry", back_populates="public_data")
