@@ -46,17 +46,17 @@ class QuestionRegistry(Base):
     subcategory      = Column(String(100))                                # e.g., 'Facility Type', 'Address Details'  
     
     # Attribute characteristics
-    form_type      = Column(Enum(FormFieldType, schema='sites'), nullable=False)
-    answer_type    = Column(Enum(FormFieldType, schema='sites'), nullable=False) # For type casting                                   
+    form_type      = Column(Enum(FormFieldType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False)
+    answer_type    = Column(Enum(FormFieldType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False) # For type casting                                   
     
     # System metadata
     source_tables    = Column(ARRAY(String(100)))                        
     is_active        = Column(Boolean, default=True)
     
     # Relationships
-    google_data      = relationship("SiteGoogleMapsData", back_populates="questions")
-    ctgov_data       = relationship("SiteCtGovData", back_populates="questions")
-    public_data      = relationship("SitePublicSourceData", back_populates="questions")
+    google_data      = relationship("SiteGoogleMapsData", back_populates="questions", cascade="all, delete-orphan", passive_deletes=True)
+    ctgov_data       = relationship("SiteCtGovData", back_populates="questions", cascade="all, delete-orphan", passive_deletes=True)
+    public_data      = relationship("SitePublicSourceData", back_populates="questions", cascade="all, delete-orphan", passive_deletes=True)
 
 
 
@@ -78,18 +78,18 @@ class SiteGoogleMapsData(Base):
     
     # Core relationships
     site_id           = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
-    question_id      = Column(BigInteger, ForeignKey('sites.questions_registry.id'), nullable=False)
+    question_id      = Column(BigInteger, ForeignKey('sites.questions_registry.id', ondelete='CASCADE'), nullable=False)
     
     # Source information
     source            = Column(String(512), nullable=False)                      # Google Maps API URL/endpoint
-    method            = Column(Enum(DataCollectionMethod, schema='sites'), nullable=False)  # API, SCRAPING, etc.
+    method            = Column(Enum(DataCollectionMethod, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False)  # API, SCRAPING, etc.
     category          = Column(String(100), nullable=False)
     subcategory       = Column(String(100))
     
     # Attribute and Value
     answer             = Column(Text)                                              # The actual value stored as TEXT
     answer_override    = Column(Text)
-    not_mapped         = Column(JSONB, default=False)
+    not_mapped         = Column(JSONB, default={})
     
     # Collection metadata
     source_record_id  = Column(String(255))                          # Google Place ID, etc.
@@ -127,7 +127,7 @@ class SiteCtGovData(Base):
     
     # Source information
     source            = Column(String(512), nullable=False)                      
-    method            = Column(Enum(DataCollectionMethod, schema='sites'), nullable=False)  
+    method            = Column(Enum(DataCollectionMethod, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False)  
     category          = Column(String(100), nullable=False)
     subcategory       = Column(String(100))
     
@@ -170,7 +170,7 @@ class SitePublicSourceData(Base):
     
     # Source information
     source            = Column(String(512), nullable=False)                      
-    method            = Column(Enum(DataCollectionMethod, schema='sites'), nullable=False)
+    method            = Column(Enum(DataCollectionMethod, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False)
     category          = Column(String(100), nullable=False)
     subcategory       = Column(String(100))
     
