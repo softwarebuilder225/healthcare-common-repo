@@ -122,10 +122,43 @@ class ApprovalAction(enum.Enum):
     REASSIGN            = "reassign"
 
 
+class WorkflowType(enum.Enum):
+    SECTION_APPROVAL    = "section_approval"
+    PROTOCOL_APPROVAL   = "protocol_approval"
+
+class WorkflowStageType(enum.Enum):
+    INITIAL_SUBMIT      = "initial_submit"
+    REVIEW              = "review" 
+    APPROVE             = "approve"
+
+class WorkflowStatus(enum.Enum):
+    NOT_STARTED         = "not_started"
+    IN_PROGRESS         = "in_progress"
+    PENDING_REVIEW      = "pending_review"
+    UNDER_REVIEW        = "under_review"
+    PENDING_APPROVAL    = "pending_approval" 
+    APPROVED            = "approved"
+    REJECTED            = "rejected"
+    COMPLETED           = "completed"
+
 class WorkflowAction(enum.Enum):
-    SUBMIT_FOR_REVIEW = "submit_for_review"
-    APPROVE           = "approve"
-    REQUEST_REVISION  = "request_revision"
-    REJECT            = "reject"
-    LOCK              = "lock"
-    UNLOCK            = "unlock"
+    START_WORKFLOW      = "start_workflow"
+    SUBMIT_FOR_REVIEW   = "submit_for_review"
+    APPROVE_AND_FORWARD = "approve_and_forward"
+    REJECT_AND_RETURN   = "reject_and_return"
+    REQUEST_CHANGES     = "request_changes"
+    FINALIZE            = "finalize"
+    LOCK_CONTENT        = "lock_content"
+    UNLOCK_CONTENT      = "unlock_content"
+
+class ContentLockStatus(enum.Enum):
+    UNLOCKED            = "unlocked"
+    LOCKED              = "locked"
+    SYSTEM_LOCKED       = "system_locked"
+
+class CommentType(enum.Enum):
+    GENERAL             = "general"
+    SUGGESTION          = "suggestion"
+    REQUIRED_CHANGE     = "required_change"
+    APPROVAL_NOTE       = "approval_note"
+
