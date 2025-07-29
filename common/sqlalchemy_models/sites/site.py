@@ -69,6 +69,8 @@ class KitsaSite(Base):
     # Claim Sites
     claim_site              = relationship("ClaimSiteRequest", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
 
+    organization_associations = relationship("OrganizationSiteAssociation", back_populates="site")
+
     @classmethod
     def generate_kitsa_id(cls):
         """Generate a unique KitsaID for a new site"""
@@ -406,3 +408,26 @@ class SiteOrganizationManagement(Base):
     # Relationships - changed from backref to back_populates
     site = relationship("KitsaSite", back_populates="managing_organizations")
     organization = relationship("SiteOrganization", back_populates="managed_sites")
+
+
+class OrganizationSiteAssociation(Base):
+    """Association model for Organization-Site relationships with additional metadata"""
+    __tablename__ = 'organization_site_association'
+    __table_args__ = (
+        UniqueConstraint('org_id', 'site_id', name='uq_organization_site_association'),
+        {'schema': 'sites'}
+    )
+    
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    org_id = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=False)
+    site_id = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+
+    # Base columns
+    created_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    created_by = Column(BigInteger, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default='now()', nullable=False)
+    updated_by = Column(BigInteger, nullable=True)
+    
+    # Relationships
+    organization = relationship("Organization", back_populates="site_associations")
+    site = relationship("KitsaSite", back_populates="organization_associations")
