@@ -50,3 +50,5 @@ class KnowledgeBaseDeps(BaseModel):
     pubmed_api_key: Optional[str] = None
     perplexity_api_key: Optional[str] = None
     openai_api_key: Optional[str] = None
+    user_id: int
+    protocol_id: int
