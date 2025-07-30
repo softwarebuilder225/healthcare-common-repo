@@ -37,16 +37,6 @@ class SiteStatus(enum.Enum):
     CLOSED = "closed"
 
 
-class SiteRelationshipType(enum.Enum):
-    PARENT = "parent"
-    SUBSIDIARY = "subsidiary"
-    AFFILIATE = "affiliate"
-    NETWORK_MEMBER = "network_member"
-    PARTNERSHIP = "partnership"
-    SMO_MANAGED = "smo_managed"  # Specifically for sites managed by an SMO
-    SMO_ENTITY = "smo_entity"    # For identifying the SMO itself
-
-
 class FormFieldType(enum.Enum):
     TEXT        = "text"
     TEXTAREA    = "textarea" 
