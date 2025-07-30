@@ -6,6 +6,10 @@ import enum
 
 from common.sqlalchemy_models.base_class import Base
 
+
+from common.sqlalchemy_models.sites.site import KitsaSite
+
+
 class RequestSiteStatus(enum.Enum):
     NEW_REQUEST = "new_request"
     IN_REVIEW   = "in_review"

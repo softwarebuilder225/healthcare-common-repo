@@ -15,7 +15,6 @@ from common.sqlalchemy_models.user.org                      import Organization
 from common.sqlalchemy_models.sites.forms                   import SiteSubmittedForm
 from common.sqlalchemy_models.sites.metrics                 import SiteStatistics, SiteMetricValue, SiteStatisticsSnapshot, SiteComplianceRecord
 from common.sqlalchemy_models.sites.helpers                 import SiteConditions, SiteSponsors, FeaturedSite
-from common.sqlalchemy_models.manage.claim_register_site    import ClaimSiteRequest
 
 
 class KitsaSite(Base):
