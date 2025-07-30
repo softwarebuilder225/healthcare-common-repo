@@ -9,8 +9,9 @@ from common.sqlalchemy_models.base_class import Base
 class RequestSiteStatus(enum.Enum):
     NEW_REQUEST = "new_request"
     IN_REVIEW   = "in_review"
-    VERIFIED    = "verified"
+    APPROVED    = "approved"
     REJECTED    = "rejected"
+
 
 class ClaimSiteRequest(Base):
     __tablename__ = 'claim_site_request'
@@ -46,10 +47,15 @@ class RegisterSiteRequest(Base):
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     site_name           = Column(String(255), nullable=False)
     site_address        = Column(String(255), nullable=False)
+    site_address2       = Column(String(255))
     site_city           = Column(String(255), nullable=False)
+    site_state          = Column(String(255), nullable=False)
     site_zip_code       = Column(String(255), nullable=False)
     site_country        = Column(String(255), nullable=False)
-    name                = Column(String(255), nullable=False)
+    site_latitude       = Column(Numeric(10, 6))
+    site_longitude      = Column(Numeric(10, 6))
+
+    contact_name        = Column(String(255), nullable=False)
     contact_email       = Column(String(255), nullable=False)
     contact_phone       = Column(String(255))
     role                = Column(String(255))
@@ -58,5 +64,3 @@ class RegisterSiteRequest(Base):
     status              = Column(Enum(RequestSiteStatus, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False, default=RequestSiteStatus.NEW_REQUEST)
     tags                = Column(ARRAY(String), server_default='{}')
     notes               = Column(Text)
-
-

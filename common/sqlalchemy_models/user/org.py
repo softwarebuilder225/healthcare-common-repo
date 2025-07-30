@@ -77,6 +77,8 @@ class Organization(Base):
     saved_site_groups       = relationship("OrgSavedSiteGroup", back_populates="organization")
     saved_site_tags         = relationship("OrgSavedSiteTag", back_populates="organization")
 
+    site_associations = relationship("OrganizationSiteAssociation", back_populates="organization")
+
 
 # New table for parent-child relationships between organizations
 class OrganizationRelationship(Base):
