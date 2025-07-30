@@ -50,35 +50,6 @@ class KnowledgeBaseOrig(Base):
     # agent_session = relationship("AIAgentSession")
     # embeddings = relationship("KnowledgeBaseEmbeddings", back_populates="knowledge_base", cascade="all, delete-orphan")
 
-class KnowledgeBaseAgentResults(Base):
-    __tablename__ = "knowledge_base_agent_results"
-    __table_args__ = (
-        UniqueConstraint("protocol_id", "url", "summary_id", name='uq_kb_agent_results'),
-        {'schema': 'protocol'}
-    )
-    
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id = Column(BigInteger, nullable=False)
-    title = Column(String(512), nullable=False)
-    url = Column(Text)
-    date = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-    summary_id = Column(BigInteger, ForeignKey('protocol.knowledge_base_agent_summaries.id', ondelete="CASCADE"), nullable=False)
-
-    
-    # Relationships
-    # knowledge_base = relationship("KnowledgeBase", back_populates="agent_results")
-class KnowledgeBaseAgentSummaries(Base):
-    __tablename__ = "knowledge_base_agent_summaries"
-    __table_args__ = (
-        UniqueConstraint("protocol_id", "summary", name='uq_kb_agent_summaries'),
-        {'schema': 'protocol'}
-    )
-    
-
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id = Column(BigInteger, nullable=False)
-    summary = Column(Text, nullable=False)
-
 
 class KnowledgeBase(Base):
     __tablename__ = "knowledge_bases"
@@ -169,3 +140,48 @@ class ResearchQuery(Base):
     execution_time_ms = Column(Integer)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     research_metadata = Column(JSONB)
+
+
+class KnowledgeBaseAgentResults(Base):
+    __tablename__ = "knowledge_base_agent_results"
+    __table_args__ = (
+        UniqueConstraint("protocol_id", "url", "summary_id", name='uq_kb_agent_results'),
+        {'schema': 'protocol'}
+    )
+    
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    protocol_id = Column(BigInteger, nullable=False)
+    title = Column(String(512), nullable=False)
+    url = Column(Text)
+    date = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    content = Column(Text,nullable=True)  # Full content if available
+    summary = Column(Text,nullable=True)
+    summary_id = Column(BigInteger, ForeignKey('protocol.knowledge_base_agent_summaries.id', ondelete="CASCADE"), nullable=False)
+
+    
+    # Relationships
+    # knowledge_base = relationship("KnowledgeBase", back_populates="agent_results")
+class KnowledgeBaseAgentSummaries(Base):
+    __tablename__ = "knowledge_base_agent_summaries"
+    __table_args__ = (
+        UniqueConstraint("protocol_id", "summary", name='uq_kb_agent_summaries'),
+        {'schema': 'protocol'}
+    )
+    
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    protocol_id = Column(BigInteger, nullable=False)
+    summary = Column(Text, nullable=False)
+
+
+class KnowledgeBaseContext(Base):
+    __tablename__ = "knowledge_base_context"
+    __table_args__ = (
+        UniqueConstraint('protocol_id', 'content_hash', name='uq_kb_context'),
+        {'schema': 'protocol'}
+    )
+    
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    protocol_id = Column(BigInteger, nullable=False)
+    content = Column(Text, nullable=False)
+    content_hash = Column(String(255), nullable=False)  
