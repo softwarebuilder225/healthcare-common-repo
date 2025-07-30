@@ -29,8 +29,8 @@ class GlobalCache:
     
     # Optimized database pool configuration for RDS Proxy
     DB_POOL_CONFIG = {
-        'pool_size': 100,          
-        'max_overflow': 50,       
+        'pool_size': 10,          
+        'max_overflow': 5,       
         'pool_timeout': 10,       
         'pool_recycle': 180,      
         'pool_pre_ping': True,    
