@@ -1,5 +1,6 @@
 from sqlalchemy import Column, String, Float, BigInteger, Integer, Boolean, UniqueConstraint , JSON, ForeignKey
 from geoalchemy2 import Geometry
+from sqlalchemy.dialects.postgresql import JSONB
 
 from common.sqlalchemy_models.base_class import Base
 
@@ -17,6 +18,9 @@ class LayerList(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     layer_id = Column(String, nullable=False)    # Actual DB table name
     name = Column(String, nullable=False)  # Human-readable name
+    map_properties = Column(JSONB, nullable = False, default = {})
+    is_active = Column(Boolean, nullable=False, default=True)
+    is_public = Column(Boolean, nullable=False, default=False)
     l1_id = Column(String(100))
     l1_name = Column(String(100))
     l1_v_value = Column(String(255))
@@ -29,8 +33,6 @@ class LayerList(Base):
     l3_name = Column(String(100))
     l3_v_value = Column(String(255))
     l3_v_label = Column(String(255))
-    is_active = Column(Boolean, nullable=False, default=True)
-    is_public = Column(Boolean, nullable=False, default=False)
 
 ##############################################################################
 # Organization Layer Access Data Model
