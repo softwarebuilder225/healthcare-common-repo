@@ -2,11 +2,7 @@
 from .user import User, Account, Session, VerificationToken, OAuthState, PasswordResetToken
 from .org import (
     Organization, 
-    OrganizationRelationship, 
     OrganizationMember, 
-    OrgSavedSiteGroup, 
-    OrgSavedSiteTag, 
-    OrgSavedSite,
     OrgType,
     OrganizationRoleType
 )
@@ -15,9 +11,8 @@ from .query import QueryFeedback
 
 __all__ = [
     'User', 'Account', 'Session', 'VerificationToken', 'OAuthState', 'PasswordResetToken',
-    'Organization', 'OrganizationRelationship', 'OrganizationMember', 
-    'OrgSavedSiteGroup', 'OrgSavedSiteTag', 'OrgSavedSite',
+    'Organization', 'OrganizationMember', 
     'OrgType', 'OrganizationRoleType',
-    'UserProfile', 'UserContact',
+    'UserProfile', 'UserContact', 'OrganizationSiteAssociation',
     'QueryFeedback'
 ]
