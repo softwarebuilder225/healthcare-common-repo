@@ -31,6 +31,7 @@ class LayerList(Base):
     l3_v_label = Column(String(255))
     is_active = Column(Boolean, nullable=False, default=True)
     is_public = Column(Boolean, nullable=False, default=False)
+    map_prop = Column(JSONB, nullable = False, default = {})
 
 ##############################################################################
 # Organization Layer Access Data Model
