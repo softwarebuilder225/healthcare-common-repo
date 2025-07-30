@@ -341,11 +341,9 @@ The Kitsa Team
         contact_phone = claim_data.get('contact_phone', 'N/A')
         role = claim_data.get('role', 'N/A')
         comment = claim_data.get('comment', 'N/A')
-        status = claim_data.get('status', 'N/A')
-        site_id = claim_data.get('site_id', 'N/A')
         
         # Create brief summary
-        summary = f"Site Claim Request - {name} requesting access to Site ID: {site_id}"
+        summary = f"Kitsa Site Claim Request - requesting access to Site - {name} "
         
         text_body = f"""
 Dear {name},
@@ -360,8 +358,6 @@ DETAILED INFORMATION:
 • Contact Email: {contact_email}
 • Contact Phone: {contact_phone}
 • Role: {role}
-• Status: {status}
-• Site ID: {site_id}
 
 COMMENT:
 {comment}
@@ -490,14 +486,6 @@ The Kitsa Team
                 <div class="detail-label">Role:</div>
                 <div class="detail-value">{role}</div>
             </div>
-            <div class="detail-row">
-                <div class="detail-label">Status:</div>
-                <div class="detail-value">{status}</div>
-            </div>
-            <div class="detail-row">
-                <div class="detail-label">Site ID:</div>
-                <div class="detail-value">{site_id}</div>
-            </div>
         </div>
         
         <div class="comment-box">
@@ -511,7 +499,239 @@ The Kitsa Team
             <p style="margin: 0; font-weight: bold; color: #0c5460;">Please allow Kitsa to verify this information and get back to you.</p>
         </div>
         
-        <p>If you have any questions or need to provide additional information, please don't hesitate to contact our support team.</p>
+        <p>If you have any questions or need to provide additional information, please don't hesitate to contact our support team at support@kitsa.com.</p>
+        
+        <p>Best regards,<br><strong>The Kitsa Team</strong></p>
+        
+        <div class="footer">
+            <p>This is an automated message. Please do not reply to this email.</p>
+        </div>
+    </div>
+</body>
+</html>
+        """
+        
+        return self.send_email(
+            to_addresses=[email],
+            subject=subject,
+            text_body=text_body,
+            html_body=html_body
+        )
+
+    def send_register_site_email(self, email: str, registration_data: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Send a site registration confirmation email with all registration details
+        
+        Args:
+            email: Recipient email address
+            registration_data: Dictionary containing site registration information
+            
+        Returns:
+            SES response object
+        """
+        
+        subject = "Your Kitsa Site Registration Request - Confirmation"
+        
+        # Extract registration details
+        contact_name = registration_data.get('contact_name', 'N/A')
+        site_name = registration_data.get('site_name', 'N/A')
+        site_address = registration_data.get('site_address', 'N/A')
+        site_address2 = registration_data.get('site_address2', '')
+        site_city = registration_data.get('site_city', 'N/A')
+        site_state = registration_data.get('site_state', 'N/A')
+        site_zip_code = registration_data.get('site_zip_code', 'N/A')
+        site_country = registration_data.get('site_country', 'N/A')
+        contact_email = registration_data.get('contact_email', 'N/A')
+        contact_phone = registration_data.get('contact_phone', 'N/A')
+        role = registration_data.get('role', 'N/A')
+        comment = registration_data.get('comment', 'N/A')
+        
+        # Create full address
+        full_address = site_address
+        if site_address2:
+            full_address += f", {site_address2}"
+        full_address += f", {site_city}, {site_state} {site_zip_code}, {site_country}"
+        
+        # Create brief summary
+        summary = f"Site Registration Request - {site_name} at {full_address}"
+        
+        text_body = f"""
+Dear {contact_name},
+
+Thank you for submitting your site registration request to Kitsa. We have received your application and it is currently under review.
+
+REGISTRATION REQUEST SUMMARY:
+{summary}
+
+
+SITE INFORMATION:
+• Site Name: {site_name}
+• Address: {full_address}
+
+CONTACT INFORMATION:
+• Contact Name: {contact_name}
+• Contact Email: {contact_email}
+• Contact Phone: {contact_phone}
+• Role: {role}
+
+COMMENT:
+{comment}
+
+NEXT STEPS:
+Our team will review your registration request and verify the provided information.
+
+If you have any questions or need to provide additional information, please reach out to our support team at support@kitsa.com.
+
+Best regards,
+The Kitsa Team
+        """
+        
+        html_body = f"""
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Site Registration Request Confirmation</title>
+    <style>
+        body {{
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9f9f9;
+        }}
+        .container {{
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }}
+        .header {{
+            background-color: #2c80b1;
+            color: white;
+            padding: 20px;
+            border-radius: 8px 8px 0 0;
+            margin: -30px -30px 30px -30px;
+        }}
+        .reference-box {{
+            background-color: #e8f4fd;
+            border-left: 4px solid #2c80b1;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+            text-align: center;
+        }}
+        .summary-box {{
+            background-color: #f8f9fa;
+            border-left: 4px solid #2c80b1;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }}
+        .details-box {{
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 20px;
+            margin: 20px 0;
+        }}
+        .detail-row {{
+            display: flex;
+            margin: 8px 0;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 8px;
+        }}
+        .detail-label {{
+            font-weight: bold;
+            width: 120px;
+            color: #2c80b1;
+        }}
+        .detail-value {{
+            flex: 1;
+        }}
+        .comment-box {{
+            background-color: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 20px 0;
+        }}
+        .next-steps {{
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 20px 0;
+        }}
+        .footer {{
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            font-size: 12px;
+            color: #777;
+        }}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 style="margin: 0; font-size: 24px;">Site Registration Request Confirmation</h1>
+        </div>
+        
+        <p>Dear <strong>{contact_name}</strong>,</p>
+        
+        <p>Thank you for submitting your site registration request to Kitsa. We have received your application and it is currently under review.</p>
+                
+        <div class="summary-box">
+            <h3 style="margin: 0 0 10px 0; color: #2c80b1;">🏥 REGISTRATION REQUEST SUMMARY</h3>
+            <p style="margin: 0; font-weight: bold;">{summary}</p>
+        </div>
+        
+        <h3 style="color: #2c80b1;">🏢 SITE INFORMATION</h3>
+        <div class="details-box">
+            <div class="detail-row">
+                <div class="detail-label">Site Name:</div>
+                <div class="detail-value">{site_name}</div>
+            </div>
+            <div class="detail-row">
+                <div class="detail-label">Address:</div>
+                <div class="detail-value">{full_address}</div>
+            </div>
+        </div>
+        
+        <h3 style="color: #2c80b1;">👤 CONTACT INFORMATION</h3>
+        <div class="details-box">
+            <div class="detail-row">
+                <div class="detail-label">Contact Name:</div>
+                <div class="detail-value">{contact_name}</div>
+            </div>
+            <div class="detail-row">
+                <div class="detail-label">Contact Email:</div>
+                <div class="detail-value">{contact_email}</div>
+            </div>
+            <div class="detail-row">
+                <div class="detail-label">Contact Phone:</div>
+                <div class="detail-value">{contact_phone}</div>
+            </div>
+            <div class="detail-row">
+                <div class="detail-label">Role:</div>
+                <div class="detail-value">{role}</div>
+            </div>
+        </div>
+        
+        <div class="comment-box">
+            <h4 style="margin: 0 0 10px 0; color: #856404;">💬 COMMENT</h4>
+            <p style="margin: 0;">{comment}</p>
+        </div>
+        
+        <div class="next-steps">
+            <h3 style="margin: 0 0 15px 0; color: #0c5460;">⏳ NEXT STEPS</h3>
+            <p style="margin: 0 0 10px 0;">Our team will review your registration request and verify the provided information.</p>
+        </div>
+        
+        <p>If you have any questions or need to provide additional information, please don't hesitate to contact our support team at support@kitsa.com.</p>
         
         <p>Best regards,<br><strong>The Kitsa Team</strong></p>
         
