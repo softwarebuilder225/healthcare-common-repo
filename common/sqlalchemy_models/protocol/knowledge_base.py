@@ -172,6 +172,7 @@ class KnowledgeBaseAgentSummaries(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id = Column(BigInteger, nullable=False)
     summary = Column(Text, nullable=False)
+    agent_output = Column(JSONB,nullable =False)
 
 
 class KnowledgeBaseContext(Base):
