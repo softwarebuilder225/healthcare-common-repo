@@ -76,10 +76,10 @@ class SiteFilterProcessor:
             base_fields = [
                 UserSavedSite.id.label('saved_site_id'),
                 UserSavedSite.site_id,
+                UserSavedSite.tags,
                 UserSavedSite.notes,
                 UserSavedSite.created_at.label('saved_at'),
                 UserSavedSite.updated_at.label('saved_updated_at'),
-                UserSavedSite.group_id,
                 KitsaSite.id,
                 KitsaSite.profile_id,
                 KitsaSiteNameLocation.id.label('location_id'),
@@ -243,8 +243,7 @@ class SiteFilterProcessor:
 
     def _build_trial_centric_subquery(self, processed_filters: Dict[str, Any]) -> Optional[select]:
         """
-        Build an optimized trial-centric subquery that finds sites conducting trials
-        matching ALL the specified criteria (conditions AND sponsors AND recruitment status)
+        Build an OPTIMIZED trial-centric subquery using LEFT JOINs instead of EXISTS
         """
         # Extract trial-related filters
         conditions = processed_filters.get("conditions", [])
@@ -256,7 +255,7 @@ class SiteFilterProcessor:
         if not any([conditions, sponsors, recruit_status, nct_id]):
             return None
         
-        # Start with the base trial query: Facilities -> Studies
+        # Start with the base trial query using LEFT JOINs
         trial_query = (
             select(KitsaCtGovSiteMapping.site_id)
             .select_from(KitsaCtGovSiteMapping)
@@ -276,48 +275,67 @@ class SiteFilterProcessor:
                 func.upper(Facilities.status) == recruit_status.upper()
             )
         
-       
-        # Apply conditions filter using EXISTS for efficiency
+        # Apply conditions filter using optimized LEFT JOIN approach
         if conditions:
             condition_filters = []
-            for condition in conditions:
-                # Check both direct conditions and browse_conditions (MeSH terms)
-                condition_exists = exists().where(
+            
+            for i, condition in enumerate(conditions):
+                # Create aliases for each condition to avoid conflicts
+                conditions_alias = Conditions.__table__.alias(f"c_{i}")
+                browse_conditions_alias = BrowseConditions.__table__.alias(f"bc_{i}")
+                
+                # Add LEFT JOINs for both direct conditions and browse conditions
+                trial_query = trial_query.outerjoin(
+                    conditions_alias,
                     and_(
-                        Conditions.nct_id == Studies.nct_id,
-                        Conditions.downcase_name.ilike(f"%{condition.lower()}%")
+                        conditions_alias.c.nct_id == Studies.nct_id,
+                        conditions_alias.c.downcase_name.ilike(f"%{condition.lower()}%")
+                    )
+                ).outerjoin(
+                    browse_conditions_alias,
+                    and_(
+                        browse_conditions_alias.c.nct_id == Studies.nct_id,
+                        browse_conditions_alias.c.downcase_mesh_term.ilike(f"%{condition.lower()}%")
                     )
                 )
                 
-                browse_condition_exists = exists().where(
-                    and_(
-                        BrowseConditions.nct_id == Studies.nct_id,
-                        BrowseConditions.downcase_mesh_term.ilike(f"%{condition.lower()}%")                        
-                ))
-                
-                condition_filters.append(or_(condition_exists, browse_condition_exists))
+                # Add condition: at least one of the condition tables must have a match
+                condition_filters.append(
+                    or_(
+                        conditions_alias.c.id.isnot(None),
+                        browse_conditions_alias.c.id.isnot(None)
+                    )
+                )
             
             # All conditions must be present (AND logic)
             if condition_filters:
                 trial_query = trial_query.where(and_(*condition_filters))
         
-        # Apply sponsors filter using EXISTS for efficiency
+        # Apply sponsors filter using optimized LEFT JOIN approach
         if sponsors:
             sponsor_filters = []
-            for sponsor in sponsors:
-                sponsor_exists = exists().where(
+            
+            for i, sponsor in enumerate(sponsors):
+                # Create alias for each sponsor to avoid conflicts
+                sponsors_alias = Sponsors.__table__.alias(f"s_{i}")
+                
+                # Add LEFT JOIN for this sponsor
+                trial_query = trial_query.outerjoin(
+                    sponsors_alias,
                     and_(
-                        Sponsors.nct_id == Studies.nct_id,
-                        Sponsors.name.ilike(f"%{sponsor}%")
+                        sponsors_alias.c.nct_id == Studies.nct_id,
+                        sponsors_alias.c.name.ilike(f"%{sponsor}%")
                     )
                 )
-                sponsor_filters.append(sponsor_exists)
+                
+                # Add condition: this sponsor must have a match
+                sponsor_filters.append(sponsors_alias.c.id.isnot(None))
             
             # All sponsors must be present (AND logic)
             if sponsor_filters:
                 trial_query = trial_query.where(and_(*sponsor_filters))
         
-        # Group by site_id to eliminate duplicates and improve performance
+        # Group by site_id to eliminate duplicates
         trial_query = trial_query.group_by(KitsaCtGovSiteMapping.site_id)
         
         return trial_query
@@ -352,20 +370,34 @@ class SiteFilterProcessor:
         return query
 
     async def apply_saved_site_filters(self, query, processed_filters: Optional[Dict[str, Any]] = None):
-        """Apply saved site specific filters (group_id, tag_ids, search)"""
+        """Apply saved site specific filters (search and tags)"""
         if not processed_filters:
             return query
             
-        # Apply group filter
-        if group_id := processed_filters.get("group_id"):
-            query = query.filter(UserSavedSite.group_id == group_id)
-            
-        # Apply search filter - search in notes and site name
+        # Apply search filter - search in notes
         if search := processed_filters.get("search"):
             search_term = f"%{search.lower()}%"
             query = query.filter(
                     func.lower(UserSavedSite.notes).like(search_term),
             )
+        
+        # Apply tags filter - find records that contain any of the specified tags
+        if tags := processed_filters.get("tags"):
+            if isinstance(tags, list) and tags:
+                # Use PostgreSQL array overlap operator to check if any tags match
+                # This finds records where the tags array contains any of the specified tags
+                tag_conditions = []
+                for tag in tags:
+                    # Case-insensitive search in the tags array
+                    tag_conditions.append(
+                        func.exists().where(
+                            func.any_(func.lower(func.unnest(UserSavedSite.tags))) == func.lower(tag)
+                        )
+                    )
+                
+                # Use OR to find records that match any of the specified tags
+                if tag_conditions:
+                    query = query.filter(or_(*tag_conditions))
             
         return query
     
