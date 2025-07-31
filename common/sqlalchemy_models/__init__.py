@@ -1,0 +1,22 @@
+# Import all SQLAlchemy models in the correct order to avoid circular imports
+# Base classes and enums first
+from .base_class import Base
+
+# Import standalone models
+from .ctgov_clone import *
+
+# Independent models first
+from .user import *
+from .sites import *
+from .manage import *  # This should come after sites since it depends on KitsaSite
+
+# Import other model modules
+from .operations import *
+from .protocol import *  
+from .mlops import *
+from .modules import *
+
+# Make sure all models are properly registered
+__all__ = [
+    'Base',
+]

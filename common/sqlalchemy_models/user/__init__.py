@@ -13,6 +13,6 @@ __all__ = [
     'User', 'Account', 'Session', 'VerificationToken', 'OAuthState', 'PasswordResetToken',
     'Organization', 'OrganizationMember', 
     'OrgType', 'OrganizationRoleType',
-    'UserProfile', 'UserContact', 'OrganizationSiteAssociation',
+    'UserProfile', 'UserContact',
     'QueryFeedback'
 ]
