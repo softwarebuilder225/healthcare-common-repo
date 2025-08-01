@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from common.sqlalchemy_models.base_class import Base
 
-from common.sqlalchemy_models.protocol.enum import (ContentVersionStatus, ApprovalAction, SectionStatus, WorkflowStageType,
+from common.sqlalchemy_models.protocol.enum import (ContentVersionStatus, SectionStatus, WorkflowStageType,
                                                     WorkflowStatus, WorkflowAction, ContentLockStatus, CommentType, WorkflowType)
 
 
@@ -149,18 +149,3 @@ class SectionAuditHistory(Base):
     # Action context
     comments                    = Column(Text)
     action_metadata             = Column(JSONB)  # Additional context for the action
-
-######################################################
-######## Current Approval Status Tracking ############
-######################################################
-
-class SectionApprovalStatus(Base):
-    """Current approval status for easy querying"""
-    __tablename__   = "section_approval_status"
-    __table_args__  = {'schema': 'protocol'}
-    
-    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    section_id              = Column(BigInteger, ForeignKey('protocol.protocol_sections.id', ondelete="CASCADE"), nullable=False)
-    approver_id             = Column(BigInteger, nullable=False)
-    status                  = Column(String(20), nullable=False)  # approved, rejected, pending
-    comments                = Column(Text)
