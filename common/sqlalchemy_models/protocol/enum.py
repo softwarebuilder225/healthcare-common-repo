@@ -102,6 +102,25 @@ class KnowledgeBaseScope(enum.Enum):
 # ----------------------------------------------------------------------------------------
 # Approval and Workflow Enums
 # ----------------------------------------------------------------------------------------
+class WorkflowType(enum.Enum):
+    SECTION_APPROVAL    = "section_approval"
+    PROTOCOL_APPROVAL   = "protocol_approval"
+
+class WorkflowStageType(enum.Enum):
+    INITIAL_SUBMIT      = "initial_submit"
+    REVIEW              = "review" 
+    APPROVE             = "approve"
+
+class ContentLockStatus(enum.Enum):
+    UNLOCKED            = "unlocked"
+    LOCKED              = "locked"
+    SYSTEM_LOCKED       = "system_locked"
+
+class CommentType(enum.Enum):
+    GENERAL             = "general"
+    SUGGESTION          = "suggestion"
+    REQUIRED_CHANGE     = "required_change"
+    APPROVAL_NOTE       = "approval_note"
 
 class ContentVersionStatus(enum.Enum):
     DRAFT               = "draft"
@@ -111,25 +130,6 @@ class ContentVersionStatus(enum.Enum):
     APPROVED            = "approved"
     REJECTED            = "rejected"
     SUPERSEDED          = "superseded"
-
-
-class ApprovalAction(enum.Enum):
-    SUBMIT_FOR_REVIEW   = "submit_for_review"
-    APPROVE             = "approve"
-    REJECT              = "reject"
-    REQUEST_REVISION    = "request_revision"
-    WITHDRAW            = "withdraw"
-    REASSIGN            = "reassign"
-
-
-class WorkflowType(enum.Enum):
-    SECTION_APPROVAL    = "section_approval"
-    PROTOCOL_APPROVAL   = "protocol_approval"
-
-class WorkflowStageType(enum.Enum):
-    INITIAL_SUBMIT      = "initial_submit"
-    REVIEW              = "review" 
-    APPROVE             = "approve"
 
 class WorkflowStatus(enum.Enum):
     NOT_STARTED         = "not_started"
@@ -142,23 +142,11 @@ class WorkflowStatus(enum.Enum):
     COMPLETED           = "completed"
 
 class WorkflowAction(enum.Enum):
-    START_WORKFLOW      = "start_workflow"
     SUBMIT_FOR_REVIEW   = "submit_for_review"
-    APPROVE_AND_FORWARD = "approve_and_forward"
-    REJECT_AND_RETURN   = "reject_and_return"
+    SUBMIT_FOR_APPROVAL = "submit_for_approval"
     REQUEST_CHANGES     = "request_changes"
-    FINALIZE            = "finalize"
-    LOCK_CONTENT        = "lock_content"
-    UNLOCK_CONTENT      = "unlock_content"
+    REJECT              = "reject"
+    APPROVE             = "approve"
 
-class ContentLockStatus(enum.Enum):
-    UNLOCKED            = "unlocked"
-    LOCKED              = "locked"
-    SYSTEM_LOCKED       = "system_locked"
 
-class CommentType(enum.Enum):
-    GENERAL             = "general"
-    SUGGESTION          = "suggestion"
-    REQUIRED_CHANGE     = "required_change"
-    APPROVAL_NOTE       = "approval_note"
 
