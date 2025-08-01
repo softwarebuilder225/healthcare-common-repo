@@ -12,15 +12,6 @@ class OrganizationType(enum.Enum):
     OTHER       = "other"           # Other organization types
 
 
-
-class DataSource(enum.Enum):
-    SITE_SUBMITTED = "site_submitted"
-    SPONSOR_REQUESTED = "sponsor_requested"
-    SCRAPED = "scraped"
-    IMPORTED = "imported"
-    MANUAL = "manual"
-
-
 class MediaType(enum.Enum):
     PHOTO       = "photo"
     DOCUMENT    = "document"
@@ -37,7 +28,7 @@ class SiteStatus(enum.Enum):
     CLOSED = "closed"
 
 
-class FormFieldType(enum.Enum):
+class QuestionFormFieldType(enum.Enum):
     TEXT        = "text"
     TEXTAREA    = "textarea" 
     NUMBER      = "number"
@@ -56,35 +47,23 @@ class FormFieldType(enum.Enum):
     SIGNATURE   = "signature"
     ADDRESS     = "address"
     BOOLEAN     = "boolean"
-    
 
-class FormStatus(enum.Enum):
-    DRAFT = "draft"
-    SUBMITTED = "submitted"
-    APPROVED = "approved"
-    REJECTED = "rejected"
-    ARCHIVED = "archived"
-    UNDER_REVIEW = "under_review"
-    VERIFIED = "verified"
-    REQUIRES_UPDATE = "requires_update"
+class QuestionDataType(enum.Enum):
+    STRING      = "string"          # Textual data
+    INTEGER     = "integer"         # Whole numbers
+    FLOAT       = "float"           # Decimal numbers
+    BOOLEAN     = "boolean"         # True/False values
+    DATE        = "date"            # Date values
+    DATETIME    = "datetime"        # Date and time values
+    TIME        = "time"            # Time values
 
 
-class MetricValueType(enum.Enum):
-    """Types of metric values that can be stored for a metric """
-    NUMERIC = "numeric"     # For numeric values (int, float)
-    BOOLEAN = "boolean"     # For yes/no values
-    RATING = "rating"       # For ratings (1-5, 1-10, etc.)
-    TEXT = "text"           # For short text values
-    LIST = "list"           # For arrays of values
-    JSON = "json"           # For structured data
-    DATE = "date"           # For date values
 
-
-class MetricCategory(enum.Enum):
-    """Types of metrics that can be stored for a site"""
-    PERFORMANCE = "performance"  
-    OPERATIONAL = "operational"  
-    QUALITY = "quality"       
-    COMPLIANCE = "compliance"      
-    FINANCIAL = "financial"       
-    OTHER = "other"           
+class DataCollectionMethod(enum.Enum):
+    """Methods of collecting data from public sources"""
+    API        = "api"
+    SCRAPING   = "scraping" 
+    PURCHASED  = "purchased"
+    MANUAL     = "manual"
+    IMPORT     = "import"
+    WEBHOOK    = "webhook"
