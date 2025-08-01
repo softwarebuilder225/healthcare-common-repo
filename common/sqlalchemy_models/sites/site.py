@@ -6,15 +6,15 @@ import uuid
 import enum
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.sites.enums   import OrganizationType, DataSource, MediaType
+from common.sqlalchemy_models.sites.enums   import OrganizationType, MediaType
 
 # -------------------------------------------------------------------------
 # Imports for FKs and relationships
 # -------------------------------------------------------------------------
 from common.sqlalchemy_models.user.org                      import Organization
-from common.sqlalchemy_models.sites.forms                   import SiteSubmittedForm
-from common.sqlalchemy_models.sites.metrics                 import SiteStatistics, SiteMetricValue, SiteStatisticsSnapshot, SiteComplianceRecord
+from common.sqlalchemy_models.sites.metrics                 import SiteStatistics
 from common.sqlalchemy_models.sites.helpers                 import SiteConditions, SiteSponsors, FeaturedSite
+from _common.common.sqlalchemy_models.sites.site_data       import SiteDataPublicSource, SiteDataGoogleMaps, SiteDataCtGovTrials
 
 
 class KitsaSite(Base):
@@ -40,14 +40,8 @@ class KitsaSite(Base):
     media                   = relationship("SiteMedia", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
 
 
-    # Forms
-    submitted_forms         = relationship("SiteSubmittedForm", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
-
     # Metrics
     statistics              = relationship("SiteStatistics", back_populates="site", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
-    metrics                 = relationship("SiteMetricValue", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
-    statistics_snapshots    = relationship("SiteStatisticsSnapshot", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
-    compliance              = relationship("SiteComplianceRecord", back_populates="site", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
 
     # Helpers
     site_conditions         = relationship("SiteConditions", back_populates="site", cascade="all, delete-orphan", passive_deletes=True) 
@@ -60,6 +54,12 @@ class KitsaSite(Base):
     # Claim Sites
     claim_site                = relationship("ClaimSiteRequest", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
 
+    # Public Sources
+    public_source_data      = relationship("SiteDataPublicSource", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    google_maps_data        = relationship("SiteDataGoogleMaps", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    ctgov_data              = relationship("SiteDataCtGovTrials", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    answer_registry_data    = relationship("SiteDataAnswerRegistry", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    
     @classmethod
     def generate_kitsa_id(cls):
         """Generate a unique KitsaID for a new site"""
@@ -127,7 +127,7 @@ class SiteMedia(Base):
     description         = Column(Text)
     url                 = Column(String(512), nullable=False)
     thumbnail_url       = Column(String(512))
-    source              = Column(Enum(DataSource, schema='sites'), nullable=False)
+    source              = Column(String(255))
     source_reference    = Column(String(255))
     file_metadata       = Column(JSONB)  # File size, dimensions, duration, etc.
     
