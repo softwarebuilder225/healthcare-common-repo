@@ -9,7 +9,6 @@ from uuid import uuid4
 
 from common.sqlalchemy_models.base_class import Base
 
-from common.sqlalchemy_models.protocol.agent import AIAgentSession
 from common.sqlalchemy_models.protocol.enum import (ContentVersionStatus, ApprovalAction, SectionStatus, WorkflowStageType,
                                                     WorkflowStatus, WorkflowAction, ContentLockStatus, CommentType, WorkflowType)
 
@@ -27,7 +26,7 @@ class WorkflowDefinition(Base):
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     name                = Column(String(100), nullable=False)
     description         = Column(Text)
-    workflow_type       = Column(Enum(WorkflowType, schema='protocol'), nullable=False)
+    workflow_type       = Column(Enum(WorkflowType, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
 
     is_active           = Column(Boolean, default=True)
     is_default          = Column(Boolean, default=False)
@@ -45,7 +44,7 @@ class WorkflowStage(Base):
     workflow_definition_id      = Column(BigInteger, ForeignKey('protocol.workflow_definitions.id', ondelete="CASCADE"), nullable=False)
     
     stage_name                  = Column(String(100), nullable=False)
-    stage_type                  = Column(Enum(WorkflowStageType, schema='protocol'), nullable=False)
+    stage_type                  = Column(Enum(WorkflowStageType, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
     stage_order                 = Column(Integer, nullable=False)  # 1, 2, 3, etc.
     
     # Stage configuration
@@ -68,14 +67,13 @@ class WorkflowStageInstance(Base):
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     section_id                  = Column(BigInteger, ForeignKey('protocol.protocol_sections.id', ondelete="CASCADE"), nullable=False)
-    workflow_definition_id      = Column(BigInteger, ForeignKey('protocol.workflow_definitions.id'), nullable=False)
     workflow_stage_id           = Column(BigInteger, ForeignKey('protocol.workflow_stages.id'), nullable=False)
 
 
     #assignment details
     assigner_id                 = Column(BigInteger, nullable=False)
     assignee_id                 = Column(BigInteger, nullable=False) 
-    status                      = Column(Enum(WorkflowStatus, schema='protocol'), default=WorkflowStatus.NOT_STARTED)
+    status                      = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), default=WorkflowStatus.NOT_STARTED)
 
     additional_metadata         = Column(JSONB)  # Additional workflow-specific data
 
@@ -96,10 +94,10 @@ class SectionContentVersion(Base):
     
     # Version status
     is_current              = Column(Boolean, default=False)
-    status                  = Column(Enum(ContentVersionStatus, schema='protocol'), nullable=False)
+    status                  = Column(Enum(ContentVersionStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
     
     # Content locking
-    lock_status             = Column(Enum(ContentLockStatus, schema='protocol'), default=ContentLockStatus.UNLOCKED)
+    lock_status             = Column(Enum(ContentLockStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), default=ContentLockStatus.UNLOCKED)
     locked_by               = Column(BigInteger)
 
 
@@ -116,7 +114,7 @@ class SectionContentComment(Base):
     
     commenter_id            = Column(BigInteger, nullable=False)
     comment_text            = Column(Text, nullable=False)
-    comment_type            = Column(Enum(CommentType, schema='protocol'), default=CommentType.GENERAL)
+    comment_type            = Column(Enum(CommentType, values_callable=lambda x: [e.value for e in x], schema='protocol'), default=CommentType.GENERAL)
 
     # For inline comments
     content_reference       = Column(JSONB) # {start_pos: X, end_pos: Y, text: "referenced text"}
@@ -128,10 +126,10 @@ class SectionContentComment(Base):
 
 
 ######################################################
-######## Audit History and Workflow Tracking #########
+############## Approval Audit History ################
 ######################################################
-class SectionWorkflowHistory(Base):
-    __tablename__   = "section_workflow_history"
+class SectionAuditHistory(Base):
+    __tablename__   = "section_audit_history"
     __table_args__  = {'schema': 'protocol'}
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
@@ -139,14 +137,14 @@ class SectionWorkflowHistory(Base):
     content_version_id          = Column(BigInteger, ForeignKey('protocol.section_content_versions.id', ondelete="CASCADE"))
     
     # Action details
-    action                      = Column(Enum(WorkflowAction, schema='protocol'), nullable=False)
-    performed_by                = Column(BigInteger, nullable=False)
+    action                      = Column(Enum(WorkflowAction, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
+    user_id                     = Column(BigInteger, nullable=False)
 
     # State changes
     from_stage_id               = Column(BigInteger, ForeignKey('protocol.workflow_stages.id'))
     to_stage_id                 = Column(BigInteger, ForeignKey('protocol.workflow_stages.id'))
-    from_status                 = Column(Enum(WorkflowStatus, schema='protocol'))
-    to_status                   = Column(Enum(WorkflowStatus, schema='protocol'))
+    from_status                 = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'))
+    to_status                   = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'))
     
     # Action context
     comments                    = Column(Text)
