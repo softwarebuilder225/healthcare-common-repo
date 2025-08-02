@@ -33,8 +33,8 @@ class SiteDataQuestionGroups(Base):
     label   = Column(String(512), nullable=False)   # e.g., Group Label - Capabilities and Experience
 
     order     = Column(Integer, nullable=False, default=0)  # Order in which this group appears
-    is_active = Column(Boolean, default=True)
-    is_public = Column(Boolean, default=False)
+    is_active = Column(Boolean, nullable=False, default=True)
+    is_public = Column(Boolean, nullable=False, default=False)
 
     # Relationships
     questions = relationship("SiteDataQuestionRegistry", back_populates="question_group", cascade="all, delete-orphan", passive_deletes=True)
@@ -64,13 +64,13 @@ class SiteDataQuestionRegistry(Base):
     form_field_type     = Column(Enum(QuestionFormFieldType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False)
     answer_data_type    = Column(Enum(QuestionDataType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False)
 
-    is_required       = Column(Boolean, default=False)  # Is this question mandatory?
-    default_value     = Column(JSONB, default={})
-    allow_multiple    = Column(Boolean, default=False)
-    allowed_values    = Column(JSONB, default={})
+    is_required       = Column(Boolean, nullable=False, default=False)  # Is this question mandatory?
+    default_value     = Column(JSONB, nullable=False, default={})
+    allow_multiple    = Column(Boolean, nullable=False, default=False)
+    allowed_values    = Column(JSONB, nullable=False, default={})
     
     # System metadata
-    is_active        = Column(Boolean, default=True)
+    is_active        = Column(Boolean, nullable=False, default=True)
     
     # Relationships
     question_group   = relationship("SiteDataQuestionGroups", back_populates="questions")
@@ -106,7 +106,7 @@ class SiteDataAnswerRegistry(Base):
     source_id_public  = Column(Integer)
     
     # Attribute and Value
-    is_active         = Column(Boolean, default=True)
+    is_active         = Column(Boolean, nullable=False, default=True)
     
     # Relationships
     site              = relationship("KitsaSite", back_populates="answer_registry_data")
@@ -134,7 +134,7 @@ class SiteDataCtGovTrials(Base):
     question_id       = Column(BigInteger, ForeignKey('sites.site_data_question_registry.id', ondelete='CASCADE'), nullable=False)
     trial_id          = Column(String(100), ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
 
-    from_user         = Column(Boolean, default=False)
+    from_user         = Column(Boolean, nullable=False, default=False)
 
     # Relationships
     site              = relationship("KitsaSite", back_populates="ctgov_data")

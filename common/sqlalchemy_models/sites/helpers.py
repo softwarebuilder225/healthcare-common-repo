@@ -18,7 +18,7 @@ class SiteConditions(Base):
     site_id         = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     condition_name  = Column(String(255), nullable=False)
     normalized_name = Column(String(255), nullable=False)
-    trial_count     = Column(Integer)  # How many trials at this site with this condition
+    trial_count     = Column(Integer, nullable=False)
     
     # Relationship
     site = relationship("KitsaSite", back_populates="site_conditions", passive_deletes=True)

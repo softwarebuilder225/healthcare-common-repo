@@ -32,7 +32,7 @@ class ClaimSiteRequest(Base):
     comment             = Column(String(500), nullable=True)
 
     status              = Column(Enum(RequestSiteStatus, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False, default=RequestSiteStatus.NEW_REQUEST)
-    tags                = Column(ARRAY(String), server_default='{}')
+    tags                = Column(ARRAY(String), nullable=False, server_default='{}')
     notes               = Column(Text)
 
 
@@ -66,5 +66,5 @@ class RegisterSiteRequest(Base):
     comment             = Column(String(500), nullable=True)
 
     status              = Column(Enum(RequestSiteStatus, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False, default=RequestSiteStatus.NEW_REQUEST)
-    tags                = Column(ARRAY(String), server_default='{}')
+    tags                = Column(ARRAY(String), nullable=False, server_default='{}')
     notes               = Column(Text)
