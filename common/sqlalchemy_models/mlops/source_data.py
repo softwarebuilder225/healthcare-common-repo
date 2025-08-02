@@ -3,8 +3,8 @@ from sqlalchemy                             import Column, String, Text, Date, D
 from sqlalchemy.dialects                    import postgresql
 from common.sqlalchemy_models.mlops.enums   import PurposeType
 
-class Base(DeclarativeBase):
-    pass
+
+from common.sqlalchemy_models.base_class import Base
 
 
 class SourceDataList(Base):
