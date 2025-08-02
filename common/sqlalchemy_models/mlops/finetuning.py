@@ -1,10 +1,10 @@
-from sqlalchemy.orm         import DeclarativeBase, relationship
+from sqlalchemy.orm         import relationship
 from sqlalchemy             import Column, String, Text, Date, DateTime, Boolean, Integer, Numeric, UniqueConstraint, Enum, Float, BigInteger, ForeignKey
 from sqlalchemy.dialects    import postgresql
 from common.sqlalchemy_models.mlops.enums   import ModelType
 
-class Base(DeclarativeBase):
-    pass
+
+from common.sqlalchemy_models.base_class import Base
 
 
 class LLMModelDetails(Base):
