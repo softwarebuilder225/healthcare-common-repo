@@ -56,14 +56,3 @@ class QuestionDataType(enum.Enum):
     DATE        = "date"            # Date values
     DATETIME    = "datetime"        # Date and time values
     TIME        = "time"            # Time values
-
-
-
-class DataCollectionMethod(enum.Enum):
-    """Methods of collecting data from public sources"""
-    API        = "api"
-    SCRAPING   = "scraping" 
-    PURCHASED  = "purchased"
-    MANUAL     = "manual"
-    IMPORT     = "import"
-    WEBHOOK    = "webhook"
