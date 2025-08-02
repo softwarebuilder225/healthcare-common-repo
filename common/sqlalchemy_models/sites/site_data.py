@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 
 from common.sqlalchemy_models.base_class import Base
 
-from common.sqlalchemy_models.sites.enums import DataCollectionMethod, QuestionFormFieldType, QuestionDataType
+from common.sqlalchemy_models.sites.enums import QuestionFormFieldType, QuestionDataType
 
 
 # -------------------------------------------------------------------------

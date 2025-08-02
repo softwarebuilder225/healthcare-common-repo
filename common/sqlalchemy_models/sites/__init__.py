@@ -22,9 +22,8 @@ from .enums import (
     MediaType,
     SiteStatus,
     QuestionFormFieldType,
-    QuestionDataType,
-    DataCollectionMethod
-)
+    QuestionDataType
+    )
 
 from .site_data import (
     SiteDataQuestionGroups,
@@ -45,5 +44,5 @@ __all__ = [
     # Helper models
     'SiteConditions', 'SiteSponsors', 'FeaturedSite',
     # Enums
-    'OrganizationType', 'MediaType', 'SiteStatus', 'QuestionFormFieldType', 'QuestionDataType', 'DataCollectionMethod'
+    'OrganizationType', 'MediaType', 'SiteStatus', 'QuestionFormFieldType', 'QuestionDataType'
 ]
