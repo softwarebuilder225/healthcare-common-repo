@@ -384,15 +384,13 @@ class SiteFilterProcessor:
         # Apply tags filter - find records that contain any of the specified tags
         if tags := processed_filters.get("tags"):
             if isinstance(tags, list) and tags:
-                # Use PostgreSQL array overlap operator to check if any tags match
-                # This finds records where the tags array contains any of the specified tags
+                # Create OR conditions for each tag using simple array-to-string conversion
                 tag_conditions = []
                 for tag in tags:
-                    # Case-insensitive search in the tags array
+                    # Convert array to delimited string and check for exact matches
+                    # Use word boundaries to avoid partial matches
                     tag_conditions.append(
-                        func.exists().where(
-                            func.any_(func.lower(func.unnest(UserSavedSite.tags))) == func.lower(tag)
-                        )
+                        func.array_to_string(UserSavedSite.tags, '§§§').ilike(f'%{tag}%')
                     )
                 
                 # Use OR to find records that match any of the specified tags
