@@ -49,6 +49,7 @@ class RegisterSiteRequest(Base):
     )
 
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='SET NULL'), nullable=True)
     site_name           = Column(String(255), nullable=False)
     site_address        = Column(String(255), nullable=False)
     site_address2       = Column(String(255))
@@ -68,3 +69,5 @@ class RegisterSiteRequest(Base):
     status              = Column(Enum(RequestSiteStatus, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False, default=RequestSiteStatus.NEW_REQUEST)
     tags                = Column(ARRAY(String), nullable=False, server_default='{}')
     notes               = Column(Text)
+
+    site = relationship("KitsaSite", back_populates="register_site", passive_deletes=True)
