@@ -51,8 +51,9 @@ class KitsaSite(Base):
     # Site Organization Association
     organization_associations = relationship("OrganizationSiteAssociation", back_populates="site")
 
-    # Claim Sites
+    # Claim/Register Sites
     claim_site                = relationship("ClaimSiteRequest", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    register_site             = relationship("RegisterSiteRequest", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
 
     # Public Sources
     public_source_data      = relationship("SiteDataPublicSource", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
