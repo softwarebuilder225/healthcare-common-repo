@@ -67,42 +67,6 @@ class KnowledgeBase(Base):
     # protocol = relationship("Protocol", back_populates="knowledge_base")
     # research_items = relationship("KnowledgeItem", back_populates="knowledge_base")
 
-class KnowledgeBaseEmbeddings(Base):
-    __tablename__ = 'knowledge_base_embeddings'
-    __table_args__ = (
-        UniqueConstraint('knowledge_base_id', 'embedding_model_name', name='uq_kb_embeddings_model'),
-        {'schema': 'protocol'}
-    )
-
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    knowledge_base_id = Column(BigInteger, ForeignKey('protocol.knowledge_base.id', ondelete="CASCADE"), nullable=False)
-    
-    # Embedding metadata
-    embedding_model_name = Column(String(255), nullable=False)
-    embedding_model_version = Column(String(100))
-    embedding_dimensions = Column(Integer, nullable=False)
-    
-    # Content metadata
-    content_token_length = Column(Integer)
-    content_hash = Column(String(255))  # Hash of the content that was embedded
-    
-    # Embeddings - support different sizes
-    embeddings_512 = Column(Vector(512))
-    embeddings_768 = Column(Vector(768))
-    embeddings_1024 = Column(Vector(1024))
-    embeddings_1536 = Column(Vector(1536))
-
-    # Relationships
-    # knowledge_base = relationship("KnowledgeBase", back_populates="embeddings")
-
-    def as_dict(self):
-        """Convert to dictionary, excluding vector embeddings for serialization"""
-        result = {}
-        for c in self.__table__.columns:
-            if not c.name.startswith('embeddings_'):
-                result[c.name] = getattr(self, c.name)
-        return result
-   
 
 
 
@@ -154,9 +118,10 @@ class KnowledgeBaseAgentResults(Base):
     title = Column(String(512), nullable=False)
     url = Column(Text)
     date = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-    content = Column(Text,nullable=True)  # Full content if available
     summary = Column(Text,nullable=True)
+    in_kb = Column(Boolean, default=False, nullable=False) #Indicates if this result is already in the knowledge base
     summary_id = Column(BigInteger, ForeignKey('protocol.knowledge_base_agent_summaries.id', ondelete="CASCADE"), nullable=False)
+    embedding_id = Column(BigInteger, ForeignKey('protocol.knowledge_base_embeddings.id', ondelete="CASCADE"), nullable=True)
 
     
     # Relationships
@@ -175,14 +140,23 @@ class KnowledgeBaseAgentSummaries(Base):
     agent_output = Column(JSONB,nullable =False)
 
 
-class KnowledgeBaseContext(Base):
-    __tablename__ = "knowledge_base_context"
+class KnowledgeBaseEmbeddings(Base):
+    __tablename__ = 'knowledge_base_embeddings'
     __table_args__ = (
-        UniqueConstraint('protocol_id', 'content_hash', name='uq_kb_context'),
         {'schema': 'protocol'}
     )
-    
+
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id = Column(BigInteger, nullable=False)
-    content = Column(Text, nullable=False)
-    content_hash = Column(String(255), nullable=False)  
+    
+    
+    # Content metadata
+    content_token_length = Column(Integer)
+    
+    # Embeddings 
+    embeddings = Column(Vector(1024))
+
+
+
+
+   
