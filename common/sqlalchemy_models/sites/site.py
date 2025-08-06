@@ -89,9 +89,7 @@ class KitsaSiteNameLocation(Base):
     latitude            = Column(Numeric(10, 6))
     longitude           = Column(Numeric(10, 6))
     is_primary          = Column(Boolean, default=False)
-    phone               = Column(String(50))
-    email               = Column(String(255))
-    hours_of_operation  = Column(JSONB)  # Store as JSON: {"monday": "9am-5pm", "tuesday": "9am-5pm", etc.}
+    google_place_id     = Column(String(100))
 
     # Relationship - Add passive_deletes=True
     site = relationship("KitsaSite", back_populates="locations", passive_deletes=True)
