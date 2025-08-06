@@ -13,11 +13,7 @@ from common.sqlalchemy_models.protocol.enum import (ContentVersionStatus, Sectio
                                                     WorkflowStatus, WorkflowAction, ContentLockStatus, CommentType, WorkflowType)
 
 
-#### TO FINALIZE
-
-######################################################################
-############## Master Workflow Definition Tables #####################
-######################################################################
+# Master Workflow Definition Tables
 class WorkflowDefinition(Base):
     """Master table for workflow definitions - reusable templates"""
     __tablename__   = "workflow_definitions"
@@ -31,8 +27,8 @@ class WorkflowDefinition(Base):
     is_active           = Column(Boolean, default=True)
     is_default          = Column(Boolean, default=False)
     
-    # Workflow configuration
-    stages_config       = Column(JSONB)  # JSON structure defining stages and their properties
+    # Workflow stage configuration
+    stages_config       = Column(JSONB)
 
 
 class WorkflowStage(Base):
@@ -47,7 +43,6 @@ class WorkflowStage(Base):
     stage_type                  = Column(Enum(WorkflowStageType, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
     stage_order                 = Column(Integer, nullable=False)  # 1, 2, 3, etc.
     
-    # Stage configuration
     description                 = Column(Text)
     is_required                 = Column(Boolean, default=True)
     can_skip                    = Column(Boolean, default=False)
@@ -56,10 +51,24 @@ class WorkflowStage(Base):
     min_approvers               = Column(Integer, default=1)
     max_approvers               = Column(Integer, default=1)
 
+# Protocol Specific table for team members management
+class ProtocolTeamMember(Base):
+    """Table for managing protocol team members and their roles/permissions"""
+    __tablename__   = "protocol_team_members"
+    __table_args__  = {'schema': 'protocol'}
+    
+    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
+    protocol_id                 = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
+    user_id                     = Column(BigInteger, nullable=False)
+    
+    # Role assigned
+    role                        = Column(Enum(ProtocolRole, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
 
-######################################################################
-############## Section-Specific Workflow Implementation ##############
-######################################################################
+    # Additional metadata
+    additional_metadata         = Column(JSONB)
+
+
+# Section-Specific Workflow Implementation
 class WorkflowStageInstance(Base):
     """Protocol section specific workflow stage instances"""
     __tablename__   = "workflow_stage_instances"
@@ -69,18 +78,15 @@ class WorkflowStageInstance(Base):
     section_id                  = Column(BigInteger, ForeignKey('protocol.protocol_sections.id', ondelete="CASCADE"), nullable=False)
     workflow_stage_id           = Column(BigInteger, ForeignKey('protocol.workflow_stages.id'), nullable=False)
 
-
     #assignment details
-    assigner_id                 = Column(BigInteger, nullable=False)
-    assignee_id                 = Column(BigInteger, nullable=False) 
+    member_ids                  = Column(ARRAY(BigInteger), nullable=False)
     status                      = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), default=WorkflowStatus.NOT_STARTED)
 
-    additional_metadata         = Column(JSONB)  # Additional workflow-specific data
+    additional_metadata         = Column(JSONB)
 
 
-######################################################################
-######### Content Management with Versioning and Locking #############
-######################################################################
+
+# Content Management with Versioning and Locking
 class SectionContentVersion(Base):
     __tablename__   = "section_content_versions"
     __table_args__  = {'schema': 'protocol'}
@@ -114,7 +120,6 @@ class SectionContentComment(Base):
     
     commenter_id            = Column(BigInteger, nullable=False)
     comment_text            = Column(Text, nullable=False)
-    comment_type            = Column(Enum(CommentType, values_callable=lambda x: [e.value for e in x], schema='protocol'), default=CommentType.GENERAL)
 
     # For inline comments
     content_reference       = Column(JSONB) # {start_pos: X, end_pos: Y, text: "referenced text"}
@@ -125,11 +130,9 @@ class SectionContentComment(Base):
     resolved_by             = Column(BigInteger)
 
 
-######################################################
-############## Approval Audit History ################
-######################################################
-class SectionAuditHistory(Base):
-    __tablename__   = "section_audit_history"
+# Section Event Logs
+class SectionEventLog(Base):
+    __tablename__   = "section_event_logs"
     __table_args__  = {'schema': 'protocol'}
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
