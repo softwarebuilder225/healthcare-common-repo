@@ -10,7 +10,7 @@ from uuid import uuid4
 from common.sqlalchemy_models.base_class import Base
 
 from common.sqlalchemy_models.protocol.enum import (ContentVersionStatus, SectionStatus, WorkflowStageType,
-                                                    WorkflowStatus, WorkflowAction, ContentLockStatus, CommentType, WorkflowType)
+                                                    WorkflowStatus, WorkflowAction, ContentLockStatus, WorkflowType, ProtocolRole)
 
 
 # Master Workflow Definition Tables
@@ -50,22 +50,6 @@ class WorkflowStage(Base):
     # Assignment rules
     min_approvers               = Column(Integer, default=1)
     max_approvers               = Column(Integer, default=1)
-
-# Protocol Specific table for team members management
-class ProtocolTeamMember(Base):
-    """Table for managing protocol team members and their roles/permissions"""
-    __tablename__   = "protocol_team_members"
-    __table_args__  = {'schema': 'protocol'}
-    
-    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id                 = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
-    user_id                     = Column(BigInteger, nullable=False)
-    
-    # Role assigned
-    role                        = Column(Enum(ProtocolRole, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
-
-    # Additional metadata
-    additional_metadata         = Column(JSONB)
 
 
 # Section-Specific Workflow Implementation
