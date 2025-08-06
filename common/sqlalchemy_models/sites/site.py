@@ -1,6 +1,7 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
+from sqlalchemy.sql import func
 from datetime import datetime, timezone
 import uuid
 import enum
@@ -123,17 +124,23 @@ class SiteMedia(Base):
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
-    media_type          = Column(Enum(MediaType, schema='sites'), nullable=False)
+    media_type          = Column(Enum(MediaType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False)
     title               = Column(String(255))
     description         = Column(Text)
     url                 = Column(String(512), nullable=False)
     thumbnail_url       = Column(String(512))
     source              = Column(String(255))
+    source_url          = Column(String(512))
+    latitude            = Column(Numeric(10, 6))
+    longitude           = Column(Numeric(10, 6))
+    source_timestamp    = Column(DateTime(timezone=True), default=func.now())
+    is_primary          = Column(Boolean, default=False)
+    is_active           = Column(Boolean, default=True)
     source_reference    = Column(String(255))
-    file_metadata       = Column(JSONB)  # File size, dimensions, duration, etc.
+    file_metadata       = Column(JSONB) # File size, dimensions, duration, etc.
     
     # Relationship
-    site = relationship("KitsaSite", back_populates="media")
+    site                = relationship("KitsaSite", back_populates="media")
 
 
 
