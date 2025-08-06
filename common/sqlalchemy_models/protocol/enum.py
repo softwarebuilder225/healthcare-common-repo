@@ -102,6 +102,25 @@ class KnowledgeBaseScope(enum.Enum):
 # ----------------------------------------------------------------------------------------
 # Approval and Workflow Enums
 # ----------------------------------------------------------------------------------------
+class WorkflowType(enum.Enum):
+    SECTION_APPROVAL    = "section_approval"
+    PROTOCOL_APPROVAL   = "protocol_approval"
+
+class WorkflowStageType(enum.Enum):
+    INITIAL_SUBMIT      = "initial_submit"
+    REVIEW              = "review" 
+    APPROVE             = "approve"
+
+class ContentLockStatus(enum.Enum):
+    UNLOCKED            = "unlocked"
+    LOCKED              = "locked"
+    SYSTEM_LOCKED       = "system_locked"
+
+class CommentType(enum.Enum):
+    GENERAL             = "general"
+    SUGGESTION          = "suggestion"
+    REQUIRED_CHANGE     = "required_change"
+    APPROVAL_NOTE       = "approval_note"
 
 class ContentVersionStatus(enum.Enum):
     DRAFT               = "draft"
@@ -112,20 +131,22 @@ class ContentVersionStatus(enum.Enum):
     REJECTED            = "rejected"
     SUPERSEDED          = "superseded"
 
-
-class ApprovalAction(enum.Enum):
-    SUBMIT_FOR_REVIEW   = "submit_for_review"
-    APPROVE             = "approve"
-    REJECT              = "reject"
-    REQUEST_REVISION    = "request_revision"
-    WITHDRAW            = "withdraw"
-    REASSIGN            = "reassign"
-
+class WorkflowStatus(enum.Enum):
+    NOT_STARTED         = "not_started"
+    IN_PROGRESS         = "in_progress"
+    PENDING_REVIEW      = "pending_review"
+    UNDER_REVIEW        = "under_review"
+    PENDING_APPROVAL    = "pending_approval" 
+    APPROVED            = "approved"
+    REJECTED            = "rejected"
+    COMPLETED           = "completed"
 
 class WorkflowAction(enum.Enum):
-    SUBMIT_FOR_REVIEW = "submit_for_review"
-    APPROVE           = "approve"
-    REQUEST_REVISION  = "request_revision"
-    REJECT            = "reject"
-    LOCK              = "lock"
-    UNLOCK            = "unlock"
+    SUBMIT_FOR_REVIEW   = "submit_for_review"
+    SUBMIT_FOR_APPROVAL = "submit_for_approval"
+    REQUEST_CHANGES     = "request_changes"
+    REJECT              = "reject"
+    APPROVE             = "approve"
+
+
+
