@@ -116,12 +116,6 @@ class ContentLockStatus(enum.Enum):
     LOCKED              = "locked"
     SYSTEM_LOCKED       = "system_locked"
 
-class CommentType(enum.Enum):
-    GENERAL             = "general"
-    SUGGESTION          = "suggestion"
-    REQUIRED_CHANGE     = "required_change"
-    APPROVAL_NOTE       = "approval_note"
-
 class ContentVersionStatus(enum.Enum):
     DRAFT               = "draft"
     AI_GENERATED        = "ai_generated"
@@ -148,5 +142,10 @@ class WorkflowAction(enum.Enum):
     REJECT              = "reject"
     APPROVE             = "approve"
 
+class ProtocolRole(enum.Enum):
+    """Roles for protocol team members"""
+    ADMIN               = "admin" 
+    EDITOR              = "editor"
+    VIEWER              = "viewer"
 
 
