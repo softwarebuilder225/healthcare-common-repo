@@ -94,10 +94,13 @@ class KnowledgeItem(Base):
 # Research and Tool Usage Tracking
 class ResearchQuery(Base):
     __tablename__ = "research_queries"
+    __table_args__ = (
+        {'schema': 'protocol'}
+    )
     
     id = Column(SQLAlchemyUUID(as_uuid=True), primary_key=True, default=uuid4)
-    knowledge_base_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("knowledge_bases.id"))
-    agent_run_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("agent_runs.id"))
+    # knowledge_base_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("knowledge_bases.id"))
+    # agent_run_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("agent_runs.id"))
     query_text = Column(Text, nullable=False)
     source_type = Column(Enum(KnowledgeSourceType), nullable=False)
     results_count = Column(Integer)
@@ -133,7 +136,6 @@ class KnowledgeBaseAgentSummaries(Base):
         {'schema': 'protocol'}
     )
     
-
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id = Column(BigInteger, nullable=False)
     summary = Column(Text, nullable=False)
@@ -148,13 +150,10 @@ class KnowledgeBaseEmbeddings(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id = Column(BigInteger, nullable=False)
-    
-    
-    # Content metadata
     content_token_length = Column(Integer)
-    
-    # Embeddings 
     embeddings = Column(Vector(1024))
+
+
 
 
 
