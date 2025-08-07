@@ -12,7 +12,6 @@ from common.sqlalchemy_models.base_class import Base
 from common.sqlalchemy_models.protocol.enum import (ContentVersionStatus, SectionStatus, WorkflowStageType,
                                                     WorkflowStatus, WorkflowAction, ContentLockStatus, WorkflowType, ProtocolRole)
 
-
 # Master Workflow Definition Tables
 class WorkflowDefinition(Base):
     """Master table for workflow definitions - reusable templates"""
@@ -91,27 +90,57 @@ class SectionContentVersion(Base):
     locked_by               = Column(BigInteger)
 
 
-##############################################
-######## Comments and Feedback System ######## 
-##############################################
+
+# Comments and Feedback System
 class SectionContentComment(Base):
-    """Comments on section content versions"""
+    """Threaded comments on section content versions"""
     __tablename__   = "section_content_comments"
     __table_args__  = {'schema': 'protocol'}
     
+    # Primary identification
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     content_version_id      = Column(BigInteger, ForeignKey('protocol.section_content_versions.id', ondelete="CASCADE"), nullable=False)
     
+    # Comment hierarchy - KEY FIELDS for threading
+    parent_comment_id       = Column(BigInteger, ForeignKey('protocol.section_content_comments.id', ondelete="CASCADE"), nullable=True)
+    root_comment_id         = Column(BigInteger, ForeignKey('protocol.section_content_comments.id', ondelete="CASCADE"), nullable=True)
+    depth_level             = Column(Integer, default=0)  # 0 = root comment, 1 = first reply, 2 = reply to reply, etc.
+    
+    # Comment content
     commenter_id            = Column(BigInteger, nullable=False)
     comment_text            = Column(Text, nullable=False)
-
-    # For inline comments
-    content_reference       = Column(JSONB) # {start_pos: X, end_pos: Y, text: "referenced text"}
-
+    
+    # For inline comments (only applies to root comments typically)
+    content_reference       = Column(JSONB)  # {start_pos: X, end_pos: Y, text: "referenced text"}
+    
+    # Threading and ordering
+    thread_position         = Column(Integer, default=0)  # Position within the thread for consistent ordering
+    reply_count             = Column(Integer, default=0)  # Cached count of direct replies
+    
     # Status and resolution
     is_resolved             = Column(Boolean, default=False)
     resolution_note         = Column(Text)
     resolved_by             = Column(BigInteger)
+    resolved_at             = Column(DateTime(timezone=True))
+    
+    # Simple engagement metrics
+    is_edited               = Column(Boolean, default=False)
+    edited_by               = Column(BigInteger)
+    edited_at               = Column(DateTime(timezone=True))
+    
+    
+    # Soft delete (recommended for comments)
+    is_deleted              = Column(Boolean, default=False)
+    deleted_by              = Column(BigInteger)
+    deleted_at              = Column(DateTime(timezone=True))
+    
+    
+    # Metadata for future extensibility
+    additional_metadata     = Column(JSONB)
+    
+    # Self-referencing relationships
+    # parent_comment = relationship("SectionContentComment", remote_side=[id], backref="replies")
+    # root_comment = relationship("SectionContentComment", remote_side=[id], backref="thread_comments")
 
 
 # Section Event Logs
