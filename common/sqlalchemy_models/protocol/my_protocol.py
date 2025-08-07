@@ -47,11 +47,11 @@ class MyProtocol(Base):
     notes                   = Column(Text)
 
     # Relationships
-    # trial_info          = relationship("ProtocolTrialInfo", back_populates="protocol", uselist=False, cascade="all, delete-orphan")
-    # sections            = relationship("ProtocolSections", back_populates="protocol", cascade="all, delete-orphan")
-    # documents           = relationship("ProtocolDocument", back_populates="protocol", cascade="all, delete-orphan")
+    trial_info          = relationship("ProtocolTrialInfo", back_populates="protocol", uselist=False, cascade="all, delete-orphan")
+    sections            = relationship("ProtocolSections", back_populates="protocol", cascade="all, delete-orphan")
+    documents           = relationship("ProtocolDocument", back_populates="protocol", cascade="all, delete-orphan")
     # knowledge_base      = relationship("KnowledgeBase", back_populates="protocol", cascade="all, delete-orphan")
-    # team_members        = relationship("ProtocolTeamMember", back_populates="protocol", cascade="all, delete-orphan")
+    team_members        = relationship("ProtocolTeamMember", back_populates="protocol", cascade="all, delete-orphan")
 
     @classmethod
     def generate_protocol_id(cls):
@@ -86,7 +86,7 @@ class ProtocolTrialInfo(Base):
     study_design            = Column(JSONB, default={})  # Study design (e.g., Randomized, Observational)
     
     # Relationships
-    # protocol = relationship("MyProtocol", back_populates="trial_info")
+    protocol = relationship("MyProtocol", back_populates="trial_info")
 
 
 
@@ -115,7 +115,7 @@ class ProtocolDocument(Base):
     additional_metadata = Column(JSONB)  # Additional metadata from processing
     
     # Relationships
-    # protocol = relationship("MyProtocol", back_populates="documents")
+    protocol = relationship("MyProtocol", back_populates="documents")
 
 
 
@@ -139,4 +139,4 @@ class ProtocolTeamMember(Base):
     
     
     # Relationships
-    # protocol = relationship("MyProtocol", back_populates="team_members")
+    protocol = relationship("MyProtocol", back_populates="team_members")
