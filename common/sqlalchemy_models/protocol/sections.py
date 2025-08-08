@@ -37,7 +37,7 @@ class ProtocolSections(Base):
     
     
     # Relationships
-    # protocol                = relationship("MyProtocol", back_populates="sections")
+    protocol                = relationship("MyProtocol", back_populates="sections")
     # content_versions        = relationship("SectionContentVersion", back_populates="section", cascade="all, delete-orphan", foreign_keys="SectionContentVersion.section_id")
     # current_version         = relationship("SectionContentVersion", foreign_keys=[current_version_id], post_update=True)
     # latest_approved_version = relationship("SectionContentVersion", foreign_keys=[latest_approved_version_id], post_update=True)
