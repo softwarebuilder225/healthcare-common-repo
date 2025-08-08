@@ -24,7 +24,7 @@ class GetConversationsForSectionForm(BaseModel):
 
 class GetConversationHistoryForm(BaseModel):
     """Form for getting conversation history"""
-    
+    user_id: int
     conversation_id: int
 
 
