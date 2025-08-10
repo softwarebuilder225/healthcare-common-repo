@@ -431,6 +431,7 @@ async def create_oauth_state(db: AsyncSession, state: str, provider: str, redire
     
     db.add(oauth_state)
     await db.commit()
+    await db.refresh(oauth_state)
     return oauth_state
 
 
