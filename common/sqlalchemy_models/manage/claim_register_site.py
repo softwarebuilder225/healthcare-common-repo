@@ -20,6 +20,7 @@ class RequestSiteStatus(enum.Enum):
 class ClaimSiteRequest(Base):
     __tablename__ = 'claim_site_request'
     __table_args__ = (
+        UniqueConstraint('site_id', 'contact_email', name='uq_claim_site_request'),
         {'schema': 'sites'}
     )
 
@@ -45,6 +46,7 @@ class ClaimSiteRequest(Base):
 class RegisterSiteRequest(Base):
     __tablename__ = 'register_site_request'
     __table_args__ = (
+        UniqueConstraint('site_name', 'contact_email', name='uq_register_site_request'),
         {'schema': 'sites'}
     )
 
@@ -68,6 +70,10 @@ class RegisterSiteRequest(Base):
 
     status              = Column(Enum(RequestSiteStatus, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False, default=RequestSiteStatus.NEW_REQUEST)
     tags                = Column(ARRAY(String), nullable=False, server_default='{}')
-    notes               = Column(Text)
+    notes               = Column(String(255))
+
+    approved_by         = Column(BigInteger, ForeignKey('users.users.id', ondelete='SET NULL'), nullable=True)
+    approved_at         = Column(DateTime(timezone=True), nullable=True)
+    rejection_reason    = Column(Text, nullable=True)
 
     site = relationship("KitsaSite", back_populates="register_site", passive_deletes=True)
