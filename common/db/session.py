@@ -175,6 +175,14 @@ async def get_async_db() -> AsyncSession:
     db = _async_session_factory()
     try:
         yield db
+        # Commit any pending transactions
+        if db.in_transaction():
+            await db.commit()
+    except Exception:
+        # Rollback on error
+        if db.in_transaction():
+            await db.rollback()
+        raise
     finally:
         await db.close()
 
