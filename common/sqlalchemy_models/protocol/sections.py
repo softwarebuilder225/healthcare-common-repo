@@ -2,19 +2,13 @@
 Pydantic Models for Clinical Trial Protocol Sections
 """
 
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, UUID as SQLAlchemyUUID, func
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, UniqueConstraint, Enum, Table, func, Float
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from sqlalchemy.orm import relationship, backref
 
-from pydantic import BaseModel, Field, validator
-from typing import List, Optional, Dict, Any, Union
-from datetime import datetime, date
-import uuid
-from uuid import uuid4
 
-from common.sqlalchemy_models.base_class import Base
-
-from common.sqlalchemy_models.protocol.enum import ConversationStatus, SectionType, SectionStatus
+from common.sqlalchemy_models.base_class    import Base
+from common.sqlalchemy_models.protocol.enum import SectionType, SectionStatus
 
 
 
@@ -35,16 +29,48 @@ class SectionList(Base):
     tags            = Column(ARRAY(String), server_default='{}')
     notes           = Column(Text)
     
+    # Relationships
+    protocol                    = relationship("MyProtocol", back_populates="sections", passive_deletes=True)
+    section_agent_relations     = relationship("SectionAgentRelation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    conversations               = relationship("Conversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    section_infos               = relationship("SectionInfo", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    content_versions            = relationship("SectionContentVersion", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    workflow_stage_instances    = relationship("WorkflowStageInstance", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+
+
+class SectionAgentRelation(Base):
+    """
+    Specific instances of agents assigned to sections.
+    Each section can have multiple agent instances for different purposes.
+    """
+    __tablename__ = "section_agent_relation"
+    __table_args__ = (
+        UniqueConstraint('protocol_id', 'section_id', 'agent_master_id', name='uq_section_agent_relation'),
+        {'schema': 'protocol'}
+    )
+
+    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
+    protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id", ondelete="CASCADE"), nullable=False)
+    agent_master_id             = Column(BigInteger, ForeignKey("protocol.agent_master.id", ondelete="CASCADE"), nullable=False)
+    
+    instance_description        = Column(Text)
+    
+    # Override agent settings for this instance
+    system_prompt               = Column(Text)  # Override default system prompt
+    model_id                    = Column(BigInteger, ForeignKey("protocol.agent_model_list.id", ondelete="SET NULL"), nullable=True)
+    max_tokens                  = Column(Integer)  # Override default
+    temperature                 = Column(Float)   # Override default
+    
+    # Instance state
+    instance_config             = Column(JSONB)  # Instance-specific configuration
     
     # Relationships
-    protocol                = relationship("MyProtocol", back_populates="sections")
-    # content_versions        = relationship("SectionContentVersion", back_populates="section", cascade="all, delete-orphan", foreign_keys="SectionContentVersion.section_id")
-    # current_version         = relationship("SectionContentVersion", foreign_keys=[current_version_id], post_update=True)
-    # latest_approved_version = relationship("SectionContentVersion", foreign_keys=[latest_approved_version_id], post_update=True)
-    # approval_history        = relationship("SectionApprovalHistory", back_populates="section", cascade="all, delete-orphan")
-    # ai_agent_sessions       = relationship("AIAgentSession", back_populates="section", cascade="all, delete-orphan")
-    # comments                = relationship("SectionComment", back_populates="section", cascade="all, delete-orphan")
-    # workflow_history        = relationship("SectionWorkflowHistory", back_populates="section", cascade="all, delete-orphan")
+    agent_master                = relationship("AgentMaster", back_populates="agent_section_relations", passive_deletes=True)
+    protocol                    = relationship("MyProtocol", back_populates="section_agent_relations", passive_deletes=True)
+    section                     = relationship("SectionList", back_populates="section_agent_relations", passive_deletes=True)
+    model                       = relationship("AgentModelList", foreign_keys=[model_id], passive_deletes=True)
+    agent_states                = relationship("AgentState", back_populates="section_agent_relation", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class SectionInfo(Base):
@@ -52,15 +78,14 @@ class SectionInfo(Base):
     __table_args__ = {'schema': 'protocol'}
     
     id              = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id     = Column(BigInteger, ForeignKey("protocol.my_protocols.id"), nullable=False)
-    section_id      = Column(BigInteger, ForeignKey("protocol.section_list.id"))
+    protocol_id     = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
+    section_id      = Column(BigInteger, ForeignKey("protocol.section_list.id", ondelete="CASCADE"), nullable=False)
 
     info_type               = Column(String(50), nullable=False)  # e.g., "background", "rationale", "documentation"
     info_content            = Column(Text)
     info_metadata           = Column(JSONB)
 
-    
     # Relationships
-    # protocol = relationship("MyProtocol", back_populates="sections")
-    # approvals = relationship("SectionApproval", back_populates="section")
+    protocol = relationship("MyProtocol", back_populates="section_infos", passive_deletes=True)
+    section = relationship("SectionList", back_populates="section_infos", passive_deletes=True)
 

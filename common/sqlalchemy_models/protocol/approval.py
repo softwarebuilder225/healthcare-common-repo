@@ -1,11 +1,7 @@
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, func, UUID as SQLAlchemyUUID
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, func
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
-from pgvector.sqlalchemy import Vector
 from datetime import datetime, timezone
-import enum
-import uuid
-from uuid import uuid4
 
 from common.sqlalchemy_models.base_class import Base
 
@@ -28,6 +24,9 @@ class WorkflowDefinition(Base):
     
     # Workflow stage configuration
     stages_config       = Column(JSONB)
+    
+    # Relationships
+    workflow_stages     = relationship("WorkflowStage", back_populates="workflow_definition", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class WorkflowStage(Base):
@@ -49,6 +48,10 @@ class WorkflowStage(Base):
     # Assignment rules
     min_approvers               = Column(Integer, default=1)
     max_approvers               = Column(Integer, default=1)
+    
+    # Relationships
+    workflow_definition         = relationship("WorkflowDefinition", back_populates="workflow_stages", passive_deletes=True)
+    workflow_stage_instances    = relationship("WorkflowStageInstance", back_populates="workflow_stage", cascade="all, delete-orphan", passive_deletes=True)
 
 
 # Section-Specific Workflow Implementation
@@ -59,14 +62,17 @@ class WorkflowStageInstance(Base):
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     section_id                  = Column(BigInteger, ForeignKey('protocol.section_list.id', ondelete="CASCADE"), nullable=False)
-    workflow_stage_id           = Column(BigInteger, ForeignKey('protocol.workflow_stages.id'), nullable=False)
+    workflow_stage_id           = Column(BigInteger, ForeignKey('protocol.workflow_stages.id', ondelete="CASCADE"), nullable=False)
 
     #assignment details
     member_ids                  = Column(ARRAY(BigInteger), nullable=False)
     status                      = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), default=WorkflowStatus.NOT_STARTED)
 
     additional_metadata         = Column(JSONB)
-
+    
+    # Relationships
+    section                     = relationship("SectionList", back_populates="workflow_stage_instances", passive_deletes=True)
+    workflow_stage              = relationship("WorkflowStage", back_populates="workflow_stage_instances", passive_deletes=True)
 
 
 # Content Management with Versioning and Locking
@@ -88,7 +94,10 @@ class SectionContentVersion(Base):
     # Content locking
     lock_status             = Column(Enum(ContentLockStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), default=ContentLockStatus.UNLOCKED)
     locked_by               = Column(BigInteger)
-
+    
+    # Relationships
+    section                 = relationship("SectionList", back_populates="content_versions", passive_deletes=True)
+    comments                = relationship("SectionContentComment", back_populates="content_version", cascade="all, delete-orphan", passive_deletes=True)
 
 
 # Comments and Feedback System
@@ -138,14 +147,15 @@ class SectionContentComment(Base):
     # Metadata for future extensibility
     additional_metadata     = Column(JSONB)
     
-    # Self-referencing relationships
-    # parent_comment = relationship("SectionContentComment", remote_side=[id], backref="replies")
-    # root_comment = relationship("SectionContentComment", remote_side=[id], backref="thread_comments")
+    # Relationships
+    content_version         = relationship("SectionContentVersion", back_populates="comments", passive_deletes=True)
+    parent_comment          = relationship("SectionContentComment", remote_side=[id], backref="child_comments", passive_deletes=True)
+    root_comment            = relationship("SectionContentComment", remote_side=[id], passive_deletes=True)
 
 
 # Section Event Logs
 class SectionEventLog(Base):
-    __tablename__   = "section_event_logs"
+    __tablename__   = "section_event_log"
     __table_args__  = {'schema': 'protocol'}
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
@@ -165,3 +175,9 @@ class SectionEventLog(Base):
     # Action context
     comments                    = Column(Text)
     action_metadata             = Column(JSONB)  # Additional context for the action
+    
+    # Relationships
+    section                     = relationship("SectionList", back_populates="event_logs", passive_deletes=True)
+    content_version             = relationship("SectionContentVersion", passive_deletes=True)
+    from_stage                  = relationship("WorkflowStage", foreign_keys=[from_stage_id], passive_deletes=True)
+    to_stage                    = relationship("WorkflowStage", foreign_keys=[to_stage_id], passive_deletes=True)
