@@ -42,7 +42,7 @@ class AgentState(Base):
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     conversation_id             = Column(BigInteger, ForeignKey("protocol.conversations.id"), nullable=False)
-    section_id                  = Column(BigInteger, ForeignKey("protocol.protocol_sections.id"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id"), nullable=False)
     gathered_information        = Column(JSONB)  # Current state of gathered info
     completeness_score          = Column(Integer)  # 0-100
     missing_elements            = Column(JSONB)  # Array of missing elements
@@ -59,59 +59,3 @@ class AgentModelList(Base):
     model_provider          = Column(String(255), nullable=False)
     model_path              = Column(String(512), nullable=False)
     config                  = Column(JSONB)
-
-
-
-# class AIAgentSession(Base):
-#     __tablename__ = "ai_agent_sessions"
-#     __table_args__ = {'schema': 'protocol'}
-    
-#     id = Column(BigInteger, primary_key=True, autoincrement=True)
-#     session_id = Column(String(64), nullable=False, unique=True)
-#     user_id = Column(BigInteger, nullable=False)
-#     protocol_id = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"))
-#     section_id = Column(BigInteger, ForeignKey('protocol.protocol_sections.id', ondelete="SET NULL"))
-    
-#     # Session details
-#     agent_type = Column(String(100), nullable=False)  # research, section_writer, protocol_compiler
-#     started_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-#     ended_at = Column(DateTime(timezone=True))
-#     is_active = Column(Boolean, default=True)
-    
-#     # Configuration
-#     model_config = Column(JSONB)  # Model parameters, temperature, etc.
-#     context_data = Column(JSONB)  # Initial context provided to agent
-    
-#     # Relationships
-#     # protocol = relationship("MyProtocol")
-#     # section = relationship("ProtocolSection", back_populates="ai_agent_sessions")
-#     # messages = relationship("AIAgentMessage", back_populates="session", cascade="all, delete-orphan")
-    
-#     # @classmethod
-#     # def generate_session_id(cls):
-#     #     """Generate a unique session ID"""
-#     #     return f"AS-{uuid.uuid4().hex[:16].upper()}"
-
-
-
-
-# class AIAgentMessage(Base):
-#     __tablename__ = "ai_agent_messages"
-#     __table_args__ = {'schema': 'protocol'}
-    
-#     id = Column(BigInteger, primary_key=True, autoincrement=True)
-#     session_id = Column(BigInteger, ForeignKey('protocol.ai_agent_sessions.id', ondelete="CASCADE"), nullable=False)
-#     message_type = Column(String(50), nullable=False)  # user, assistant, system
-#     content = Column(Text, nullable=False)
-    
-#     # Additional data
-#     additional_metadata = Column(JSONB)  # Tool calls, sources used, etc.
-#     timestamp = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-    
-#     # For tracking edits/regenerations
-#     parent_message_id = Column(BigInteger, ForeignKey('protocol.ai_agent_messages.id'))
-#     is_current = Column(Boolean, default=True)
-    
-#     # Relationships
-#     session = relationship("AIAgentSession", back_populates="messages")
-#     parent_message = relationship("AIAgentMessage", remote_side=[id])

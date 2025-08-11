@@ -58,7 +58,7 @@ class WorkflowStageInstance(Base):
     __table_args__  = {'schema': 'protocol'}
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    section_id                  = Column(BigInteger, ForeignKey('protocol.protocol_sections.id', ondelete="CASCADE"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey('protocol.section_list.id', ondelete="CASCADE"), nullable=False)
     workflow_stage_id           = Column(BigInteger, ForeignKey('protocol.workflow_stages.id'), nullable=False)
 
     #assignment details
@@ -75,7 +75,7 @@ class SectionContentVersion(Base):
     __table_args__  = {'schema': 'protocol'}
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    section_id              = Column(BigInteger, ForeignKey('protocol.protocol_sections.id', ondelete="CASCADE"), nullable=False)
+    section_id              = Column(BigInteger, ForeignKey('protocol.section_list.id', ondelete="CASCADE"), nullable=False)
     
     version_number          = Column(Integer, nullable=False)
     version_name            = Column(String(100))           # "Initial Draft", "Post-Review v1", etc.
@@ -149,7 +149,7 @@ class SectionEventLog(Base):
     __table_args__  = {'schema': 'protocol'}
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    section_id                  = Column(BigInteger, ForeignKey('protocol.protocol_sections.id', ondelete="CASCADE"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey('protocol.section_list.id', ondelete="CASCADE"), nullable=False)
     content_version_id          = Column(BigInteger, ForeignKey('protocol.section_content_versions.id', ondelete="CASCADE"))
     
     # Action details
