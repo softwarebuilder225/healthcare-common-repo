@@ -8,7 +8,7 @@ import uuid
 
 from common.sqlalchemy_models.base_class import Base
 
-from common.sqlalchemy_models.protocol.sections import ProtocolSections
+from common.sqlalchemy_models.protocol.sections import SectionList
 from common.sqlalchemy_models.protocol.knowledge_base    import KnowledgeBase
 from common.sqlalchemy_models.protocol.enum import ProtocolRole
 
@@ -49,7 +49,7 @@ class MyProtocol(Base):
 
     # Relationships
     trial_info          = relationship("ProtocolTrialInfo", back_populates="protocol", uselist=False, cascade="all, delete-orphan")
-    sections            = relationship("ProtocolSections", back_populates="protocol", cascade="all, delete-orphan")
+    sections            = relationship("SectionList", back_populates="protocol", cascade="all, delete-orphan")
     documents           = relationship("ProtocolDocument", back_populates="protocol", cascade="all, delete-orphan")
     # knowledge_base      = relationship("KnowledgeBase", back_populates="protocol", cascade="all, delete-orphan")
     team_members        = relationship("ProtocolTeamMember", back_populates="protocol", cascade="all, delete-orphan")
