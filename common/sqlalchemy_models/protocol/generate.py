@@ -1,5 +1,5 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table
-from sqlalchemy.dialects.postgresql import JSONB, ARRAY
+from sqlalchemy.dialects    import postgresql
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -18,7 +18,7 @@ class DocumentTemplate(Base):
     name                         = Column(String(255), nullable=False)
     description                  = Column(Text)
     template_file_path           = Column(String(500))  # Path to Word template
-    template_mapping             = Column(JSONB)  # Mapping of sections to template placeholders
+    template_mapping             = Column(postgresql.JSONB, server_default='{}')
     is_active                    = Column(Boolean, default=True)
     
     # Relationships
@@ -34,8 +34,8 @@ class GeneratedDocument(Base):
     template_id                 = Column(BigInteger, ForeignKey("protocol.document_templates.id", ondelete="SET NULL"))
     file_path                   = Column(String(500))
     file_name                   = Column(String(255))
-    sections_included           = Column(JSONB)  # Which sections were included
-    generation_metadata         = Column(JSONB)
+    sections_included           = Column(postgresql.JSONB, server_default='{}')
+    generation_metadata         = Column(postgresql.JSONB, server_default='{}')
 
     # Relationships
     protocol = relationship("MyProtocol", back_populates="generated_documents", passive_deletes=True)

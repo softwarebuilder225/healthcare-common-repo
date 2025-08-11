@@ -2,7 +2,7 @@
 SQLAlchemy Models for Clinical Trial Protocol System - Agent-Centric Architecture
 """
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, Float
-from sqlalchemy.dialects.postgresql import JSONB, ARRAY
+from sqlalchemy.dialects    import postgresql
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -36,7 +36,7 @@ class AgentMaster(Base):
     
     # Agent metadata
     is_active                   = Column(Boolean, default=True)    
-    agent_config                = Column(JSONB)
+    agent_config                = Column(postgresql.JSONB, server_default='{}')
     
     # Relationships
     agent_section_relations     = relationship("SectionAgentRelation", back_populates="agent_master", cascade="all, delete-orphan", passive_deletes=True)
@@ -59,9 +59,9 @@ class AgentState(Base):
     conversation_id             = Column(BigInteger, ForeignKey("protocol.conversations.id", ondelete="CASCADE"), nullable=False)
     
     # State tracking
-    gathered_information        = Column(JSONB)  # Current state of gathered info
+    gathered_information        = Column(postgresql.JSONB, server_default='{}')
     completeness_score          = Column(Integer)  # 0-100
-    missing_elements            = Column(JSONB)  # Array of missing elements
+    missing_elements            = Column(postgresql.JSONB, server_default='{}')
     conversation_summary        = Column(Text)
     ready_for_finalization      = Column(Boolean, default=False)
     
@@ -95,7 +95,7 @@ class AgentModelList(Base):
     
     # Model metadata
     is_active                   = Column(Boolean, default=True)    
-    config                      = Column(JSONB)
+    config                      = Column(postgresql.JSONB, server_default='{}')
     
     # Relationships
     agent_masters_default       = relationship("AgentMaster", back_populates="default_model", foreign_keys="AgentMaster.default_model_id")

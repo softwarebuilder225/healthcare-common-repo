@@ -1,6 +1,6 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum, func
 from sqlalchemy.orm import relationship, backref
-from sqlalchemy.dialects.postgresql import JSONB, ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY
 from datetime import datetime, timezone
 import enum
 

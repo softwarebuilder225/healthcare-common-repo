@@ -1,6 +1,7 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, func, UUID as SQLAlchemyUUID
 from sqlalchemy.orm import relationship
-from sqlalchemy.dialects.postgresql import JSONB, ARRAY
+from sqlalchemy.dialects    import postgresql
+from sqlalchemy.dialects.postgresql import ARRAY
 from pgvector.sqlalchemy import Vector
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -33,13 +34,13 @@ class KnowledgeBase(Base):
     title               = Column(String(512))
     content             = Column(Text)
     summary             = Column(Text)  # AI-generated summary of all research
-    structured_data     = Column(JSONB)  # For structured information
+    structured_data     = Column(postgresql.JSONB, server_default='{}')  # For structured information
 
     s3_url              = Column(Text)
     source_url          = Column(Text)
 
     is_active           = Column(Boolean, default=True)  # Indicates if this KB is currently active
-    research_context    = Column(JSONB)  # What the agent was researching
+    research_context    = Column(postgresql.JSONB, server_default='{}')  # What the agent was researching
 
     tags                = Column(ARRAY(String), nullable=False, server_default='{}')
     notes               = Column(Text)
@@ -59,7 +60,7 @@ class ResearchQuery(Base):
     source_type         = Column(Enum(KnowledgeSourceType, schema='protocol'), nullable=False)
     results_count       = Column(Integer)
     execution_time_ms   = Column(Integer)
-    research_metadata   = Column(JSONB)
+    research_metadata   = Column(postgresql.JSONB, server_default='{}')
 
 
 class KnowledgeBaseAgentResults(Base):
@@ -95,7 +96,7 @@ class KnowledgeBaseAgentSummaries(Base):
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id         = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
     summary             = Column(Text, nullable=False)
-    agent_output        = Column(JSONB, nullable=False)
+    agent_output        = Column(postgresql.JSONB, server_default='{}')
 
     # Relationships
     protocol            = relationship("MyProtocol", back_populates="kb_agent_summaries", passive_deletes=True)

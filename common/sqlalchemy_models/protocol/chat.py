@@ -1,7 +1,8 @@
 from sqlalchemy import Column, String, Boolean, Integer, Float, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, UUID as SQLAlchemyUUID
 from sqlalchemy.orm import relationship, backref
+from sqlalchemy.dialects    import postgresql
 
-from sqlalchemy.dialects.postgresql import JSONB, ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any, Union
 from uuid import uuid4
@@ -30,14 +31,14 @@ class Conversation(Base):
     total_tokens                = Column(Integer, default=0)
     last_summary_message_id     = Column(BigInteger, ForeignKey("protocol.conversation_summaries.id", ondelete="SET NULL"), nullable=True)
     
-    chat_metadata               = Column(JSONB)
+    chat_metadata               = Column(postgresql.JSONB, server_default='{}')
     
     # Relationships
     protocol = relationship("MyProtocol", back_populates="conversations", passive_deletes=True)
     section = relationship("SectionList", back_populates="conversations", passive_deletes=True)
     messages = relationship("ConversationMessage", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
     agent_states = relationship("AgentState", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
-    summaries = relationship("ConversationSummary", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
+    summaries = relationship("ConversationSummary", back_populates="conversation", foreign_keys="ConversationSummary.conversation_id", cascade="all, delete-orphan", passive_deletes=True)
     last_summary = relationship("ConversationSummary", foreign_keys=[last_summary_message_id], passive_deletes=True)
 
 
@@ -56,15 +57,15 @@ class ConversationMessage(Base):
     is_current                  = Column(Boolean, default=True)
 
     is_edited                   = Column(Boolean, default=False)
-    edit_history                = Column(JSONB, default=list)
+    edit_history                = Column(postgresql.JSONB, server_default='{}')
 
-    additional_metadata         = Column(JSONB)
+    additional_metadata         = Column(postgresql.JSONB, server_default='{}')
 
     # Relationships
     conversation = relationship("Conversation", back_populates="messages", passive_deletes=True)
     model = relationship("AgentModelList", back_populates="conversation_messages", passive_deletes=True)
     parent_message = relationship("ConversationMessage", remote_side=[id], passive_deletes=True)
-    child_messages = relationship("ConversationMessage", back_populates="parent_message", cascade="all, delete-orphan", passive_deletes=True)
+    child_messages = relationship("ConversationMessage", back_populates="parent_message", foreign_keys=[parent_message_id], cascade="all, delete-orphan", passive_deletes=True)
 
 
 class ConversationSummary(Base):
@@ -75,9 +76,9 @@ class ConversationSummary(Base):
     conversation_id             = Column(BigInteger, ForeignKey('protocol.conversations.id', ondelete='CASCADE'), nullable=False)
     summary_type                = Column(String(50), nullable=False) # context_window, session_end, action_items, user_preferences
     content                     = Column(Text, nullable=False)
-    key_topics                  = Column(JSONB, default=list)
-    important_facts             = Column(JSONB, default=list)
-    user_preferences            = Column(JSONB, default=dict)
+    key_topics                  = Column(postgresql.JSONB, server_default='{}')
+    important_facts             = Column(postgresql.JSONB, server_default='{}')
+    user_preferences            = Column(postgresql.JSONB, server_default='{}')
 
     start_message_id            = Column(BigInteger, ForeignKey('protocol.conversation_messages.id', ondelete="SET NULL"), nullable=False)
     end_message_id              = Column(BigInteger, ForeignKey('protocol.conversation_messages.id', ondelete="SET NULL"), nullable=False)
@@ -86,10 +87,9 @@ class ConversationSummary(Base):
     token_count                 = Column(Integer, nullable=False)
     version                     = Column(Integer, default=1)
 
-    additional_metadata         = Column(JSONB)
+    additional_metadata         = Column(postgresql.JSONB, server_default='{}')
 
     # Relationships
-    conversation = relationship("Conversation", back_populates="summaries", passive_deletes=True)
+    conversation = relationship("Conversation", back_populates="summaries", foreign_keys=[conversation_id], passive_deletes=True)
     start_message = relationship("ConversationMessage", foreign_keys=[start_message_id], passive_deletes=True)
     end_message = relationship("ConversationMessage", foreign_keys=[end_message_id], passive_deletes=True)
-    # conversations_last_summary = relationship("Conversation", back_populates="last_summary", foreign_keys="Conversation.last_summary_message_id")
