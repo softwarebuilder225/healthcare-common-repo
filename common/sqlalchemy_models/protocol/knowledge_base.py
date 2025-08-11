@@ -3,110 +3,63 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from pgvector.sqlalchemy import Vector
 from datetime import datetime, timezone
-import enum
-import uuid
 from uuid import uuid4
+
+from common.sqlalchemy_models.protocol.enum import KnowledgeSourceType
 
 from common.sqlalchemy_models.base_class import Base
 from common.sqlalchemy_models.protocol.enum import KnowledgeSourceType, KnowledgeBaseType, KnowledgeBaseScope
 
 
-
-# Unified Knowledge Base Model
-class KnowledgeBaseOrig(Base):
+class KnowledgeBase(Base):
     __tablename__ = "knowledge_base"
     __table_args__ = (
         UniqueConstraint('source_id', 'source_type', 'scope', 'protocol_id', name='uq_kb_source_scope'),
         {'schema': 'protocol'}
     )
     
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     
     # Scope - determines if this is global or protocol-specific
-    scope = Column(Enum(KnowledgeBaseScope, schema='protocol'), nullable=False, default=KnowledgeBaseScope.GLOBAL)
-    protocol_id = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"))  # NULL for global scope
+    scope               = Column(Enum(KnowledgeBaseScope, schema='protocol'), nullable=False, default=KnowledgeBaseScope.PROTOCOL)
+    protocol_id         = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"))  # NULL for global scope
     
     # Knowledge base metadata
-    kb_type = Column(Enum(KnowledgeBaseType, schema='protocol'), nullable=False)
-    source_id = Column(String(255), nullable=False)  # Document ID, CT.gov ID, etc.
-    source_type = Column(String(100), nullable=False)  # document, clinical_trial, etc.
+    type                = Column(Enum(KnowledgeBaseType, schema='protocol'), nullable=False)
+    source_id           = Column(String(255), nullable=False)  # Document ID, CT.gov ID, etc.
+    source_type         = Column(String(100), nullable=False)  # document, clinical_trial, etc.
     
     # Content
-    title = Column(String(512))
-    content = Column(Text)
-    structured_data = Column(JSONB)  # For structured information
-    
-    # Search and categorization
-    tags = Column(ARRAY(String))
-    conditions = Column(ARRAY(String))
-    
-    # Research agent specific fields
-    agent_session_id = Column(BigInteger, ForeignKey('protocol.ai_agent_sessions.id'))
-    research_context = Column(JSONB)  # What the agent was researching
-    summary = Column(Text)  # AI-generated summary of all research
+    title               = Column(String(512))
+    content             = Column(Text)
+    summary             = Column(Text)  # AI-generated summary of all research
+    structured_data     = Column(JSONB)  # For structured information
+
+    s3_url              = Column(Text)
+    source_url          = Column(Text)
+
+    is_active           = Column(Boolean, default=True)  # Indicates if this KB is currently active
+    research_context    = Column(JSONB)  # What the agent was researching
+
+    tags                = Column(ARRAY(String), nullable=False, server_default='{}')
+    notes               = Column(Text)
 
     # Relationships
-    # protocol = relationship("MyProtocol", back_populates="knowledge_base")
-    # agent_session = relationship("AIAgentSession")
-    # embeddings = relationship("KnowledgeBaseEmbeddings", back_populates="knowledge_base", cascade="all, delete-orphan")
-
-
-class KnowledgeBase(Base):
-    __tablename__ = "knowledge_bases"
-    
-    id = Column(SQLAlchemyUUID(as_uuid=True), primary_key=True, default=uuid4)
-    protocol_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("protocols.id"), nullable=False)
-    molecule_name = Column(String(200), nullable=False)
-    indication = Column(String(500), nullable=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
-    research_status = Column(String(50), default="pending")  # pending, in_progress, completed
-    summary = Column(Text)  # AI-generated summary of all research
-    
-    # Relationships
-    # protocol = relationship("Protocol", back_populates="knowledge_base")
-    # research_items = relationship("KnowledgeItem", back_populates="knowledge_base")
-
-
-
-
-class KnowledgeItem(Base):
-    __tablename__ = "knowledge_items"
-    
-    id = Column(SQLAlchemyUUID(as_uuid=True), primary_key=True, default=uuid4)
-    knowledge_base_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("knowledge_bases.id"), nullable=False)
-    source_type = Column(Enum(KnowledgeSourceType), nullable=False)
-    title = Column(String(1000))
-    url = Column(Text)
-    content = Column(Text)
-    summary = Column(Text)  # AI-generated summary
-    key_findings = Column(JSONB)  # Structured key points
-    relevance_score = Column(Integer)  # 1-10 relevance to the protocol
-    citations = Column(JSONB)  # Citation information
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    research_metadata = Column(JSONB)  # Source-specific metadata
-    
-    # Relationships
-    # knowledge_base = relationship("KnowledgeBase", back_populates="research_items")
-
+    protocol            = relationship("MyProtocol", back_populates="knowledge_bases", passive_deletes=True)
+    embeddings          = relationship("KnowledgeBaseEmbeddings", back_populates="knowledge_base", cascade="all, delete-orphan", passive_deletes=True)
 
 
 # Research and Tool Usage Tracking
 class ResearchQuery(Base):
-    __tablename__ = "research_queries"
-    __table_args__ = (
-        {'schema': 'protocol'}
-    )
+    __tablename__ = "knowledge_base_research_queries"
+    __table_args__ = {'schema': 'protocol'}
     
-    id = Column(SQLAlchemyUUID(as_uuid=True), primary_key=True, default=uuid4)
-    # knowledge_base_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("knowledge_bases.id"))
-    # agent_run_id = Column(SQLAlchemyUUID(as_uuid=True), ForeignKey("agent_runs.id"))
-    query_text = Column(Text, nullable=False)
-    source_type = Column(Enum(KnowledgeSourceType), nullable=False)
-    results_count = Column(Integer)
-    execution_time_ms = Column(Integer)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    research_metadata = Column(JSONB)
+    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
+    query_text          = Column(Text, nullable=False)
+    source_type         = Column(Enum(KnowledgeSourceType, schema='protocol'), nullable=False)
+    results_count       = Column(Integer)
+    execution_time_ms   = Column(Integer)
+    research_metadata   = Column(JSONB)
 
 
 class KnowledgeBaseAgentResults(Base):
@@ -115,47 +68,49 @@ class KnowledgeBaseAgentResults(Base):
         UniqueConstraint("protocol_id", "url", "summary_id", name='uq_kb_agent_results'),
         {'schema': 'protocol'}
     )
-    
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id = Column(BigInteger, nullable=False)
-    title = Column(String(512), nullable=False)
-    url = Column(Text)
-    date = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-    summary = Column(Text,nullable=True)
-    in_kb = Column(Boolean, default=False, nullable=False) #Indicates if this result is already in the knowledge base
-    summary_id = Column(BigInteger, ForeignKey('protocol.knowledge_base_agent_summaries.id', ondelete="CASCADE"), nullable=False)
-    embedding_id = Column(BigInteger, ForeignKey('protocol.knowledge_base_embeddings.id', ondelete="CASCADE"), nullable=True)
 
-    
+    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
+    protocol_id         = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
+    title               = Column(String(512), nullable=False)
+    url                 = Column(Text)
+    date                = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    summary             = Column(Text, nullable=True)
+    in_kb               = Column(Boolean, default=False, nullable=False) #Indicates if this result is already in the knowledge base
+    summary_id          = Column(BigInteger, ForeignKey('protocol.knowledge_base_agent_summaries.id', ondelete="CASCADE"), nullable=False)
+    embedding_id        = Column(BigInteger, ForeignKey('protocol.knowledge_base_embeddings.id', ondelete="CASCADE"), nullable=True)
+
     # Relationships
-    # knowledge_base = relationship("KnowledgeBase", back_populates="agent_results")
+    protocol            = relationship("MyProtocol", back_populates="kb_agent_results", passive_deletes=True)
+    agent_summary       = relationship("KnowledgeBaseAgentSummaries", back_populates="agent_results", passive_deletes=True)
+    embedding           = relationship("KnowledgeBaseEmbeddings", passive_deletes=True)
+
+
 class KnowledgeBaseAgentSummaries(Base):
     __tablename__ = "knowledge_base_agent_summaries"
     __table_args__ = (
         UniqueConstraint("protocol_id", "summary", name='uq_kb_agent_summaries'),
         {'schema': 'protocol'}
     )
-    
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id = Column(BigInteger, nullable=False)
-    summary = Column(Text, nullable=False)
-    agent_output = Column(JSONB,nullable =False)
+
+    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
+    protocol_id         = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
+    summary             = Column(Text, nullable=False)
+    agent_output        = Column(JSONB, nullable=False)
+
+    # Relationships
+    protocol            = relationship("MyProtocol", back_populates="kb_agent_summaries", passive_deletes=True)
+    agent_results       = relationship("KnowledgeBaseAgentResults", back_populates="agent_summary", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class KnowledgeBaseEmbeddings(Base):
-    __tablename__ = 'knowledge_base_embeddings'
-    __table_args__ = (
-        {'schema': 'protocol'}
-    )
-
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id = Column(BigInteger, nullable=False)
-    content_token_length = Column(Integer)
-    embeddings = Column(Vector(1024))
-
-
-
-
-
-
-   
+    __tablename__ = "knowledge_base_embeddings"
+    __table_args__ = {'schema': 'protocol'}
+    
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    knowledge_base_id       = Column(BigInteger, ForeignKey('protocol.knowledge_base.id', ondelete="CASCADE"), nullable=False)
+    content_token_length    = Column(Integer)
+    embeddings              = Column(Vector(1024))
+    
+    # Relationships
+    knowledge_base          = relationship("KnowledgeBase", back_populates="embeddings", passive_deletes=True)
+    # agent_results         = relationship("KnowledgeBaseAgentResults", back_populates="embedding", foreign_keys="KnowledgeBaseAgentResults.embedding_id")
