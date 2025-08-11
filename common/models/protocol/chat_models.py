@@ -25,6 +25,7 @@ class GetConversationsForSectionForm(BaseModel):
 class GetConversationHistoryForm(BaseModel):
     """Form for getting conversation history"""
     user_id: int
+    protocol_id: int
     conversation_id: int
 
 
@@ -43,6 +44,7 @@ class StartConversationForm(BaseModel):
 class SendMessageForm(BaseModel):
     """Form for sending a message"""
     
+    user_id: int
     protocol_id: int
     conversation_id: int
     message: str
