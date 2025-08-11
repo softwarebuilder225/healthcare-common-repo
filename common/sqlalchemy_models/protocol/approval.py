@@ -1,6 +1,8 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, func
 from sqlalchemy.orm import relationship
-from sqlalchemy.dialects.postgresql import JSONB, ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects    import postgresql
+
 from datetime import datetime, timezone
 
 from common.sqlalchemy_models.base_class import Base
@@ -23,7 +25,7 @@ class WorkflowDefinition(Base):
     is_default          = Column(Boolean, default=False)
     
     # Workflow stage configuration
-    stages_config       = Column(JSONB)
+    stages_config       = Column(postgresql.JSONB, server_default='{}')
     
     # Relationships
     workflow_stages     = relationship("WorkflowStage", back_populates="workflow_definition", cascade="all, delete-orphan", passive_deletes=True)
@@ -68,7 +70,7 @@ class WorkflowStageInstance(Base):
     member_ids                  = Column(ARRAY(BigInteger), nullable=False)
     status                      = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), default=WorkflowStatus.NOT_STARTED)
 
-    additional_metadata         = Column(JSONB)
+    additional_metadata         = Column(postgresql.JSONB, server_default='{}')
     
     # Relationships
     section                     = relationship("SectionList", back_populates="workflow_stage_instances", passive_deletes=True)
@@ -120,7 +122,7 @@ class SectionContentComment(Base):
     comment_text            = Column(Text, nullable=False)
     
     # For inline comments (only applies to root comments typically)
-    content_reference       = Column(JSONB)  # {start_pos: X, end_pos: Y, text: "referenced text"}
+    content_reference       = Column(postgresql.JSONB, server_default='{}')  # {start_pos: X, end_pos: Y, text: "referenced text"}
     
     # Threading and ordering
     thread_position         = Column(Integer, default=0)  # Position within the thread for consistent ordering
@@ -137,20 +139,18 @@ class SectionContentComment(Base):
     edited_by               = Column(BigInteger)
     edited_at               = Column(DateTime(timezone=True))
     
-    
     # Soft delete (recommended for comments)
     is_deleted              = Column(Boolean, default=False)
     deleted_by              = Column(BigInteger)
     deleted_at              = Column(DateTime(timezone=True))
     
-    
     # Metadata for future extensibility
-    additional_metadata     = Column(JSONB)
+    additional_metadata     = Column(postgresql.JSONB, server_default='{}')
     
-    # Relationships
+    # Relationships - Fixed with explicit foreign_keys
     content_version         = relationship("SectionContentVersion", back_populates="comments", passive_deletes=True)
-    parent_comment          = relationship("SectionContentComment", remote_side=[id], backref="child_comments", passive_deletes=True)
-    root_comment            = relationship("SectionContentComment", remote_side=[id], passive_deletes=True)
+    parent_comment          = relationship("SectionContentComment", remote_side=[id], foreign_keys=[parent_comment_id], backref="child_comments", passive_deletes=True)
+    root_comment            = relationship("SectionContentComment", remote_side=[id], foreign_keys=[root_comment_id], passive_deletes=True)
 
 
 # Section Event Logs
@@ -174,7 +174,7 @@ class SectionEventLog(Base):
     
     # Action context
     comments                    = Column(Text)
-    action_metadata             = Column(JSONB)  # Additional context for the action
+    action_metadata             = Column(postgresql.JSONB, server_default='{}')  # Additional context for the action
     
     # Relationships
     section                     = relationship("SectionList", back_populates="event_logs", passive_deletes=True)

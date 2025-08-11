@@ -1,6 +1,6 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum, ARRAY, text
 from sqlalchemy.orm import relationship, backref
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects    import postgresql
 from datetime import datetime, timezone
 import enum
 
@@ -30,12 +30,12 @@ class SiteStatistics(Base):
     # Sponsor statistics    
     unique_sponsors_count       = Column(Integer, default=0)
     all_sponsors                = Column(ARRAY(String), server_default='{}')
-    top_sponsors_manual         = Column(JSONB)  # List of {sponsor_id, sponsor_name, trial_count}
+    top_sponsors_manual         = Column(postgresql.JSONB, server_default='{}')  # List of {sponsor_id, sponsor_name, trial_count}
 
     # Condition statistics  
     unique_conditions_count     = Column(Integer, default=0)
     all_conditions              = Column(ARRAY(String), server_default='{}')
-    top_conditions_manual       = Column(JSONB)  # List of {condition_name, trial_count}
+    top_conditions_manual       = Column(postgresql.JSONB, server_default='{}')  # List of {condition_name, trial_count}
 
     # Performance metrics   
     total_patients              = Column(Integer, default=0)
@@ -48,7 +48,7 @@ class SiteStatistics(Base):
     avg_retention_rate          = Column(Numeric(5, 2))           # Percentage
     
     # Recruitment status summary
-    recruitment_status_summary  = Column(JSONB)  # {'active': count, 'completed': count, etc.}
+    recruitment_status_summary  = Column(postgresql.JSONB, server_default='{}')  # {'active': count, 'completed': count, etc.}
     
     # Time-based metrics
     first_trial_date            = Column(DateTime)

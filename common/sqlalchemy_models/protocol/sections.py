@@ -3,7 +3,9 @@ Pydantic Models for Clinical Trial Protocol Sections
 """
 
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, UniqueConstraint, Enum, Table, func, Float
-from sqlalchemy.dialects.postgresql import JSONB, ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects    import postgresql
+
 from sqlalchemy.orm import relationship, backref
 
 
@@ -36,6 +38,8 @@ class SectionList(Base):
     section_infos               = relationship("SectionInfo", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     content_versions            = relationship("SectionContentVersion", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     workflow_stage_instances    = relationship("WorkflowStageInstance", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    agent_states                = relationship("AgentState", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    event_logs                  = relationship("SectionEventLog", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class SectionAgentRelation(Base):
@@ -63,14 +67,13 @@ class SectionAgentRelation(Base):
     temperature                 = Column(Float)   # Override default
     
     # Instance state
-    instance_config             = Column(JSONB)  # Instance-specific configuration
+    instance_config             = Column(postgresql.JSONB, server_default='{}')  # Instance-specific configuration
     
     # Relationships
     agent_master                = relationship("AgentMaster", back_populates="agent_section_relations", passive_deletes=True)
     protocol                    = relationship("MyProtocol", back_populates="section_agent_relations", passive_deletes=True)
     section                     = relationship("SectionList", back_populates="section_agent_relations", passive_deletes=True)
     model                       = relationship("AgentModelList", foreign_keys=[model_id], passive_deletes=True)
-    agent_states                = relationship("AgentState", back_populates="section_agent_relation", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class SectionInfo(Base):
@@ -83,7 +86,7 @@ class SectionInfo(Base):
 
     info_type               = Column(String(50), nullable=False)  # e.g., "background", "rationale", "documentation"
     info_content            = Column(Text)
-    info_metadata           = Column(JSONB)
+    info_metadata           = Column(postgresql.JSONB, server_default='{}')
 
     # Relationships
     protocol = relationship("MyProtocol", back_populates="section_infos", passive_deletes=True)

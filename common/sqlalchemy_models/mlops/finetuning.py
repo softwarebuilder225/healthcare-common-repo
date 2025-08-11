@@ -14,7 +14,7 @@ class LLMModelDetails(Base):
     id                      = Column(Integer, primary_key=True, autoincrement=True)
     model_name              = Column(String(255), nullable=False)
     model_type              = Column(Enum(ModelType, schema='mlops'), nullable=False)  # e.g., 'base', 'finetuned'
-    model_location          = Column(postgresql.JSONB, nullable=False)
+    model_location          = Column(postgresql.JSONB, server_default='{}')
     config                  = Column(postgresql.JSONB, server_default='{}')
 
 

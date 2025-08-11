@@ -1,6 +1,6 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum
 from sqlalchemy.orm import relationship, backref
-from sqlalchemy.dialects.postgresql import JSONB, ARRAY
+from sqlalchemy.dialects    import postgresql
 from datetime import datetime, timezone
 
 from common.sqlalchemy_models.base_class import Base
@@ -68,7 +68,7 @@ class FeaturedSite(Base):
     end_date            = Column(DateTime(timezone=True), nullable=True)    # When to stop showing
 
     # Additional metadata
-    additional_info     = Column(JSONB, nullable=True)  # For any additional display options
+    additional_info     = Column(postgresql.JSONB, server_default='{}')  # For any additional display options
 
     # Relationships
     site                = relationship("KitsaSite", back_populates="featured_listings", uselist=False, passive_deletes=True)
