@@ -149,3 +149,19 @@ class ProtocolRole(enum.Enum):
     VIEWER              = "viewer"
 
 
+# ----------------------------------------------------------------------------------------
+# Agent Enums
+# ----------------------------------------------------------------------------------------
+
+class AgentType(enum.Enum):
+    """Types of agents available in the system"""
+    OBJECTIVES_ENDPOINTS = "objectives_endpoints"
+    STUDY_DESIGN = "study_design"
+    ELIGIBILITY_CRITERIA = "eligibility_criteria"
+    STUDY_INTERVENTION = "study_intervention"
+    SCHEDULE_ACTIVITIES = "schedule_activities"
+    STATISTICAL_CONSIDERATIONS = "statistical_considerations"
+    KNOWLEDGE_BASE = "knowledge_base"
+    GENERATE_PROTOCOL = "generate_protocol"
+    GENERAL_ASSISTANCE = "general_assistance"
+

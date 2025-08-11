@@ -17,8 +17,8 @@ class Conversation(Base):
     __table_args__ = {'schema': 'protocol'}
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id"), nullable=False)
-    section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id"), nullable=False)
+    protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id", ondelete="CASCADE"), nullable=False)
     user_id                     = Column(BigInteger, nullable=False)
 
     title                       = Column(String(255))
@@ -28,14 +28,17 @@ class Conversation(Base):
     temperature                 = Column(Float, default=0)
     message_count               = Column(Integer, default=0)
     total_tokens                = Column(Integer, default=0)
-    last_summary_message_id     = Column(BigInteger, ForeignKey("protocol.conversation_summaries.id"), nullable=True)
+    last_summary_message_id     = Column(BigInteger, ForeignKey("protocol.conversation_summaries.id", ondelete="SET NULL"), nullable=True)
     
     chat_metadata               = Column(JSONB)
     
-    # # Relationships
-    # protocol = relationship("Protocol", back_populates="conversations")
-    # messages = relationship("ConversationMessage", back_populates="conversation")
-    # agent_runs = relationship("AgentRun", back_populates="conversation")
+    # Relationships
+    protocol = relationship("MyProtocol", back_populates="conversations", passive_deletes=True)
+    section = relationship("SectionList", back_populates="conversations", passive_deletes=True)
+    messages = relationship("ConversationMessage", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
+    agent_states = relationship("AgentState", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
+    summaries = relationship("ConversationSummary", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
+    last_summary = relationship("ConversationSummary", foreign_keys=[last_summary_message_id], passive_deletes=True)
 
 
 class ConversationMessage(Base):
@@ -43,13 +46,13 @@ class ConversationMessage(Base):
     __table_args__ = {'schema': 'protocol'}
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    conversation_id             = Column(BigInteger, ForeignKey("protocol.conversations.id"), nullable=False)
+    conversation_id             = Column(BigInteger, ForeignKey("protocol.conversations.id", ondelete="CASCADE"), nullable=False)
     role                        = Column(String(20), nullable=False)  # 'user' or 'agent'
     content                     = Column(Text, nullable=False)
     
     token_count                 = Column(Integer)
-    model_id                    = Column(BigInteger, ForeignKey("protocol.agent_model_list.id"), nullable=False)
-    parent_message_id           = Column(BigInteger, ForeignKey("protocol.conversation_messages.id"), nullable=True)
+    model_id                    = Column(BigInteger, ForeignKey("protocol.agent_model_list.id", ondelete="SET NULL"), nullable=False)
+    parent_message_id           = Column(BigInteger, ForeignKey("protocol.conversation_messages.id", ondelete="SET NULL"), nullable=True)
     is_current                  = Column(Boolean, default=True)
 
     is_edited                   = Column(Boolean, default=False)
@@ -57,9 +60,11 @@ class ConversationMessage(Base):
 
     additional_metadata         = Column(JSONB)
 
-    # # Relationships
-    # conversation = relationship("Conversation", back_populates="conversation_messages")
-
+    # Relationships
+    conversation = relationship("Conversation", back_populates="messages", passive_deletes=True)
+    model = relationship("AgentModelList", back_populates="conversation_messages", passive_deletes=True)
+    parent_message = relationship("ConversationMessage", remote_side=[id], passive_deletes=True)
+    child_messages = relationship("ConversationMessage", back_populates="parent_message", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class ConversationSummary(Base):
@@ -68,14 +73,14 @@ class ConversationSummary(Base):
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     conversation_id             = Column(BigInteger, ForeignKey('protocol.conversations.id', ondelete='CASCADE'), nullable=False)
-    summary_type                = Column(String(50), nullable=False) # context_window, session_end, action_items, user_preferences -  can be removed
+    summary_type                = Column(String(50), nullable=False) # context_window, session_end, action_items, user_preferences
     content                     = Column(Text, nullable=False)
     key_topics                  = Column(JSONB, default=list)
     important_facts             = Column(JSONB, default=list)
     user_preferences            = Column(JSONB, default=dict)
 
-    start_message_id            = Column(BigInteger, ForeignKey('protocol.conversation_messages.id'), nullable=False)
-    end_message_id              = Column(BigInteger, ForeignKey('protocol.conversation_messages.id'), nullable=False)
+    start_message_id            = Column(BigInteger, ForeignKey('protocol.conversation_messages.id', ondelete="SET NULL"), nullable=False)
+    end_message_id              = Column(BigInteger, ForeignKey('protocol.conversation_messages.id', ondelete="SET NULL"), nullable=False)
 
     message_count               = Column(Integer, nullable=False)
     token_count                 = Column(Integer, nullable=False)
@@ -83,6 +88,8 @@ class ConversationSummary(Base):
 
     additional_metadata         = Column(JSONB)
 
-
-    # # Relationships
-    # conversation = relationship("Conversation", back_populates="conversation_summaries")
+    # Relationships
+    conversation = relationship("Conversation", back_populates="summaries", passive_deletes=True)
+    start_message = relationship("ConversationMessage", foreign_keys=[start_message_id], passive_deletes=True)
+    end_message = relationship("ConversationMessage", foreign_keys=[end_message_id], passive_deletes=True)
+    # conversations_last_summary = relationship("Conversation", back_populates="last_summary", foreign_keys="Conversation.last_summary_message_id")

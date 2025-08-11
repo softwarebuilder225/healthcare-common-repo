@@ -48,11 +48,17 @@ class MyProtocol(Base):
     notes                   = Column(Text)
 
     # Relationships
-    trial_info          = relationship("ProtocolTrialInfo", back_populates="protocol", uselist=False, cascade="all, delete-orphan")
-    sections            = relationship("SectionList", back_populates="protocol", cascade="all, delete-orphan")
-    documents           = relationship("ProtocolDocument", back_populates="protocol", cascade="all, delete-orphan")
-    # knowledge_base      = relationship("KnowledgeBase", back_populates="protocol", cascade="all, delete-orphan")
-    team_members        = relationship("ProtocolTeamMember", back_populates="protocol", cascade="all, delete-orphan")
+    trial_info              = relationship("ProtocolTrialInfo", back_populates="protocol", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
+    sections                = relationship("SectionList", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    section_infos           = relationship("SectionInfo", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    documents               = relationship("ProtocolDocument", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    team_members            = relationship("ProtocolTeamMember", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    conversations           = relationship("Conversation", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    section_agent_relations = relationship("SectionAgentRelation", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    generated_documents     = relationship("GeneratedDocument", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    knowledge_bases         = relationship("KnowledgeBase", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    kb_agent_results        = relationship("KnowledgeBaseAgentResults", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    kb_agent_summaries      = relationship("KnowledgeBaseAgentSummaries", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
 
     @classmethod
     def generate_protocol_id(cls):
@@ -87,7 +93,7 @@ class ProtocolTrialInfo(Base):
     study_design            = Column(JSONB, default={})  # Study design (e.g., Randomized, Observational)
     
     # Relationships
-    protocol = relationship("MyProtocol", back_populates="trial_info")
+    protocol = relationship("MyProtocol", back_populates="trial_info", passive_deletes=True)
 
 
 
@@ -116,7 +122,7 @@ class ProtocolDocument(Base):
     additional_metadata = Column(JSONB)  # Additional metadata from processing
     
     # Relationships
-    protocol = relationship("MyProtocol", back_populates="documents")
+    protocol = relationship("MyProtocol", back_populates="documents", passive_deletes=True)
 
 
 
@@ -137,6 +143,5 @@ class ProtocolTeamMember(Base):
     can_approve         = Column(Boolean, nullable=False, default=False)
     can_manage_team     = Column(Boolean, nullable=False, default=False)
 
-
     # Relationships
-    protocol = relationship("MyProtocol", back_populates="team_members")
+    protocol = relationship("MyProtocol", back_populates="team_members", passive_deletes=True)

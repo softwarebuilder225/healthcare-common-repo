@@ -1,22 +1,18 @@
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, UUID as SQLAlchemyUUID
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-from uuid import uuid4
 from datetime import datetime, timezone
 import enum
-import uuid
-
-
 
 from common.sqlalchemy_models.base_class import Base
-
 
 
 # Document Generation
 class DocumentTemplate(Base):
     __tablename__ = "document_templates"
+    __table_args__ = {'schema': 'protocol'}
     
     id                           = Column(BigInteger, primary_key=True, autoincrement=True)
     name                         = Column(String(255), nullable=False)
@@ -24,17 +20,23 @@ class DocumentTemplate(Base):
     template_file_path           = Column(String(500))  # Path to Word template
     template_mapping             = Column(JSONB)  # Mapping of sections to template placeholders
     is_active                    = Column(Boolean, default=True)
+    
+    # Relationships
+    generated_documents          = relationship("GeneratedDocument", back_populates="template", cascade="all, delete-orphan", passive_deletes=True)
+
 
 class GeneratedDocument(Base):
     __tablename__ = "generated_documents"
+    __table_args__ = {'schema': 'protocol'}
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id"), nullable=False)
-    template_id                 = Column(BigInteger, ForeignKey("document_templates.id"))
+    protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
+    template_id                 = Column(BigInteger, ForeignKey("protocol.document_templates.id", ondelete="SET NULL"))
     file_path                   = Column(String(500))
     file_name                   = Column(String(255))
     sections_included           = Column(JSONB)  # Which sections were included
     generation_metadata         = Column(JSONB)
 
     # Relationships
-    # protocol = relationship("Protocol", back_populates="documents")
+    protocol = relationship("MyProtocol", back_populates="generated_documents", passive_deletes=True)
+    template = relationship("DocumentTemplate", back_populates="generated_documents", passive_deletes=True)
