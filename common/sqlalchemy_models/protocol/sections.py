@@ -18,10 +18,10 @@ from common.sqlalchemy_models.protocol.enum import ConversationStatus, SectionTy
 
 
 
-class ProtocolSections(Base):
-    __tablename__ = "protocol_sections"
+class SectionList(Base):
+    __tablename__ = "section_list"
     __table_args__ = (
-        UniqueConstraint('protocol_id', 'section_type', 'section_number', name='uq_protocol_section'),
+        UniqueConstraint('protocol_id', 'section_type', 'section_number', name='uq_section_list'),
         {'schema': 'protocol'}
     )
     
@@ -47,13 +47,13 @@ class ProtocolSections(Base):
     # workflow_history        = relationship("SectionWorkflowHistory", back_populates="section", cascade="all, delete-orphan")
 
 
-class ProtocolSectionInfo(Base):
-    __tablename__ = "protocol_sections_info"
+class SectionInfo(Base):
+    __tablename__ = "section_info"
     __table_args__ = {'schema': 'protocol'}
     
     id              = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id     = Column(BigInteger, ForeignKey("protocol.my_protocols.id"), nullable=False)
-    section_id      = Column(BigInteger, ForeignKey("protocol.protocol_sections.id"))
+    section_id      = Column(BigInteger, ForeignKey("protocol.section_list.id"))
 
     info_type               = Column(String(50), nullable=False)  # e.g., "background", "rationale", "documentation"
     info_content            = Column(Text)
