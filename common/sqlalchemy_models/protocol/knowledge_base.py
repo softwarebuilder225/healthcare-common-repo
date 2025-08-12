@@ -6,10 +6,9 @@ from pgvector.sqlalchemy import Vector
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from common.sqlalchemy_models.protocol.enum import KnowledgeSourceType
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.protocol.enum import KnowledgeSourceType, KnowledgeBaseType, KnowledgeBaseScope
+from common.sqlalchemy_models.protocol.enum import KnowledgeBaseType, KnowledgeBaseScope
 
 
 class KnowledgeBase(Base):
@@ -57,7 +56,7 @@ class ResearchQuery(Base):
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     query_text          = Column(Text, nullable=False)
-    source_type         = Column(Enum(KnowledgeSourceType, schema='protocol'), nullable=False)
+    source_type         = Column(String(100))
     results_count       = Column(Integer)
     execution_time_ms   = Column(Integer)
     research_metadata   = Column(postgresql.JSONB, server_default='{}')

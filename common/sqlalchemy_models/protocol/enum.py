@@ -76,15 +76,6 @@ class AllocationMethod(enum.Enum):
 # ----------------------------------------------------------------------------------------
 
 
-class KnowledgeSourceType(enum.Enum):
-    PUBMED = "pubmed"
-    CLINICALTRIALS_GOV = "clinicaltrials_gov"
-    FDA_GUIDANCE = "fda_guidance"
-    EMA_GUIDANCE = "ema_guidance"
-    COMPANY_DOCS = "company_docs"
-    WEB_SEARCH = "web_search"
-
-
 class KnowledgeBaseType(enum.Enum):
     INTERNAL            = "internal"
     EXTERNAL            = "external"
