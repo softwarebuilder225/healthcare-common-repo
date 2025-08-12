@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from common.sqlalchemy_models.base_class import Base
 
 from common.sqlalchemy_models.protocol.enum import (ContentVersionStatus, SectionStatus, WorkflowStageType,
-                                                    WorkflowStatus, WorkflowAction, ContentLockStatus, WorkflowType, ProtocolRole)
+                                                    WorkflowStatus, WorkflowAction, ContentLockStatus, WorkflowType)
 
 # Master Workflow Definition Tables
 class WorkflowDefinition(Base):
