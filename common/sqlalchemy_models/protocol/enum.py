@@ -133,12 +133,6 @@ class WorkflowAction(enum.Enum):
     REJECT              = "reject"
     APPROVE             = "approve"
 
-class ProtocolRole(enum.Enum):
-    """Roles for protocol team members"""
-    ADMIN               = "admin" 
-    EDITOR              = "editor"
-    VIEWER              = "viewer"
-
 
 # ----------------------------------------------------------------------------------------
 # Agent Enums
