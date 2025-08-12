@@ -29,6 +29,7 @@ class WorkflowDefinition(Base):
     
     # Relationships
     workflow_stages     = relationship("WorkflowStage", back_populates="workflow_definition", cascade="all, delete-orphan", passive_deletes=True)
+    protocols           = relationship("MyProtocol", back_populates="workflow_definition", passive_deletes=True)
 
 
 class WorkflowStage(Base):

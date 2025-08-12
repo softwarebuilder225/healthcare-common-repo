@@ -43,6 +43,7 @@ class MyProtocol(Base):
     trial_id                = Column(String(255), nullable=False)
     protocol_version_name   = Column(String(100), nullable=False)
     status                  = Column(Enum(ProtocolStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False, default="draft")
+    workflow_definition_id  = Column(BigInteger, ForeignKey('protocol.workflow_definitions.id'), nullable=True)
 
     tags                    = Column(ARRAY(String), server_default='{}')
     notes                   = Column(Text)
@@ -59,6 +60,7 @@ class MyProtocol(Base):
     knowledge_bases         = relationship("KnowledgeBase", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     kb_agent_results        = relationship("KnowledgeBaseAgentResults", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     kb_agent_summaries      = relationship("KnowledgeBaseAgentSummaries", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    workflow_definition     = relationship("WorkflowDefinition", passive_deletes=True)
 
     @classmethod
     def generate_protocol_id(cls):
