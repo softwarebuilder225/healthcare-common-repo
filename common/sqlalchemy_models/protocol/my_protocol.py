@@ -61,6 +61,7 @@ class MyProtocol(Base):
     kb_agent_results        = relationship("KnowledgeBaseAgentResults", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     kb_agent_summaries      = relationship("KnowledgeBaseAgentSummaries", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     workflow_definition     = relationship("WorkflowDefinition", passive_deletes=True)
+    workflow_stage_instances = relationship("WorkflowStageInstance", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
 
     @classmethod
     def generate_protocol_id(cls):
