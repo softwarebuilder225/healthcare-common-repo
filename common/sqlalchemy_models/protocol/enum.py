@@ -107,7 +107,7 @@ class WorkflowType(enum.Enum):
     PROTOCOL_APPROVAL   = "protocol_approval"
 
 class WorkflowStageType(enum.Enum):
-    INITIAL_SUBMIT      = "initial_submit"
+    AUTHOR              = "author"
     REVIEW              = "review" 
     APPROVE             = "approve"
 
