@@ -64,6 +64,7 @@ class WorkflowStageInstance(Base):
     __table_args__  = {'schema': 'protocol'}
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
+    protocol_id                 = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
     section_id                  = Column(BigInteger, ForeignKey('protocol.section_list.id', ondelete="CASCADE"), nullable=False)
     workflow_stage_id           = Column(BigInteger, ForeignKey('protocol.workflow_stages.id', ondelete="CASCADE"), nullable=False)
 
@@ -74,6 +75,7 @@ class WorkflowStageInstance(Base):
     additional_metadata         = Column(postgresql.JSONB, server_default='{}')
     
     # Relationships
+    protocol                    = relationship("MyProtocol", back_populates="workflow_stage_instances", passive_deletes=True)
     section                     = relationship("SectionList", back_populates="workflow_stage_instances", passive_deletes=True)
     workflow_stage              = relationship("WorkflowStage", back_populates="workflow_stage_instances", passive_deletes=True)
 

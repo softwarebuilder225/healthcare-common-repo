@@ -57,6 +57,7 @@ class SectionAgentRelation(Base):
     protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
     section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id", ondelete="CASCADE"), nullable=False)
     agent_master_id             = Column(BigInteger, ForeignKey("protocol.agent_master.id", ondelete="CASCADE"), nullable=False)
+    is_primary                  = Column(Boolean, default=False)
     
     instance_description        = Column(Text)
     
