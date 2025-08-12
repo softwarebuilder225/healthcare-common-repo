@@ -63,10 +63,23 @@ class ResearchQuery(Base):
     research_metadata   = Column(postgresql.JSONB, server_default='{}')
 
 
+class KnowledgeBaseConversationResources(Base):
+    __tablename__ = "knowledge_base_conversation_resources"
+    __table_args__ = (
+        UniqueConstraint("conversation_id", "resource_id", name='uq_kb_conversation_resources'),
+        {'schema': 'protocol'}
+    )
+
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    conversation_id         = Column(BigInteger, nullable=False)
+    resource_id             = Column(BigInteger, ForeignKey("protocol.knowledge_base_agent_results.id", ondelete="CASCADE"), nullable=False)
+
+
+
 class KnowledgeBaseAgentResults(Base):
     __tablename__ = "knowledge_base_agent_results"
     __table_args__ = (
-        UniqueConstraint("protocol_id", "url", "summary_id", name='uq_kb_agent_results'),
+        UniqueConstraint("protocol_id", "url", name='uq_kb_agent_results'),
         {'schema': 'protocol'}
     )
 
