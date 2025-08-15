@@ -72,6 +72,7 @@ class WorkflowStageInstance(Base):
     member_ids                  = Column(ARRAY(BigInteger), nullable=False)
     status                      = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), default=WorkflowStatus.NOT_STARTED)
     is_current                  = Column(Boolean, default=False)
+    is_editable                 = Column(Boolean, default=False)
 
     additional_metadata         = Column(postgresql.JSONB, server_default='{}')
     
