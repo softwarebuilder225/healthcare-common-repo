@@ -34,7 +34,6 @@ class SectionList(Base):
     # Relationships
     protocol                    = relationship("MyProtocol", back_populates="sections", passive_deletes=True)
     section_agent_relations     = relationship("SectionAgentRelation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
-    conversations               = relationship("Conversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     section_infos               = relationship("SectionInfo", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     content_versions            = relationship("SectionContentVersion", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     workflow_stage_instances    = relationship("WorkflowStageInstance", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
@@ -75,6 +74,7 @@ class SectionAgentRelation(Base):
     protocol                    = relationship("MyProtocol", back_populates="section_agent_relations", passive_deletes=True)
     section                     = relationship("SectionList", back_populates="section_agent_relations", passive_deletes=True)
     model                       = relationship("AgentModelList", foreign_keys=[model_id], passive_deletes=True)
+    conversations               = relationship("Conversation", back_populates="agent", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class SectionInfo(Base):
