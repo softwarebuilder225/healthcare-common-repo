@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from common.sqlalchemy_models.base_class import Base
 
 from common.sqlalchemy_models.protocol.enum import (ContentVersionStatus, SectionStatus, WorkflowStageType,
-                                                    WorkflowStatus, WorkflowAction, ContentLockStatus, WorkflowType)
+                                                    WorkflowStatus, WorkflowAction, WorkflowType, CommentType)
 
 # Master Workflow Definition Tables
 class WorkflowDefinition(Base):
@@ -90,7 +90,7 @@ class SectionContentVersion(Base):
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     section_id              = Column(BigInteger, ForeignKey('protocol.section_list.id', ondelete="CASCADE"), nullable=False)
     
-    version_number          = Column(Integer, nullable=False)
+    version_number          = Column(Float, nullable=False)
     version_name            = Column(String(100))           # "Initial Draft", "Post-Review v1", etc.
     content                 = Column(Text, nullable=False)
     
@@ -104,8 +104,8 @@ class SectionContentVersion(Base):
     
     # Relationships
     section                 = relationship("SectionList", back_populates="content_versions", passive_deletes=True)
-    comments                = relationship("SectionContentComment", back_populates="content_version", cascade="all, delete-orphan", passive_deletes=True)
-    comment_anchors         = relationship("CommentAnchor", back_populates="content_version", cascade="all, delete-orphan", passive_deletes=True)
+    comment_anchors         = relationship("SectionCommentAnchor", back_populates="content_version", cascade="all, delete-orphan", passive_deletes=True)
+    
 
 # Comments and Feedback System
 class SectionContentComment(Base):
@@ -122,7 +122,7 @@ class SectionContentComment(Base):
     depth_level             = Column(Integer, default=0)  # 0 = root comment, 1 = first reply, 2 = reply to reply, etc.
     
     # Comment content
-    comment_type            = Column(String(50), nullable=False)  # comment, feedback
+    comment_type            = Column(Enum(CommentType, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
     commenter_id            = Column(BigInteger, nullable=False)
     comment_text            = Column(Text, nullable=False)
     
@@ -152,12 +152,12 @@ class SectionContentComment(Base):
     # Relationships - Fixed with explicit foreign_keys
     parent_comment          = relationship("SectionContentComment", remote_side=[id], foreign_keys=[parent_comment_id], backref="child_comments", passive_deletes=True)
     root_comment            = relationship("SectionContentComment", remote_side=[id], foreign_keys=[root_comment_id], passive_deletes=True)
-    anchors                 = relationship("CommentAnchor", back_populates="comment", cascade="all, delete-orphan", passive_deletes=True)
+    anchors                 = relationship("SectionCommentAnchor", back_populates="comment", cascade="all, delete-orphan", passive_deletes=True)
 
 
-class CommentAnchor(Base):
+class SectionCommentAnchor(Base):
     """Enhanced comment anchors for positioning comments within content"""
-    __tablename__   = "comment_anchors"
+    __tablename__   = "section_comment_anchors"
     __table_args__  = {'schema': 'protocol'}
     
     # Primary identification
@@ -166,8 +166,8 @@ class CommentAnchor(Base):
     content_version_id      = Column(BigInteger, ForeignKey('protocol.section_content_versions.id', ondelete="CASCADE"), nullable=False)
     
     # Position data for inline comments
-    absolute_start          = Column(Integer, nullable=False)
-    absolute_end            = Column(Integer, nullable=False)
+    absolute_start          = Column(Integer)
+    absolute_end            = Column(Integer)
     highlighted_text        = Column(Text)  # The actual text that was highlighted/referenced
     
     # Enhanced content reference

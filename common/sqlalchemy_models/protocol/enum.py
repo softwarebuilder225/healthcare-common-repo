@@ -102,11 +102,6 @@ class WorkflowStageType(enum.Enum):
     REVIEW              = "review" 
     APPROVE             = "approve"
 
-class ContentLockStatus(enum.Enum):
-    UNLOCKED            = "unlocked"
-    LOCKED              = "locked"
-    SYSTEM_LOCKED       = "system_locked"
-
 class ContentVersionStatus(enum.Enum):
     DRAFT               = "draft"
     AI_GENERATED        = "ai_generated"
@@ -132,6 +127,10 @@ class WorkflowAction(enum.Enum):
     REQUEST_CHANGES     = "request_changes"
     REJECT              = "reject"
     APPROVE             = "approve"
+
+class CommentType(enum.Enum):
+    COMMENT   = "comment"
+    FEEDBACK  = "feedback"
 
 
 # ----------------------------------------------------------------------------------------
