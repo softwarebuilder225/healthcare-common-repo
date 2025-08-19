@@ -104,21 +104,19 @@ class WorkflowStageType(enum.Enum):
 
 class ContentVersionStatus(enum.Enum):
     DRAFT               = "draft"
-    AI_GENERATED        = "ai_generated"
     SUBMITTED           = "submitted"
-    IN_REVIEW           = "in_review"
     APPROVED            = "approved"
     REJECTED            = "rejected"
-    SUPERSEDED          = "superseded"
+    SUPERSEDED          = "archived"
 
 class WorkflowStatus(enum.Enum):
     NOT_STARTED         = "not_started"
     IN_PROGRESS         = "in_progress"
     PENDING_REVIEW      = "pending_review"
-    UNDER_REVIEW        = "under_review"
     PENDING_APPROVAL    = "pending_approval" 
     APPROVED            = "approved"
     REJECTED            = "rejected"
+    REVISION_REQUESTED  = "revision_requested"
     COMPLETED           = "completed"
 
 class WorkflowAction(enum.Enum):
