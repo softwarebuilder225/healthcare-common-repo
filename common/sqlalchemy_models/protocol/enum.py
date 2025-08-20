@@ -102,28 +102,21 @@ class WorkflowStageType(enum.Enum):
     REVIEW              = "review" 
     APPROVE             = "approve"
 
-class ContentLockStatus(enum.Enum):
-    UNLOCKED            = "unlocked"
-    LOCKED              = "locked"
-    SYSTEM_LOCKED       = "system_locked"
-
 class ContentVersionStatus(enum.Enum):
     DRAFT               = "draft"
-    AI_GENERATED        = "ai_generated"
     SUBMITTED           = "submitted"
-    IN_REVIEW           = "in_review"
     APPROVED            = "approved"
     REJECTED            = "rejected"
-    SUPERSEDED          = "superseded"
+    SUPERSEDED          = "archived"
 
 class WorkflowStatus(enum.Enum):
     NOT_STARTED         = "not_started"
     IN_PROGRESS         = "in_progress"
     PENDING_REVIEW      = "pending_review"
-    UNDER_REVIEW        = "under_review"
     PENDING_APPROVAL    = "pending_approval" 
     APPROVED            = "approved"
     REJECTED            = "rejected"
+    REVISION_REQUESTED  = "revision_requested"
     COMPLETED           = "completed"
 
 class WorkflowAction(enum.Enum):
@@ -132,6 +125,10 @@ class WorkflowAction(enum.Enum):
     REQUEST_CHANGES     = "request_changes"
     REJECT              = "reject"
     APPROVE             = "approve"
+
+class CommentType(enum.Enum):
+    COMMENT   = "comment"
+    FEEDBACK  = "feedback"
 
 
 # ----------------------------------------------------------------------------------------
