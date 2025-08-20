@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, func
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, func, Float
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects    import postgresql
@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from common.sqlalchemy_models.base_class import Base
 
 from common.sqlalchemy_models.protocol.enum import (ContentVersionStatus, SectionStatus, WorkflowStageType,
-                                                    WorkflowStatus, WorkflowAction, ContentLockStatus, WorkflowType)
+                                                    WorkflowStatus, WorkflowAction, WorkflowType, CommentType)
 
 # Master Workflow Definition Tables
 class WorkflowDefinition(Base):
@@ -71,6 +71,8 @@ class WorkflowStageInstance(Base):
     #assignment details
     member_ids                  = Column(ARRAY(BigInteger), nullable=False)
     status                      = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), default=WorkflowStatus.NOT_STARTED)
+    is_current                  = Column(Boolean, default=False)
+    is_editable                 = Column(Boolean, default=False)
 
     additional_metadata         = Column(postgresql.JSONB, server_default='{}')
     
@@ -88,7 +90,7 @@ class SectionContentVersion(Base):
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     section_id              = Column(BigInteger, ForeignKey('protocol.section_list.id', ondelete="CASCADE"), nullable=False)
     
-    version_number          = Column(Integer, nullable=False)
+    version_number          = Column(Float, nullable=False)
     version_name            = Column(String(100))           # "Initial Draft", "Post-Review v1", etc.
     content                 = Column(Text, nullable=False)
     
@@ -97,13 +99,13 @@ class SectionContentVersion(Base):
     status                  = Column(Enum(ContentVersionStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
     
     # Content locking
-    lock_status             = Column(Enum(ContentLockStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), default=ContentLockStatus.UNLOCKED)
+    is_locked               = Column(Boolean, default=False)
     locked_by               = Column(BigInteger)
     
     # Relationships
     section                 = relationship("SectionList", back_populates="content_versions", passive_deletes=True)
-    comments                = relationship("SectionContentComment", back_populates="content_version", cascade="all, delete-orphan", passive_deletes=True)
-
+    comment_anchors         = relationship("SectionCommentAnchor", back_populates="content_version", cascade="all, delete-orphan", passive_deletes=True)
+    
 
 # Comments and Feedback System
 class SectionContentComment(Base):
@@ -113,7 +115,6 @@ class SectionContentComment(Base):
     
     # Primary identification
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    content_version_id      = Column(BigInteger, ForeignKey('protocol.section_content_versions.id', ondelete="CASCADE"), nullable=False)
     
     # Comment hierarchy - KEY FIELDS for threading
     parent_comment_id       = Column(BigInteger, ForeignKey('protocol.section_content_comments.id', ondelete="CASCADE"), nullable=True)
@@ -121,11 +122,9 @@ class SectionContentComment(Base):
     depth_level             = Column(Integer, default=0)  # 0 = root comment, 1 = first reply, 2 = reply to reply, etc.
     
     # Comment content
+    comment_type            = Column(Enum(CommentType, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
     commenter_id            = Column(BigInteger, nullable=False)
     comment_text            = Column(Text, nullable=False)
-    
-    # For inline comments (only applies to root comments typically)
-    content_reference       = Column(postgresql.JSONB, server_default='{}')  # {start_pos: X, end_pos: Y, text: "referenced text"}
     
     # Threading and ordering
     thread_position         = Column(Integer, default=0)  # Position within the thread for consistent ordering
@@ -151,9 +150,41 @@ class SectionContentComment(Base):
     additional_metadata     = Column(postgresql.JSONB, server_default='{}')
     
     # Relationships - Fixed with explicit foreign_keys
-    content_version         = relationship("SectionContentVersion", back_populates="comments", passive_deletes=True)
     parent_comment          = relationship("SectionContentComment", remote_side=[id], foreign_keys=[parent_comment_id], backref="child_comments", passive_deletes=True)
     root_comment            = relationship("SectionContentComment", remote_side=[id], foreign_keys=[root_comment_id], passive_deletes=True)
+    anchors                 = relationship("SectionCommentAnchor", back_populates="comment", cascade="all, delete-orphan", passive_deletes=True)
+
+
+class SectionCommentAnchor(Base):
+    """Enhanced comment anchors for positioning comments within content"""
+    __tablename__   = "section_comment_anchors"
+    __table_args__  = {'schema': 'protocol'}
+    
+    # Primary identification
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    comment_id              = Column(BigInteger, ForeignKey('protocol.section_content_comments.id', ondelete="CASCADE"), nullable=False)
+    content_version_id      = Column(BigInteger, ForeignKey('protocol.section_content_versions.id', ondelete="CASCADE"), nullable=False)
+    
+    # Position data for inline comments
+    absolute_start          = Column(Integer)
+    absolute_end            = Column(Integer)
+    highlighted_text        = Column(Text)  # The actual text that was highlighted/referenced
+    
+    # Enhanced content reference
+    content_reference       = Column(postgresql.JSONB, server_default='{}')  # Additional context like paragraph, section, etc.
+    
+    # Status tracking for content changes
+    status                  = Column(String(20), default='active')  # active, modified, relocated, orphaned
+    confidence_score        = Column(Float, default=1.0)
+
+    # Position history and verification
+    last_verified_at        = Column(DateTime(timezone=True))
+    position_history        = Column(postgresql.JSONB, server_default='[]')  # Keep track of position changes over time
+    
+    
+    # Relationships
+    comment                 = relationship("SectionContentComment", back_populates="anchors", passive_deletes=True)
+    content_version         = relationship("SectionContentVersion", back_populates="comment_anchors", passive_deletes=True)
 
 
 # Section Event Logs
