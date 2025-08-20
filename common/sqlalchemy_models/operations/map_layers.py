@@ -9,6 +9,17 @@ from common.sqlalchemy_models.base_class import Base
 # Layer Metadata Data Model
 ##############################################################################
 
+class LayerGroupList(Base):
+    __tablename__ = '_layer_group_list'
+    __table_args__ = (
+        UniqueConstraint('layer_group_name', name='uq_layer_group_list'),
+        {'schema': 'map_layers'}
+    )
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    layer_group_name = Column(String, nullable=False)
+
+
 class LayerList(Base):
     __tablename__ = '_layer_list'
     __table_args__ = (
@@ -16,7 +27,8 @@ class LayerList(Base):
     )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    layer_id = Column(String, nullable=False)    # Actual DB table name
+    layer_table_name = Column(String, nullable=False)
+    layer_group_id = Column(Integer, ForeignKey("map_layers._layer_group_list.id", ondelete="CASCADE"),nullable=False)
     name = Column(String, nullable=False)  # Human-readable name
     map_properties = Column(JSONB, nullable = False, default = {})
     is_active = Column(Boolean, nullable=False, default=True)
@@ -41,13 +53,13 @@ class LayerList(Base):
 class LayerOrgAccess(Base):
     __tablename__ = '_layer_org_access'
     __table_args__ = (
-        UniqueConstraint('org_id', 'layer_id', name='uq_layer_org_access'),
+        UniqueConstraint('org_id', 'layer_group_id', name='uq_layer_org_access'),
         {'schema': 'map_layers'}
     )
 
-    id          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id      = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
-    layer_id    = Column(Integer, ForeignKey("map_layers._layer_list.id", ondelete="CASCADE"),nullable=False)
+    id             = Column(Integer, primary_key=True, autoincrement=True)
+    org_id         = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
+    layer_group_id = Column(Integer, ForeignKey("map_layers._layer_group_list.id", ondelete="CASCADE"),nullable=False)
 
 
 
