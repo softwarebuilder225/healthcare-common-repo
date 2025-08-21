@@ -74,7 +74,7 @@ class SiteDataQuestionRegistry(Base):
     
     # Relationships
     question_group   = relationship("SiteDataQuestionGroups", back_populates="questions")
-    ctgov_data       = relationship("SiteDataCtGovTrials", back_populates="questions", cascade="all, delete-orphan", passive_deletes=True)
+    # ctgov_data       = relationship("SiteDataCtGovTrials", back_populates="questions", cascade="all, delete-orphan", passive_deletes=True)
     answer_data      = relationship("SiteDataAnswerRegistry", back_populates="questions", cascade="all, delete-orphan", passive_deletes=True)
 
 
@@ -123,7 +123,7 @@ class SiteDataCtGovTrials(Base):
     """
     __tablename__  = 'site_data_ctgov_trials'
     __table_args__ = (
-        UniqueConstraint('site_id', 'question_id', 'trial_id', name='uq_site_data_ctgov_trials'),
+        UniqueConstraint('site_id', 'trial_id', name='uq_site_data_ctgov_trials'),
         {'schema': 'sites'}
     )
     
@@ -131,14 +131,14 @@ class SiteDataCtGovTrials(Base):
     
     # Core relationships
     site_id           = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
-    question_id       = Column(BigInteger, ForeignKey('sites.site_data_question_registry.id', ondelete='CASCADE'), nullable=False)
+    question_id       = Column(BigInteger, nullable=True)
     trial_id          = Column(String(100), ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
 
     from_user         = Column(Boolean, nullable=False, default=False)
 
     # Relationships
     site              = relationship("KitsaSite", back_populates="ctgov_data")
-    questions         = relationship("SiteDataQuestionRegistry", back_populates="ctgov_data")
+    # questions         = relationship("SiteDataQuestionRegistry", back_populates="ctgov_data")
     
 
 
