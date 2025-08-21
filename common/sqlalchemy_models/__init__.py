@@ -2,13 +2,14 @@
 # Base classes and enums first
 from .base_class import Base
 
-# Import standalone models
-from .ctgov_clone import *
+# Import standalone models (excluding ctgov_clone which has its own Base)
+# from .ctgov_clone import *
 
 # Independent models first
 from .user import *
 from .sites import *
 from .manage import *  # This should come after sites since it depends on KitsaSite
+from .apps import *  # Import apps models after user to allow Organization -> OrgAppAccess relationship
 
 # Import other model modules
 from .operations import *
