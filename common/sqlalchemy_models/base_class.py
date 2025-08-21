@@ -26,15 +26,3 @@ Base = declarative_base(cls=CustomBase)
 
 # Define a generic type for models
 ModelType = TypeVar("ModelType", bound=Base)
-
-# Example usage in a model class:
-"""
-from common.base_class import Base
-
-class User(Base):
-    id = Column(Integer, primary_key=True)
-    name = Column(String(100), nullable=False)
-    email = Column(String(100), unique=True)
-    
-    # No need to define created_at and updated_at - they're already in the Base class
-"""
