@@ -2,6 +2,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any, Union
 from datetime import datetime
 
+from common.models.protocol.section_models import SectionContent
 # ------------------------------------------------
 # Form Models
 # ------------------------------------------------
@@ -61,13 +62,15 @@ class LoadMoreMessagesForm(BaseModel):
 # ------------------------------------------------
 
 class ConversationResponse(BaseModel):
-    message: str
-    questions_for_user: List[str] = []
-    suggestions: List[str] = []
-    should_finalize: bool = False
-    finalization_triggered: bool = False
-    completeness_info: Dict[str, Any] = {}
-    knowledge_items_referenced: List[str] = []
+    message                     : str = Field(description="Main response content in markdown format")
+    section_data                : Optional[SectionContent] = Field(default=None, description="Structured section data when available")
+    questions_for_user          : List[str] = Field(default_factory=list, description="List of questions the agent has for the user")
+    suggestions                 : List[str] = Field(default_factory=list, description="List of suggestions the agent has for the user")
+    should_finalize             : bool = Field(default=False, description="Whether the conversation should be finalized")
+    finalization_triggered      : bool = Field(default=False, description="Whether finalization has been triggered")
+    completeness_info           : Dict[str, Any] = Field(default_factory=dict, description="Information about the completeness of the conversation")
+    knowledge_items_referenced  : List[str] = Field(default_factory=list, description="List of knowledge items referenced in the conversation")
+
 
 
 class ConversationSummaryResponse(BaseModel):
