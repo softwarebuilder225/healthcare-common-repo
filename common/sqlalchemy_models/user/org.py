@@ -61,6 +61,9 @@ class Organization(Base):
     
     # Organization-level saved sites functionality
     site_associations = relationship("OrganizationSiteAssociation", back_populates="organization")
+    
+    # Organization app access
+    app_access = relationship("OrgAppAccess", back_populates="organization")
 
 
 
