@@ -62,6 +62,8 @@ class Organization(Base):
     # Organization-level saved sites functionality
     site_associations = relationship("OrganizationSiteAssociation", back_populates="organization")
 
+    layer_accesses = relationship("GroupOrgAccess", back_populates="organization")
+
 
 
 # New table for users in organizations with roles and permissions

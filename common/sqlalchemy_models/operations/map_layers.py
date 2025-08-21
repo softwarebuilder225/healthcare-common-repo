@@ -1,7 +1,7 @@
 from sqlalchemy import Column, String, Float, BigInteger, Integer, Boolean, UniqueConstraint , JSON, ForeignKey
 from geoalchemy2 import Geometry
 from sqlalchemy.dialects.postgresql import JSONB
-
+from sqlalchemy.orm import relationship
 from common.sqlalchemy_models.base_class import Base
 
 
@@ -19,10 +19,14 @@ class LayerGroupList(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     layer_group_name = Column(String, nullable=False)
 
+    # Relationships
+    layers = relationship("LayerList", back_populates="layer_group", cascade="all, delete-orphan")
+    org_accesses = relationship("GroupOrgAccess", back_populates="layer_group", cascade="all, delete-orphan")
 
 class LayerList(Base):
     __tablename__ = '_layer_list'
     __table_args__ = (
+        UniqueConstraint('name',"l1_v_value","l2_v_value","l3_v_value", name='uq_layer_list'),
         {'schema': 'map_layers'}
     )
 
@@ -46,12 +50,16 @@ class LayerList(Base):
     l3_v_value = Column(String(255))
     l3_v_label = Column(String(255))
 
+    # Relationships
+    layer_group = relationship("LayerGroupList", back_populates="layers")
+
+
 ##############################################################################
 # Organization Layer Access Data Model
 ##############################################################################
 
-class LayerOrgAccess(Base):
-    __tablename__ = '_layer_org_access'
+class GroupOrgAccess(Base):
+    __tablename__ = '_group_org_access'
     __table_args__ = (
         UniqueConstraint('org_id', 'layer_group_id', name='uq_layer_org_access'),
         {'schema': 'map_layers'}
@@ -61,7 +69,9 @@ class LayerOrgAccess(Base):
     org_id         = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
     layer_group_id = Column(Integer, ForeignKey("map_layers._layer_group_list.id", ondelete="CASCADE"),nullable=False)
 
-
+    # Relationships
+    layer_group = relationship("LayerGroupList", back_populates="org_accesses")
+    organization = relationship("Organization", back_populates="layer_accesses")
 
 ##############################################################################
 # Reference Metadata Data Model
