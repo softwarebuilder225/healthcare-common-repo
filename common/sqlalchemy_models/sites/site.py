@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum, Float
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from sqlalchemy.sql import func
@@ -29,13 +29,16 @@ class KitsaSite(Base):
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     kitsa_id            = Column(String(16), nullable=False)
     profile_id          = Column(String(255), nullable=False)
-    website_url         = Column(String(512))
-    phone               = Column(String(50))
-    email               = Column(String(255))
     organization_type   = Column(Enum(OrganizationType, schema='sites'))
+    is_verified         = Column(Boolean, default=False)
+    is_active           = Column(Boolean, default=True)
+    is_ehr_connected    = Column(Boolean, default=False)
+    is_parent           = Column(Boolean, default=False)
+    profile_completion  = Column(Float, default=0.0)
 
     
     # CORRECTED RELATIONSHIPS with proper cascade configuration
+    contact                 = relationship("KitsaSiteContact", back_populates="site", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
     locations               = relationship("KitsaSiteNameLocation", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
     ctgov_mappings          = relationship("KitsaCtGovSiteMapping", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
     media                   = relationship("SiteMedia", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
@@ -66,6 +69,25 @@ class KitsaSite(Base):
     def generate_kitsa_id(cls):
         """Generate a unique KitsaID for a new site"""
         return f"KS-{uuid.uuid4().hex[:8].upper()}"
+
+
+class KitsaSiteContact(Base):
+    __tablename__ = 'site_contact'
+    __table_args__ = (
+        UniqueConstraint('site_id', name='uq_sites_site_contact'),
+        {'schema': 'sites'}
+    )
+    
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    site_id                 = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+    website_url             = Column(String(512))
+    phone                   = Column(String(50))
+    email                   = Column(String(255))
+    primary_contact_info    = Column(JSONB, server_default='{}')
+    secondary_contact_info  = Column(JSONB, server_default='{}')
+    
+    # Relationship
+    site = relationship("KitsaSite", back_populates="contact", passive_deletes=True)
 
 
 class KitsaSiteNameLocation(Base):
@@ -135,7 +157,7 @@ class SiteMedia(Base):
     is_primary          = Column(Boolean, default=False)
     is_active           = Column(Boolean, default=True)
     source_reference    = Column(String(255))
-    file_metadata       = Column(JSONB) # File size, dimensions, duration, etc.
+    file_metadata       = Column(JSONB, server_default='{}')
     
     # Relationship
     site                = relationship("KitsaSite", back_populates="media")
