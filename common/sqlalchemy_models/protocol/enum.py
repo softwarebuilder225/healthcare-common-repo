@@ -146,4 +146,5 @@ class AgentType(enum.Enum):
     KNOWLEDGE_BASE = "knowledge_base"
     GENERATE_PROTOCOL = "generate_protocol"
     GENERAL_ASSISTANCE = "general_assistance"
+    CONVERSATION_SUMMARY = "conversation_summary"
 
