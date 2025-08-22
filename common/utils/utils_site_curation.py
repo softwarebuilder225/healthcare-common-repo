@@ -1,22 +1,43 @@
-from sqlalchemy import select, update, and_
+from sqlalchemy import select, update, and_, or_, delete, func, text
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 import logging
 from typing import List, Dict, Any, Optional, Union
 from decimal import Decimal
 
-from common.sqlalchemy_models.sites.site import KitsaSite, KitsaSiteNameLocation
+from common.sqlalchemy_models.sites.site import KitsaSite, KitsaSiteNameLocation, KitsaCtGovSiteMapping
+from common.sqlalchemy_models.sites.helpers import SiteConditions, SiteSponsors
+from common.sqlalchemy_models.sites.metrics import SiteStatistics
 from common.sqlalchemy_models.sites.curation import (
     SiteCurationMaster, 
     SiteCurationVisibility, 
     SiteCurationName,
     SiteCurationLocation,
     SiteCurationCoordinates,
+    SiteCurationMerge,
     CurationStatus, 
     CurationVerificationStatus
 )
+from common.sqlalchemy_models.ctgov_clone import Facilities, Conditions, Sponsors, Studies
 
 logger = logging.getLogger(__name__)
+
+# Status priority mapping (matches the helper table handler)
+STATUS_PRIORITY = [
+    "RECRUITING", 
+    "ENROLLING_BY_INVITATION",
+    "NOT_YET_RECRUITING",
+    "ACTIVE_NOT_RECRUITING",
+    "AVAILABLE", 
+    "COMPLETED", 
+    "SUSPENDED", 
+    "WITHDRAWN", 
+    "TERMINATED"
+]
+
+STATUS_PRIORITY_MAP = {status: i for i, status in enumerate(STATUS_PRIORITY)}
+ACTIVE_STATUSES = {"RECRUITING", "NOT_YET_RECRUITING", "AVAILABLE", "ENROLLING_BY_INVITATION"}
+RECRUITING_STATUSES = {"RECRUITING", "ENROLLING_BY_INVITATION"}
 
 
 async def delete_sites_without_approval(db: Session, site_ids: List[int], reason: str, deleted_by: int) -> Dict[str, Any]:
@@ -570,18 +591,235 @@ async def update_site_coordinates_without_approval(
         }
 
 
+async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, Any]:
+    """
+    Recalculate site statistics based on its associated CTGov trials
+    Also updates the helper tables for conditions and sponsors for efficiency
+    Matches the logic from handler_make_helper_tables.py
+    """
+    try:
+        # Get site trial statuses and count data using SQLAlchemy ORM
+        status_query = (
+            select(
+                KitsaCtGovSiteMapping.site_id,
+                Facilities.nct_id,
+                Facilities.status
+            )
+            .select_from(Facilities)
+            .join(KitsaCtGovSiteMapping, Facilities.id == KitsaCtGovSiteMapping.ctgov_facility_id)
+            .where(KitsaCtGovSiteMapping.site_id == site_id)
+            .distinct()
+        )
+        
+        status_result = await db.execute(status_query)
+        
+        # Process statuses and count trials
+        site_statuses = []
+        site_nct_ids = set()
+        status_counts = {}
+        
+        for row in status_result:
+            status = row.status.upper() if row.status else "UNKNOWN"
+            nct_id = row.nct_id
+            
+            site_statuses.append(status)
+            
+            if nct_id:
+                site_nct_ids.add(nct_id)
+                
+            if row.status:
+                status_counts[status] = status_counts.get(status, 0) + 1
+        
+        # Calculate trial counts
+        total_trials_count = len(site_nct_ids)
+        
+        # Determine highest priority status
+        if not site_statuses or all(s == "UNKNOWN" for s in site_statuses):
+            site_status = "UNKNOWN"
+        else:
+            valid_statuses = [s for s in site_statuses if s != "UNKNOWN"]
+            if valid_statuses:
+                site_status = min(valid_statuses, key=lambda x: STATUS_PRIORITY_MAP.get(x, len(STATUS_PRIORITY)))
+            else:
+                site_status = "UNKNOWN"
+        
+        # Calculate status-specific counts
+        active_trials_count = sum(
+            status_counts.get(status, 0) 
+            for status in ACTIVE_STATUSES
+        )
+        
+        recruiting_trials_count = sum(
+            status_counts.get(status, 0) 
+            for status in RECRUITING_STATUSES
+        )
+        
+        completed_trials_count = status_counts.get("COMPLETED", 0)
+        
+        # Get trial dates using SQLAlchemy ORM
+        dates_query = (
+            select(
+                func.min(Studies.start_date).label('first_trial_date'),
+                func.max(Studies.completion_date).label('last_trial_date')
+            )
+            .select_from(Studies)
+            .join(Facilities, Studies.nct_id == Facilities.nct_id)
+            .join(KitsaCtGovSiteMapping, Facilities.id == KitsaCtGovSiteMapping.ctgov_facility_id)
+            .where(KitsaCtGovSiteMapping.site_id == site_id)
+        )
+        
+        dates_result = await db.execute(dates_query)
+        dates_row = dates_result.first()
+        
+        first_trial_date = dates_row.first_trial_date if dates_row else None
+        last_trial_date = dates_row.last_trial_date if dates_row else None
+        
+        # === CONSOLIDATE CONDITIONS WORK ===
+        # Delete existing conditions and rebuild
+        delete_conditions_stmt = delete(SiteConditions).where(SiteConditions.site_id == site_id)
+        await db.execute(delete_conditions_stmt)
+        
+        # Get conditions with full details needed for both helper table and statistics
+        conditions_query = (
+            select(
+                Conditions.name.label('condition_name'),
+                func.lower(Conditions.name).label('normalized_name'),
+                func.count(Conditions.nct_id).label('trial_count')
+            )
+            .select_from(KitsaCtGovSiteMapping)
+            .join(Facilities, KitsaCtGovSiteMapping.ctgov_facility_id == Facilities.id)
+            .join(Conditions, Facilities.nct_id == Conditions.nct_id)
+            .where(KitsaCtGovSiteMapping.site_id == site_id)
+            .group_by(Conditions.name, func.lower(Conditions.name))
+        )
+        
+        conditions_result = await db.execute(conditions_query)
+        conditions_data = conditions_result.fetchall()
+        
+        # Insert new conditions into helper table AND collect for statistics
+        all_conditions = []
+        for condition_row in conditions_data:
+            # Add to helper table
+            new_condition = SiteConditions(
+                site_id=site_id,
+                condition_name=condition_row.condition_name,
+                normalized_name=condition_row.normalized_name,
+                trial_count=condition_row.trial_count
+            )
+            db.add(new_condition)
+            
+            # Collect for statistics
+            all_conditions.append(condition_row.condition_name)
+        
+        # === CONSOLIDATE SPONSORS WORK ===
+        # Delete existing sponsors and rebuild
+        delete_sponsors_stmt = delete(SiteSponsors).where(SiteSponsors.site_id == site_id)
+        await db.execute(delete_sponsors_stmt)
+        
+        # Get sponsors with full details needed for both helper table and statistics
+        sponsors_query = (
+            select(
+                Sponsors.name.label('sponsor_name'),
+                func.lower(Sponsors.name).label('normalized_name'),
+                Sponsors.agency_class,
+                func.count(Sponsors.nct_id).label('trial_count')
+            )
+            .select_from(KitsaCtGovSiteMapping)
+            .join(Facilities, KitsaCtGovSiteMapping.ctgov_facility_id == Facilities.id)
+            .join(Sponsors, Facilities.nct_id == Sponsors.nct_id)
+            .where(KitsaCtGovSiteMapping.site_id == site_id)
+            .group_by(Sponsors.name, func.lower(Sponsors.name), Sponsors.agency_class)
+        )
+        
+        sponsors_result = await db.execute(sponsors_query)
+        sponsors_data = sponsors_result.fetchall()
+        
+        # Insert new sponsors into helper table AND collect for statistics
+        all_sponsors = []
+        for sponsor_row in sponsors_data:
+            # Add to helper table
+            new_sponsor = SiteSponsors(
+                site_id=site_id,
+                sponsor_name=sponsor_row.sponsor_name,
+                normalized_name=sponsor_row.normalized_name,
+                agency_class=sponsor_row.agency_class,
+                trial_count=sponsor_row.trial_count
+            )
+            db.add(new_sponsor)
+            
+            # Collect for statistics
+            all_sponsors.append(sponsor_row.sponsor_name)
+        
+        # === SIMPLIFIED STATISTICS UPDATE ===
+        # Delete existing statistics and rebuild (consistent with conditions/sponsors approach)
+        delete_stats_stmt = delete(SiteStatistics).where(SiteStatistics.site_id == site_id)
+        await db.execute(delete_stats_stmt)
+        
+        # Create new statistics record
+        current_time = datetime.now(timezone.utc)
+        
+        new_stats = SiteStatistics(
+            site_id=site_id,
+            active_trials_count=active_trials_count,
+            recruiting_trials_count=recruiting_trials_count,
+            completed_trials_count=completed_trials_count,
+            total_trials_count=total_trials_count,
+            unique_sponsors_count=len(all_sponsors),
+            all_sponsors=all_sponsors,
+            unique_conditions_count=len(all_conditions),
+            all_conditions=all_conditions,
+            recruitment_status_summary={
+                "is_active": site_status in ACTIVE_STATUSES,
+                "status_counts": status_counts
+            },
+            first_trial_date=first_trial_date,
+            last_trial_date=last_trial_date,
+            created_at=current_time,
+            updated_at=current_time
+        )
+        db.add(new_stats)
+        
+        logger.info(f"Recalculated {len(all_conditions)} conditions, {len(all_sponsors)} sponsors, and statistics for site {site_id}")
+        
+        return {
+            "success": True,
+            "statistics": {
+                "active_trials_count": active_trials_count,
+                "recruiting_trials_count": recruiting_trials_count,
+                "completed_trials_count": completed_trials_count,
+                "total_trials_count": total_trials_count,
+                "unique_sponsors_count": len(all_sponsors),
+                "unique_conditions_count": len(all_conditions),
+                "site_status": site_status
+            },
+            "conditions_count": len(all_conditions),
+            "sponsors_count": len(all_sponsors)
+        }
+        
+    except Exception as e:
+        logger.error(f"Error recalculating statistics for site {site_id}: {str(e)}")
+        return {
+            "success": False,
+            "error": f"Error recalculating statistics: {str(e)}"
+        }
+
+
 async def merge_sites_without_approval(
     db: Session, 
-    site_merges: List[Dict[str, int]], 
+    child_site_ids: List[int],
+    parent_site_id: int,
     reason: str, 
     merged_by: int
 ) -> Dict[str, Any]:
     """
-    Merge multiple sites immediately without approval workflow (for admin/legacy use)
+    Merge multiple child sites into a single parent site immediately without approval workflow (for admin/legacy use)
+    Optimized for bulk operations - can handle multiple children per parent
+    Follows the same logic as the approval workflow but executes immediately
     
     Args:
         db: Database session
-        site_merges: List of dictionaries with child_site_id and parent_site_id keys
+        child_site_ids: List of child site IDs to merge into parent
+        parent_site_id: Parent site ID to merge into
         reason: Reason for merge
         merged_by: User ID performing the merge
         
@@ -589,166 +827,177 @@ async def merge_sites_without_approval(
         dict: Result dictionary with success status and details
     """
     try:
-        successful_merges = []
-        failed_merges = []
+        # Validate inputs
+        if not child_site_ids:
+            return {
+                "success": False,
+                "error": "No child site IDs provided"
+            }
         
-        for site_merge_item in site_merges:
-            try:
-                child_site_id = site_merge_item.get("child_site_id")
-                parent_site_id = site_merge_item.get("parent_site_id")
-                
-                if not child_site_id or not parent_site_id:
-                    failed_merges.append({
-                        "child_site_id": child_site_id,
-                        "parent_site_id": parent_site_id,
-                        "error": "Missing child_site_id or parent_site_id"
-                    })
-                    continue
-                
-                # Step 1: Find the child site
-                child_site_query = select(KitsaSite).where(KitsaSite.id == child_site_id)
-                child_site_result = await db.execute(child_site_query)
-                child_site = child_site_result.scalar_one_or_none()
-                
-                if not child_site:
-                    failed_merges.append({
-                        "child_site_id": child_site_id,
-                        "parent_site_id": parent_site_id,
-                        "error": f"Child site with ID {child_site_id} not found"
-                    })
-                    continue
-                
-                child_kitsa_id = child_site.kitsa_id
-                
-                # Step 2: Find the parent site
-                parent_site_query = select(KitsaSite).where(KitsaSite.id == parent_site_id)
-                parent_site_result = await db.execute(parent_site_query)
-                parent_site = parent_site_result.scalar_one_or_none()
-                
-                if not parent_site:
-                    failed_merges.append({
-                        "child_site_id": child_site_id,
-                        "parent_site_id": parent_site_id,
-                        "child_kitsa_id": child_kitsa_id,
-                        "error": f"Parent site with ID {parent_site_id} not found"
-                    })
-                    continue
-                
-                parent_kitsa_id = parent_site.kitsa_id
-                
-                # Step 3: Handle ctgov site mappings - transfer from child to parent
-                from common.sqlalchemy_models.sites.site import KitsaCtGovSiteMapping
-                
-                ctgov_mappings_query = select(KitsaCtGovSiteMapping).where(
-                    KitsaCtGovSiteMapping.site_id == child_site.id
+        if parent_site_id in child_site_ids:
+            return {
+                "success": False,
+                "error": f"Parent site ID {parent_site_id} cannot be in child site IDs list"
+            }
+        
+        try:
+            # Verify parent site exists
+            parent_query = select(KitsaSite).where(KitsaSite.id == parent_site_id)
+            parent_result = await db.execute(parent_query)
+            parent_site = parent_result.scalar_one_or_none()
+            
+            if not parent_site:
+                return {
+                    "success": False,
+                    "error": f"Parent site {parent_site_id} not found"
+                }
+            
+            # Get all child sites with their kitsa_ids
+            child_sites_query = select(KitsaSite).where(KitsaSite.id.in_(child_site_ids))
+            child_sites_result = await db.execute(child_sites_query)
+            child_sites = child_sites_result.scalars().all()
+            
+            existing_child_ids = {site.id for site in child_sites}
+            missing_child_ids = set(child_site_ids) - existing_child_ids
+            
+            if missing_child_ids:
+                return {
+                    "success": False,
+                    "error": f"Child sites not found: {sorted(missing_child_ids)}"
+                }
+            
+            # Extract all child kitsa_ids for bulk operations
+            child_kitsa_ids = [site.kitsa_id for site in child_sites]
+            parent_kitsa_id = parent_site.kitsa_id
+            
+            current_time = datetime.now(timezone.utc)
+            
+            # 1. Handle chain merging - check if any children were previously parents and update in bulk
+            existing_children_query = select(SiteCurationMerge).where(
+                and_(
+                    SiteCurationMerge.target_kitsa_id.in_(child_kitsa_ids),
+                    SiteCurationMerge.status == CurationVerificationStatus.APPROVED
                 )
-                ctgov_mappings_result = await db.execute(ctgov_mappings_query)
-                ctgov_mappings = ctgov_mappings_result.scalars().all()
-                
-                transferred_mappings = []
-                for mapping in ctgov_mappings:
-                    # Transfer the mapping to parent site (no need to check for duplicates due to unique constraint)
-                    update_mapping_stmt = (
-                        update(KitsaCtGovSiteMapping)
-                        .where(KitsaCtGovSiteMapping.id == mapping.id)
-                        .values(site_id=parent_site.id)
-                    )
-                    await db.execute(update_mapping_stmt)
-                    transferred_mappings.append({
-                        "ctgov_facility_id": mapping.ctgov_facility_id,
-                        "confidence_score": mapping.confidence_score
-                    })
-                    logger.info(f"Transferred ctgov mapping for facility {mapping.ctgov_facility_id} from child site {child_site.id} to parent site {parent_site.id}")
-                
-                # Step 4: Update SiteCurationMaster for child to MERGED status
-                update_master_stmt = (
-                    update(SiteCurationMaster)
-                    .where(SiteCurationMaster.kitsa_id == child_kitsa_id)
-                    .values(action_type=CurationStatus.MERGED)
-                )
-                await db.execute(update_master_stmt)
-                
-                # Step 5: Add new SiteCurationMerge record with APPROVED status
-                from common.sqlalchemy_models.sites.curation import SiteCurationMerge
-                
-                # Set existing SiteCurationMerge records for this child to is_current = False
-                update_merge_stmt = (
+            )
+            existing_children_result = await db.execute(existing_children_query)
+            existing_children = existing_children_result.scalars().all()
+            
+            # Update all previous children to point to the new parent in bulk
+            redirected_children = 0
+            if existing_children:
+                existing_children_ids = [child_record.id for child_record in existing_children]
+                update_children_stmt = (
                     update(SiteCurationMerge)
-                    .where(
-                        and_(
-                            SiteCurationMerge.kitsa_id == child_kitsa_id,
-                            SiteCurationMerge.is_current == True
-                        )
-                    )
-                    .values(is_current=False)
+                    .where(SiteCurationMerge.id.in_(existing_children_ids))
+                    .values(target_kitsa_id=parent_kitsa_id)
                 )
-                await db.execute(update_merge_stmt)
+                redirect_result = await db.execute(update_children_stmt)
+                redirected_children = redirect_result.rowcount
                 
-                # Add new merge record
+                logger.info(f"Updated {redirected_children} merge chain records to point to {parent_kitsa_id}")
+            
+            # 2. Set existing SiteCurationMerge records for ALL children to is_current = False in bulk
+            update_merge_stmt = (
+                update(SiteCurationMerge)
+                .where(
+                    and_(
+                        SiteCurationMerge.kitsa_id.in_(child_kitsa_ids),
+                        SiteCurationMerge.is_current == True
+                    )
+                )
+                .values(is_current=False)
+            )
+            await db.execute(update_merge_stmt)
+            
+            # 3. Add new SiteCurationMerge records for all children with APPROVED status
+            merge_records = []
+            for child_site in child_sites:
                 new_merge_record = SiteCurationMerge(
-                    kitsa_id=child_kitsa_id,
+                    kitsa_id=child_site.kitsa_id,
                     target_kitsa_id=parent_kitsa_id,
                     is_current=True,
                     change_reason=reason,
-                    status=CurationVerificationStatus.APPROVED
+                    status=CurationVerificationStatus.APPROVED,
+                    created_at=current_time,
+                    updated_at=current_time
                 )
-                db.add(new_merge_record)
-                
-                # Step 6: Handle chain merging - check if child was previously a parent
-                existing_children_query = select(SiteCurationMerge).where(
-                    and_(
-                        SiteCurationMerge.target_kitsa_id == child_kitsa_id,
-                        SiteCurationMerge.status == CurationVerificationStatus.APPROVED
-                    )
+                merge_records.append(new_merge_record)
+            
+            # Add all merge records at once
+            db.add_all(merge_records)
+            
+            # 4. Update SiteCurationMaster for ALL children to MERGED status in bulk
+            update_master_stmt = (
+                update(SiteCurationMaster)
+                .where(SiteCurationMaster.kitsa_id.in_(child_kitsa_ids))
+                .values(action_type=CurationStatus.MERGED)
+            )
+            master_result = await db.execute(update_master_stmt)
+            masters_updated = master_result.rowcount
+            
+            # 5. Transfer ALL CTGov mappings from all children to parent in one bulk operation
+            update_mappings_stmt = (
+                update(KitsaCtGovSiteMapping)
+                .where(KitsaCtGovSiteMapping.site_id.in_(child_site_ids))
+                .values(
+                    site_id=parent_site_id,
+                    updated_at=current_time
                 )
-                existing_children_result = await db.execute(existing_children_query)
-                existing_children = existing_children_result.scalars().all()
-                
-                # Update all previous children to point to the new parent
-                for child_record in existing_children:
-                    update_child_stmt = (
-                        update(SiteCurationMerge)
-                        .where(SiteCurationMerge.id == child_record.id)
-                        .values(target_kitsa_id=parent_kitsa_id)
-                    )
-                    await db.execute(update_child_stmt)
-                    logger.info(f"Updated merge chain: {child_record.kitsa_id} now points to {parent_kitsa_id} instead of {child_kitsa_id}")
-                
-                # Step 7: Delete the child site from KitsaSite
-                from sqlalchemy import delete
-                delete_site_stmt = delete(KitsaSite).where(KitsaSite.id == child_site.id)
-                await db.execute(delete_site_stmt)
-                
-                successful_merges.append({
-                    "child_site_id": child_site_id,
+            )
+            mappings_result = await db.execute(update_mappings_stmt)
+            total_mappings_transferred = mappings_result.rowcount
+            
+            # 6. Delete all child sites from KitsaSite table (they should no longer appear)
+            delete_children_stmt = delete(KitsaSite).where(KitsaSite.id.in_(child_site_ids))
+            children_result = await db.execute(delete_children_stmt)
+            children_deleted = children_result.rowcount
+            
+            # 7. Recalculate conditions, sponsors, and statistics for parent in one efficient operation
+            statistics_result = await recalculate_site_statistics(db, parent_site_id)
+            if not statistics_result["success"]:
+                logger.warning(f"Failed to recalculate helper tables and statistics for parent site {parent_site_id}: {statistics_result.get('error')}")
+            else:
+                logger.info(f"Recalculated {statistics_result.get('conditions_count', 0)} conditions, {statistics_result.get('sponsors_count', 0)} sponsors, and statistics for parent site {parent_site_id}")
+            
+            await db.commit()
+            
+            # Build successful merges list for response
+            successful_merges = [
+                {
+                    "child_site_id": site.id,
+                    "child_kitsa_id": site.kitsa_id,
                     "parent_site_id": parent_site_id,
-                    "child_kitsa_id": child_kitsa_id,
                     "parent_kitsa_id": parent_kitsa_id,
-                    "child_profile_id": child_site.profile_id,
+                    "child_profile_id": site.profile_id,
                     "parent_profile_id": parent_site.profile_id,
-                    "redirected_children": len(existing_children),
-                    "transferred_ctgov_mappings": transferred_mappings,
-                    "total_ctgov_mappings_processed": len(ctgov_mappings)
-                })
-                
-                logger.info(f"Successfully merged site {child_site_id} (kitsa_id: {child_kitsa_id}) into site {parent_site_id} (kitsa_id: {parent_kitsa_id}) by user {merged_by}. Processed {len(ctgov_mappings)} ctgov mappings.")
-                
-            except Exception as e:
-                failed_merges.append({
-                    "child_site_id": site_merge_item.get("child_site_id"),
-                    "parent_site_id": site_merge_item.get("parent_site_id"),
-                    "error": f"Error processing merge: {str(e)}"
-                })
-                logger.error(f"Error merging sites {site_merge_item.get('child_site_id')} -> {site_merge_item.get('parent_site_id')}: {str(e)}")
+                    "merged_at": current_time
+                }
+                for site in child_sites
+            ]
+            
+            logger.info(f"Successfully merged {len(child_site_ids)} sites into {parent_site_id} ({total_mappings_transferred} mappings transferred, {children_deleted} children deleted, {masters_updated} masters updated, {redirected_children} chains redirected)")
+            
+        except Exception as e:
+            await db.rollback()
+            logger.error(f"Error in bulk merge operation: {e}")
+            return {
+                "success": False,
+                "error": f"Database error during merge: {str(e)}"
+            }
         
         return {
-            "success": len(successful_merges) > 0,
-            "message": f"Merged {len(successful_merges)} sites, {len(failed_merges)} failed",
+            "success": True,
+            "message": f"Successfully merged {len(child_site_ids)} sites into {parent_site_id}",
             "successful_merges": successful_merges,
-            "failed_merges": failed_merges,
-            "total_requested": len(site_merges),
-            "total_successful": len(successful_merges),
-            "total_failed": len(failed_merges)
+            "failed_merges": [],
+            "parent_site_id": parent_site_id,
+            "total_requested": len(child_site_ids),
+            "total_successful": len(child_site_ids),
+            "total_failed": 0,
+            "total_mappings_transferred": total_mappings_transferred,
+            "children_deleted": children_deleted,
+            "masters_updated": masters_updated,
+            "redirected_children": redirected_children
         }
         
     except Exception as e:
