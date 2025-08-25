@@ -1,5 +1,6 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum
 from sqlalchemy.orm import relationship
+from sqlalchemy.dialects.postgresql import ARRAY
 from datetime import datetime, timezone
 import enum
 
@@ -55,6 +56,8 @@ class SiteCurationMaster(Base):
     
     # Site identifiers
     profile_id = Column(String(255), nullable=False)  # SEO-friendly ID
+    tags        = Column(ARRAY(String(255)), server_default='{}')
+    notes       = Column(Text, nullable=True)
     
     # Relationships
     name_history = relationship("SiteCurationName", back_populates="curation_master")
