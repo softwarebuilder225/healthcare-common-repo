@@ -1,5 +1,6 @@
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum, ARRAY
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum
 from sqlalchemy.orm import relationship
+from sqlalchemy.dialects.postgresql import ARRAY
 from datetime import datetime, timezone
 import enum
 
@@ -48,8 +49,6 @@ class SiteCurationMaster(Base):
     ctgov_latitude      = Column(Numeric(10, 6))
     ctgov_longitude     = Column(Numeric(10, 6))
 
-    tags                = Column(ARRAY(String), nullable=False, server_default='{}')
-    notes               = Column(String     , nullable=True)
 
 
     # The current action to take
@@ -58,7 +57,9 @@ class SiteCurationMaster(Base):
                         default=CurationStatus.CREATED)
     
     # Site identifiers
-    profile_id = Column(String(255), nullable=False)  # SEO-friendly ID
+    profile_id = Column(String(255)  , nullable=False)
+    tags       = Column(ARRAY(String), nullable=False, server_default='{}')
+    notes      = Column(String       , nullable=True)
     
     # Relationships
     name_history = relationship("SiteCurationName", back_populates="curation_master")
