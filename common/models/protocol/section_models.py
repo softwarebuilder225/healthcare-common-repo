@@ -150,7 +150,65 @@ class StatisticalConsiderationsSection(BaseModel):
     multiplicity_adjustments: List[str] = []
     software_to_be_used: List[str] = ["SAS", "R"]
 
+class LiteratureSource(BaseModel):
+    title: str
+    authors: List[str] = []
+    journal: Optional[str] = None
+    publication_date: Optional[str] = None
+    pmid: Optional[str] = None
+    doi: Optional[str] = None
+    url: Optional[str] = None
+    summary: str
+    relevance_score: Optional[float] = None
 
+class RegulatoryReference(BaseModel):
+    agency: str  # "FDA", "EMA", "ICH", etc.
+    document_type: str  # "Guidance", "Regulation", "Guideline"
+    title: str
+    document_number: Optional[str] = None
+    effective_date: Optional[str] = None
+    url: Optional[str] = None
+    key_requirements: List[str] = []
+    applicable_sections: List[str] = []
+
+class SimilarStudy(BaseModel):
+    nct_id: Optional[str] = None
+    title: str
+    indication: str
+    intervention: str
+    phase: str
+    status: str
+    enrollment: Optional[int] = None
+    primary_endpoint: Optional[str] = None
+    results_summary: Optional[str] = None
+    lessons_learned: List[str] = []
+
+class SafetyConsideration(BaseModel):
+    category: str  # "Known AE", "Drug Interaction", "Contraindication"
+    description: str
+    severity: str  # "Mild", "Moderate", "Severe"
+    frequency: Optional[str] = None
+    monitoring_requirements: List[str] = []
+    mitigation_strategies: List[str] = []
+
+class EfficacyBenchmark(BaseModel):
+    indication: str
+    treatment_line: str
+    endpoint_type: str  # "OS", "PFS", "ORR", etc.
+    historical_value: str
+    confidence_interval: Optional[str] = None
+    source_studies: List[str] = []
+    standard_of_care: List[str] = []
+
+class KnowledgeBaseSection(BaseModel):
+    literature_sources: List[LiteratureSource] = []
+    regulatory_references: List[RegulatoryReference] = []
+    similar_studies: List[SimilarStudy] = []
+    safety_considerations: List[SafetyConsideration] = []
+    efficacy_benchmarks: List[EfficacyBenchmark] = []
+    key_insights: List[str] = []
+    research_gaps: List[str] = []
+    recommendations: List[str] = []
 
 class CompletenessAssessment(BaseModel):
     completeness: Dict[str, bool]

@@ -76,15 +76,6 @@ class AllocationMethod(enum.Enum):
 # ----------------------------------------------------------------------------------------
 
 
-class KnowledgeSourceType(enum.Enum):
-    PUBMED = "pubmed"
-    CLINICALTRIALS_GOV = "clinicaltrials_gov"
-    FDA_GUIDANCE = "fda_guidance"
-    EMA_GUIDANCE = "ema_guidance"
-    COMPANY_DOCS = "company_docs"
-    WEB_SEARCH = "web_search"
-
-
 class KnowledgeBaseType(enum.Enum):
     INTERNAL            = "internal"
     EXTERNAL            = "external"
@@ -107,32 +98,25 @@ class WorkflowType(enum.Enum):
     PROTOCOL_APPROVAL   = "protocol_approval"
 
 class WorkflowStageType(enum.Enum):
-    INITIAL_SUBMIT      = "initial_submit"
+    AUTHOR              = "author"
     REVIEW              = "review" 
     APPROVE             = "approve"
 
-class ContentLockStatus(enum.Enum):
-    UNLOCKED            = "unlocked"
-    LOCKED              = "locked"
-    SYSTEM_LOCKED       = "system_locked"
-
 class ContentVersionStatus(enum.Enum):
     DRAFT               = "draft"
-    AI_GENERATED        = "ai_generated"
     SUBMITTED           = "submitted"
-    IN_REVIEW           = "in_review"
     APPROVED            = "approved"
     REJECTED            = "rejected"
-    SUPERSEDED          = "superseded"
+    SUPERSEDED          = "archived"
 
 class WorkflowStatus(enum.Enum):
     NOT_STARTED         = "not_started"
     IN_PROGRESS         = "in_progress"
     PENDING_REVIEW      = "pending_review"
-    UNDER_REVIEW        = "under_review"
     PENDING_APPROVAL    = "pending_approval" 
     APPROVED            = "approved"
     REJECTED            = "rejected"
+    REVISION_REQUESTED  = "revision_requested"
     COMPLETED           = "completed"
 
 class WorkflowAction(enum.Enum):
@@ -142,11 +126,9 @@ class WorkflowAction(enum.Enum):
     REJECT              = "reject"
     APPROVE             = "approve"
 
-class ProtocolRole(enum.Enum):
-    """Roles for protocol team members"""
-    ADMIN               = "admin" 
-    EDITOR              = "editor"
-    VIEWER              = "viewer"
+class CommentType(enum.Enum):
+    COMMENT   = "comment"
+    FEEDBACK  = "feedback"
 
 
 # ----------------------------------------------------------------------------------------
@@ -164,4 +146,5 @@ class AgentType(enum.Enum):
     KNOWLEDGE_BASE = "knowledge_base"
     GENERATE_PROTOCOL = "generate_protocol"
     GENERAL_ASSISTANCE = "general_assistance"
+    CONVERSATION_SUMMARY = "conversation_summary"
 

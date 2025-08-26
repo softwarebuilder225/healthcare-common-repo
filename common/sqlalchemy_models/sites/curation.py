@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum, ARRAY
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 import enum
@@ -36,18 +36,22 @@ class SiteCurationMaster(Base):
     )
     
     # Identifier    
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    kitsa_id = Column(String(16), nullable=False)
+    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
+    kitsa_id            = Column(String(16), nullable=False)
     
     # Main Columns    
-    ctgov_name = Column(String(255), nullable=False)
-    ctgov_city = Column(String(100))
-    ctgov_state = Column(String(100))
-    ctgov_zip = Column(String(100))
-    ctgov_country = Column(String(100))
-    ctgov_latitude = Column(Numeric(10, 6))
-    ctgov_longitude = Column(Numeric(10, 6))
-    
+    ctgov_name          = Column(String(255), nullable=False)
+    ctgov_city          = Column(String(100))
+    ctgov_state         = Column(String(100))
+    ctgov_zip           = Column(String(100))
+    ctgov_country       = Column(String(100))
+    ctgov_latitude      = Column(Numeric(10, 6))
+    ctgov_longitude     = Column(Numeric(10, 6))
+
+    tags                = Column(ARRAY(String), nullable=False, server_default='{}')
+    notes               = Column(String     , nullable=True)
+
+
     # The current action to take
     action_type = Column(Enum(CurationStatus, schema='kitsa'), 
                         nullable=False, 
