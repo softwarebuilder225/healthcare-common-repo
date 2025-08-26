@@ -106,7 +106,7 @@ async def delete_sites_without_approval(db: Session, site_ids: List[int], reason
                 db.add(new_visibility)
                 
                 # Delete the KitsaSite record
-                await db.delete(site)
+                db.delete(site)
                 
                 successful_deletions.append({
                     "site_id": site_id,
