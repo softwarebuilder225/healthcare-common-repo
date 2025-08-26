@@ -19,7 +19,7 @@ class Conversation(Base):
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
-    section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id", ondelete="CASCADE"), nullable=False)
+    agent_id                    = Column(BigInteger, ForeignKey("protocol.section_agent_relation.id", ondelete="CASCADE"), nullable=False)
     user_id                     = Column(BigInteger, nullable=False)
 
     title                       = Column(String(255))
@@ -35,11 +35,26 @@ class Conversation(Base):
     
     # Relationships
     protocol = relationship("MyProtocol", back_populates="conversations", passive_deletes=True)
-    section = relationship("SectionList", back_populates="conversations", passive_deletes=True)
+    agent = relationship("SectionAgentRelation", back_populates="conversations", passive_deletes=True)
     messages = relationship("ConversationMessage", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
     agent_states = relationship("AgentState", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
     summaries = relationship("ConversationSummary", back_populates="conversation", foreign_keys="ConversationSummary.conversation_id", cascade="all, delete-orphan", passive_deletes=True)
     last_summary = relationship("ConversationSummary", foreign_keys=[last_summary_message_id], passive_deletes=True)
+
+    @property
+    def section_id(self) -> int:
+        """Get section_id from the agent relationship"""
+        return self.agent.section_id if self.agent else None
+
+    @property 
+    def agent_master_id(self) -> int:
+        """Get the agent_master_id from the agent relationship"""
+        return self.agent.agent_master_id if self.agent else None
+
+    @property
+    def section_type(self) -> str:
+        """Get section_type from the agent's section relationship"""
+        return self.agent.section.section_type if self.agent and self.agent.section else None
 
 
 class ConversationMessage(Base):

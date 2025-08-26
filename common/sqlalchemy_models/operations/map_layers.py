@@ -1,7 +1,7 @@
 from sqlalchemy import Column, String, Float, BigInteger, Integer, Boolean, UniqueConstraint , JSON, ForeignKey
 from geoalchemy2 import Geometry
 from sqlalchemy.dialects.postgresql import JSONB
-
+from sqlalchemy.orm import relationship
 from common.sqlalchemy_models.base_class import Base
 
 
@@ -9,47 +9,69 @@ from common.sqlalchemy_models.base_class import Base
 # Layer Metadata Data Model
 ##############################################################################
 
+class LayerGroupList(Base):
+    __tablename__ = '_layer_group_list'
+    __table_args__ = (
+        UniqueConstraint('layer_group_name', name='uq_layer_group_list'),
+        {'schema': 'map_layers'}
+    )
+    
+    id                  = Column(Integer, primary_key=True, autoincrement=True)
+    layer_group_name    = Column(String(100), nullable=False)
+
+    # Relationships
+    layers              = relationship("LayerList", back_populates="layer_group", cascade="all, delete-orphan")
+    org_accesses        = relationship("GroupOrgAccess", back_populates="layer_group", cascade="all, delete-orphan")
+
 class LayerList(Base):
     __tablename__ = '_layer_list'
     __table_args__ = (
+        UniqueConstraint('name',"l1_v_value","l2_v_value","l3_v_value", name='uq_layer_list'),
         {'schema': 'map_layers'}
     )
 
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    layer_id = Column(String, nullable=False)    # Actual DB table name
-    name = Column(String, nullable=False)  # Human-readable name
-    map_properties = Column(JSONB, nullable = False, default = {})
-    is_active = Column(Boolean, nullable=False, default=True)
-    is_public = Column(Boolean, nullable=False, default=False)
-    l1_id = Column(String(100))
-    l1_name = Column(String(100))
-    l1_v_value = Column(String(255))
-    l1_v_label = Column(String(255))
-    l2_id = Column(String(100))
-    l2_name = Column(String(100))
-    l2_v_value = Column(String(255))
-    l2_v_label = Column(String(255))
-    l3_id = Column(String(100))
-    l3_name = Column(String(100))
-    l3_v_value = Column(String(255))
-    l3_v_label = Column(String(255))
+    id                  = Column(Integer, primary_key=True, autoincrement=True)
+    layer_table_name    = Column(String(100), nullable=False)
+    layer_group_id      = Column(Integer, ForeignKey("map_layers._layer_group_list.id", ondelete="CASCADE"), nullable=False)
+    name                = Column(String(100), nullable=False)  # Human-readable name
+    map_properties      = Column(JSONB, nullable=False, default={})
+    is_active           = Column(Boolean, nullable=False, default=True)
+    is_public           = Column(Boolean, nullable=False, default=False)
+    l1_id               = Column(String(100))
+    l1_name             = Column(String(100))
+    l1_v_value          = Column(String(255))
+    l1_v_label          = Column(String(255))
+    l2_id               = Column(String(100))
+    l2_name             = Column(String(100))
+    l2_v_value          = Column(String(255))
+    l2_v_label          = Column(String(255))
+    l3_id               = Column(String(100))
+    l3_name             = Column(String(100))
+    l3_v_value          = Column(String(255))
+    l3_v_label          = Column(String(255))
+
+    # Relationships
+    layer_group         = relationship("LayerGroupList", back_populates="layers")
+
 
 ##############################################################################
 # Organization Layer Access Data Model
 ##############################################################################
 
-class LayerOrgAccess(Base):
-    __tablename__ = '_layer_org_access'
+class GroupOrgAccess(Base):
+    __tablename__ = '_group_org_access'
     __table_args__ = (
-        UniqueConstraint('org_id', 'layer_id', name='uq_layer_org_access'),
+        UniqueConstraint('org_id', 'layer_group_id', name='uq_layer_org_access'),
         {'schema': 'map_layers'}
     )
 
-    id          = Column(Integer, primary_key=True, autoincrement=True)
-    org_id      = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
-    layer_id    = Column(Integer, ForeignKey("map_layers._layer_list.id", ondelete="CASCADE"),nullable=False)
+    id             = Column(Integer, primary_key=True, autoincrement=True)
+    org_id         = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
+    layer_group_id = Column(Integer, ForeignKey("map_layers._layer_group_list.id", ondelete="CASCADE"),nullable=False)
 
-
+    # Relationships
+    layer_group     = relationship("LayerGroupList", back_populates="org_accesses")
+    organization    = relationship("Organization", back_populates="layer_accesses")
 
 ##############################################################################
 # Reference Metadata Data Model
