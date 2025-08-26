@@ -10,7 +10,6 @@ from common.sqlalchemy_models.base_class import Base
 
 from common.sqlalchemy_models.protocol.sections import SectionList
 from common.sqlalchemy_models.protocol.knowledge_base    import KnowledgeBase
-from common.sqlalchemy_models.protocol.enum import ProtocolRole
 
 # -------------------------------------------------------------------------
 # Enums
@@ -43,6 +42,7 @@ class MyProtocol(Base):
     trial_id                = Column(String(255), nullable=False)
     protocol_version_name   = Column(String(100), nullable=False)
     status                  = Column(Enum(ProtocolStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False, default="draft")
+    workflow_definition_id  = Column(BigInteger, ForeignKey('protocol.workflow_definitions.id'), nullable=True)
 
     tags                    = Column(ARRAY(String), server_default='{}')
     notes                   = Column(Text)
@@ -59,6 +59,8 @@ class MyProtocol(Base):
     knowledge_bases         = relationship("KnowledgeBase", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     kb_agent_results        = relationship("KnowledgeBaseAgentResults", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     kb_agent_summaries      = relationship("KnowledgeBaseAgentSummaries", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    workflow_definition     = relationship("WorkflowDefinition", passive_deletes=True)
+    workflow_stage_instances = relationship("WorkflowStageInstance", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
 
     @classmethod
     def generate_protocol_id(cls):
@@ -136,11 +138,9 @@ class ProtocolTeamMember(Base):
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id         = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
     user_id             = Column(BigInteger, nullable=False)
-    role                = Column(Enum(ProtocolRole, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
+    role                = Column(String(100), nullable=False)
     # Permissions
     can_edit            = Column(Boolean, nullable=False, default=False)
-    can_review          = Column(Boolean, nullable=False, default=False)
-    can_approve         = Column(Boolean, nullable=False, default=False)
     can_manage_team     = Column(Boolean, nullable=False, default=False)
 
     # Relationships

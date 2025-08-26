@@ -6,10 +6,9 @@ from pgvector.sqlalchemy import Vector
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from common.sqlalchemy_models.protocol.enum import KnowledgeSourceType
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.protocol.enum import KnowledgeSourceType, KnowledgeBaseType, KnowledgeBaseScope
+from common.sqlalchemy_models.protocol.enum import KnowledgeBaseType, KnowledgeBaseScope
 
 
 class KnowledgeBase(Base):

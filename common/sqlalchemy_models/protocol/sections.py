@@ -34,7 +34,6 @@ class SectionList(Base):
     # Relationships
     protocol                    = relationship("MyProtocol", back_populates="sections", passive_deletes=True)
     section_agent_relations     = relationship("SectionAgentRelation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
-    conversations               = relationship("Conversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     section_infos               = relationship("SectionInfo", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     content_versions            = relationship("SectionContentVersion", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     workflow_stage_instances    = relationship("WorkflowStageInstance", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
@@ -57,6 +56,7 @@ class SectionAgentRelation(Base):
     protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
     section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id", ondelete="CASCADE"), nullable=False)
     agent_master_id             = Column(BigInteger, ForeignKey("protocol.agent_master.id", ondelete="CASCADE"), nullable=False)
+    is_primary                  = Column(Boolean, default=False)
     
     instance_description        = Column(Text)
     
@@ -74,6 +74,7 @@ class SectionAgentRelation(Base):
     protocol                    = relationship("MyProtocol", back_populates="section_agent_relations", passive_deletes=True)
     section                     = relationship("SectionList", back_populates="section_agent_relations", passive_deletes=True)
     model                       = relationship("AgentModelList", foreign_keys=[model_id], passive_deletes=True)
+    conversations               = relationship("Conversation", back_populates="agent", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class SectionInfo(Base):

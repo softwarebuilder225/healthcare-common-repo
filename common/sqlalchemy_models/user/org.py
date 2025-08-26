@@ -57,10 +57,10 @@ class Organization(Base):
     email       = Column(String(255))
     
     # Relationships
-    members                 = relationship("OrganizationMember", back_populates="organization")
-    
-    # Organization-level saved sites functionality
-    site_associations = relationship("OrganizationSiteAssociation", back_populates="organization")
+    members             = relationship("OrganizationMember", back_populates="organization")
+    site_associations   = relationship("OrganizationSiteAssociation", back_populates="organization")   
+    app_access          = relationship("OrgAppAccess", back_populates="organization")
+    layer_accesses      = relationship("GroupOrgAccess", back_populates="organization")
 
 
 
@@ -84,7 +84,7 @@ class OrganizationMember(Base):
     
     
     # Relationships - use string references instead of imported classes
-    organization = relationship("Organization", back_populates="members")
-    user = relationship("User", back_populates="organizations")
+    organization    = relationship("Organization", back_populates="members")
+    user            = relationship("User", back_populates="organizations")
 
 
