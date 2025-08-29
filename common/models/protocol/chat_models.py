@@ -57,6 +57,21 @@ class LoadMoreMessagesForm(BaseModel):
     limit: Optional[int] = 50
 
 
+class EnterResearchAgentChatForm(BaseModel):
+    """Form for entering a research agent chat"""
+
+    user_id: int
+    active_org_id: int
+    protocol_id: int
+    message_limit: Optional[int] = 50
+    force_new: Optional[bool] = False  # If True, always create a new conversation
+    title: Optional[str] = None  # Custom title for new conversations
+
+class GetResearchAgentConversationsForm(BaseModel):
+    """Form for getting all conversations for a protocol - research agent"""
+
+    user_id: int
+    protocol_id: int
 # ------------------------------------------------
 # Response Models
 # ------------------------------------------------
