@@ -11,21 +11,9 @@ from common.sqlalchemy_models.sites.helpers     import SiteConditions, SiteSpons
 from common.sqlalchemy_models.ctgov_clone       import Facilities, Studies, Conditions, Sponsors, BrowseConditions
 
 from common.nlq.entity_extraction               import extract_nlq_entities, get_or_create_nlq_result
+from common.models.site_models                  import SiteStatusManager
 
 logger = logging.getLogger(__name__)
-
-# Define valid recruitment status values
-VALID_RECRUITMENT_STATUSES = [
-    "TERMINATED",
-    "WITHDRAWN",
-    "ENROLLING_BY_INVITATION",
-    "RECRUITING",
-    "ACTIVE_NOT_RECRUITING",
-    "SUSPENDED", 
-    "COMPLETED",
-    "AVAILABLE",
-    "NOT_YET_RECRUITING"
-]
 
 class SiteFilterProcessor:
     """Common class to process filters for site queries for both map, list, and saved sites views"""
@@ -270,7 +258,7 @@ class SiteFilterProcessor:
             )
 
         # Apply recruitment status filter (also very selective)
-        if recruit_status and recruit_status.upper() in VALID_RECRUITMENT_STATUSES:
+        if recruit_status and SiteStatusManager.is_valid_status(recruit_status.upper()):
             trial_query = trial_query.where(
                 func.upper(Facilities.status) == recruit_status.upper()
             )
