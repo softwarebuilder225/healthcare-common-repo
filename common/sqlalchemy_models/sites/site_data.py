@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from common.sqlalchemy_models.base_class import Base
 
 from common.sqlalchemy_models.sites.enums import QuestionFormFieldType, QuestionDataType
+from common.models.site_models import RecruitmentStatus
 
 
 # -------------------------------------------------------------------------
@@ -129,12 +130,15 @@ class SiteDataCtGovTrials(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     
     # Core relationships
-    site_id           = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
-    question_id       = Column(BigInteger, nullable=True)
-    trial_id          = Column(String(100), ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
+    site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+    trial_id            = Column(String(100), ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
 
-    from_user         = Column(Boolean, nullable=False, default=False)
+    from_user           = Column(Boolean, nullable=False, default=False)
+    recruitment_status  = Column(Enum(RecruitmentStatus, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=True)
+    is_visible          = Column(Boolean, nullable=False, default=True)
 
+    tags                = Column(ARRAY(String), server_default='{}')
+    notes               = Column(Text)
     # Relationships
     site              = relationship("KitsaSite", back_populates="ctgov_data")    
 

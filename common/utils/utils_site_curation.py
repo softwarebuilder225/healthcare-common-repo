@@ -19,25 +19,9 @@ from common.sqlalchemy_models.sites.curation import (
     CurationVerificationStatus
 )
 from common.sqlalchemy_models.ctgov_clone import Facilities, Conditions, Sponsors, Studies
+from common.models.site_models import SiteStatusManager
 
 logger = logging.getLogger(__name__)
-
-# Status priority mapping (matches the helper table handler)
-STATUS_PRIORITY = [
-    "RECRUITING", 
-    "ENROLLING_BY_INVITATION",
-    "NOT_YET_RECRUITING",
-    "ACTIVE_NOT_RECRUITING",
-    "AVAILABLE", 
-    "COMPLETED", 
-    "SUSPENDED", 
-    "WITHDRAWN", 
-    "TERMINATED"
-]
-
-STATUS_PRIORITY_MAP = {status: i for i, status in enumerate(STATUS_PRIORITY)}
-ACTIVE_STATUSES = {"RECRUITING", "NOT_YET_RECRUITING", "AVAILABLE", "ENROLLING_BY_INVITATION"}
-RECRUITING_STATUSES = {"RECRUITING", "ENROLLING_BY_INVITATION"}
 
 
 async def delete_sites_without_approval(db: Session, site_ids: List[int], reason: str, deleted_by: int) -> Dict[str, Any]:
@@ -639,19 +623,19 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
         else:
             valid_statuses = [s for s in site_statuses if s != "UNKNOWN"]
             if valid_statuses:
-                site_status = min(valid_statuses, key=lambda x: STATUS_PRIORITY_MAP.get(x, len(STATUS_PRIORITY)))
+                site_status = SiteStatusManager.get_highest_priority_status(valid_statuses) or "UNKNOWN"
             else:
                 site_status = "UNKNOWN"
         
         # Calculate status-specific counts
         active_trials_count = sum(
             status_counts.get(status, 0) 
-            for status in ACTIVE_STATUSES
+            for status in SiteStatusManager.ACTIVE_STATUSES
         )
         
         recruiting_trials_count = sum(
             status_counts.get(status, 0) 
-            for status in RECRUITING_STATUSES
+            for status in SiteStatusManager.RECRUITING_STATUSES
         )
         
         completed_trials_count = status_counts.get("COMPLETED", 0)
@@ -769,7 +753,7 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
             unique_conditions_count=len(all_conditions),
             all_conditions=all_conditions,
             recruitment_status_summary={
-                "is_active": site_status in ACTIVE_STATUSES,
+                "is_active": SiteStatusManager.is_active_status(site_status),
                 "status_counts": status_counts
             },
             first_trial_date=first_trial_date,
