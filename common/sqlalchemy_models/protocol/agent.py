@@ -55,7 +55,7 @@ class AgentState(Base):
     )
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id", ondelete="CASCADE"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id", ondelete="CASCADE"), nullable=True)
     conversation_id             = Column(BigInteger, ForeignKey("protocol.conversations.id", ondelete="CASCADE"), nullable=False)
     
     # State tracking
