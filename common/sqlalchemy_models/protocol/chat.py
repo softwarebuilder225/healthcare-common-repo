@@ -19,7 +19,7 @@ class Conversation(Base):
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
-    agent_id                    = Column(BigInteger, ForeignKey("protocol.section_agent_relation.id", ondelete="CASCADE"), nullable=False)
+    agent_id                    = Column(BigInteger, ForeignKey("protocol.section_agent_relation.id", ondelete="CASCADE"), nullable=True)
     user_id                     = Column(BigInteger, nullable=False)
 
     title                       = Column(String(255))
