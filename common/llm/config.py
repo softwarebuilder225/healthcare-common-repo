@@ -68,7 +68,12 @@ class LLMConfig:
                 os.environ['WEBSITE_MAP_NLQ_LLM_MODEL'] = get_ssm_parameter(f"/kitsa/{stage}/website/map/nlq/llm_model")
             except Exception as e:
                 logger.warning(f"Failed to load default Website Map NLQ LLM model: {str(e)}")
-                
+
+            try:
+                os.environ['PERPLEXITY_API_KEY'] = get_ssm_parameter(f"/kitsa/{stage}/perplexity/api_key")
+            except Exception as e:
+                logger.warning(f"Failed to load Perplexity API key: {str(e)}")
+
             logger.info(f"Loaded LLM configuration parameters from SSM")
             
         except Exception as e:
