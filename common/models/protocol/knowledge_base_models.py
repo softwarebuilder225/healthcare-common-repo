@@ -26,24 +26,24 @@ class KnowledgeItemSummary(BaseModel):
     created_at: datetime
 
 
- 
 
 class PerplexitySearchResultItem(BaseModel):
-    title: str
-    url: str
-    date: str
+    title   : str
+    url     : str
+    date    : Optional[str] = None
+    summary : Optional[str] = None
 
 class PerplexitySearchResult(BaseModel):
     """Perplexity search result with additional fields"""
     results: List[PerplexitySearchResultItem] = []
-    summary: str
+    summary: str = Field(description="summary of the search results in markdown format")
 
 
 class KnowledgeSearchResult(BaseModel):
     query: str
     source_type: str
     perplexity_results: Optional[List[PerplexitySearchResult]] = None
-    summary: str
+    message: str = Field(description="Main response content in markdown format")
 
 
 class KnowledgeBaseDeps(BaseModel):

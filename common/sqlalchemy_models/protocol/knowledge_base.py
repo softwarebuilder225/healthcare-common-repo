@@ -73,7 +73,7 @@ class KnowledgeBaseAgentResults(Base):
     date                = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     summary             = Column(Text, nullable=True)
     in_kb               = Column(Boolean, default=False, nullable=False) #Indicates if this result is already in the knowledge base
-    summary_id          = Column(BigInteger, ForeignKey('protocol.knowledge_base_agent_summaries.id', ondelete="CASCADE"), nullable=False)
+    summary_id          = Column(BigInteger, ForeignKey('protocol.knowledge_base_agent_summaries.id', ondelete="CASCADE"), nullable=True)
 
     # Relationships
     protocol            = relationship("MyProtocol", back_populates="kb_agent_results", passive_deletes=True)
