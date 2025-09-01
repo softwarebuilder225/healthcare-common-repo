@@ -40,38 +40,41 @@ class GetConversationHistoryForm(BaseModel):
 class SendMessageForm(BaseModel):
     """Form for sending a message"""
     
-    user_id: int
     protocol_id: int  # Added back for simplicity
     conversation_id: int
     message: str
+    user_id: Optional[int] = None
     additional_metadata: Optional[Dict[str, Any]] = {}
     # Removed: model_id, section_id, section_type (still derived from conversation)
 
 
 class LoadMoreMessagesForm(BaseModel):
     """Form for loading more messages in a conversation"""
-    user_id: int
     protocol_id: int
     conversation_id: int
     before_timestamp: str  # ISO format timestamp - get messages before this time
     limit: Optional[int] = 50
 
+    user_id         : Optional[int] = None
+
 
 class EnterResearchAgentChatForm(BaseModel):
     """Form for entering a research agent chat"""
-
-    user_id: int
-    active_org_id: int
     protocol_id: int
     message_limit: Optional[int] = 50
     force_new: Optional[bool] = False  # If True, always create a new conversation
     title: Optional[str] = None  # Custom title for new conversations
 
+    user_id         : Optional[int] = None
+    active_org_id   : Optional[int] = None
+
 class GetResearchAgentConversationsForm(BaseModel):
     """Form for getting all conversations for a protocol - research agent"""
 
-    user_id: int
     protocol_id: int
+
+    user_id         : Optional[int] = None
+
 # ------------------------------------------------
 # Response Models
 # ------------------------------------------------
