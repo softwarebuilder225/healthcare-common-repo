@@ -79,6 +79,7 @@ class KnowledgeBaseAgentResults(Base):
     protocol            = relationship("MyProtocol", back_populates="kb_agent_results", passive_deletes=True)
     agent_summary       = relationship("KnowledgeBaseAgentSummaries", back_populates="agent_results", passive_deletes=True)
 
+
 class KnowledgeBaseAgentSummaries(Base):
     __tablename__ = "knowledge_base_agent_summaries"
     __table_args__ = (
