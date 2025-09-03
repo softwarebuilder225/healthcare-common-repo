@@ -177,7 +177,7 @@ def get_redis_config() -> Dict[str, str]:
             'host': host,
             'port': port,
             'db': 0,
-            'decode_responses': True
+            'decode_responses': False  # Changed to False to support binary data (gzip)
         }
     except Exception as e:
         logger.error(f"Failed to get Redis configuration: {str(e)}")
