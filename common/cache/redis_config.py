@@ -19,10 +19,10 @@ class RedisCache:
     ssh_tunnel = None
     ssh_key_files: Dict[str, str] = {}  # Cache for SSH key temp files
     
-    # Redis connection configuration with TLS support
+    # Redis connection configuration with TLS support and improved timeouts for large data
     REDIS_CONFIG = {
-        'socket_timeout': 10,
-        'socket_connect_timeout': 10,
+        'socket_timeout': 60,  # Increased from 10 to 60 seconds for large data operations
+        'socket_connect_timeout': 30,  # Increased from 10 to 30 seconds
         'retry_on_timeout': True,
         'health_check_interval': 30,
         'max_connections': 100,
