@@ -261,10 +261,11 @@ async def update_site_locations_without_approval(
 ) -> Dict[str, Any]:
     """
     Update location for multiple sites immediately without approval workflow (for admin/legacy use)
+    Will also update coordinates if latitude/longitude are provided in the site_locations data
     
     Args:
         db: Database session
-        site_locations: List of dictionaries with site_id and location data
+        site_locations: List of dictionaries with site_id and location data (may include lat/lng)
         reason: Reason for location update
         updated_by: User ID performing the update
         
@@ -311,6 +312,7 @@ async def update_site_locations_without_approval(
                 current_location = current_location_result.scalar_one_or_none()
                 
                 old_location = {}
+                old_coordinates = {}
                 if current_location:
                     old_location = {
                         "address": current_location.address,
@@ -320,6 +322,10 @@ async def update_site_locations_without_approval(
                         "zip": current_location.zip,
                         "country": current_location.country
                     }
+                    old_coordinates = {
+                        "latitude": float(current_location.latitude) if current_location.latitude else None,
+                        "longitude": float(current_location.longitude) if current_location.longitude else None
+                    }
 
                 # Extract location fields (including None values)
                 address = site_location_item.get("address")
@@ -328,6 +334,11 @@ async def update_site_locations_without_approval(
                 state = site_location_item.get("state")
                 zip = site_location_item.get("zip")
                 country = site_location_item.get("country")
+                
+                # Extract coordinate fields if updating coordinates
+                latitude = site_location_item.get("latitude")
+                longitude = site_location_item.get("longitude")
+                coordinate_source = site_location_item.get("coordinate_source", "manual")
 
                 # Update SiteCurationMaster action_type to UPDATED
                 update_master_stmt = (
@@ -365,22 +376,63 @@ async def update_site_locations_without_approval(
                 )
                 db.add(new_location_record)
                 
+                # Handle coordinates if provided
+                coordinates_data = None
+                if latitude is not None and longitude is not None:
+                    # Set existing SiteCurationCoordinates records to is_current = False
+                    update_coordinates_stmt = (
+                        update(SiteCurationCoordinates)
+                        .where(
+                            and_(
+                                SiteCurationCoordinates.kitsa_id == kitsa_id,
+                                SiteCurationCoordinates.is_current == True
+                            )
+                        )
+                        .values(is_current=False)
+                    )
+                    await db.execute(update_coordinates_stmt)
+                    
+                    # Add new SiteCurationCoordinates record
+                    new_coordinates_record = SiteCurationCoordinates(
+                        kitsa_id=kitsa_id,
+                        latitude=Decimal(str(latitude)),
+                        longitude=Decimal(str(longitude)),
+                        coordinate_source=coordinate_source,
+                        is_current=True,
+                        change_reason=reason,
+                        status=CurationVerificationStatus.APPROVED
+                    )
+                    db.add(new_coordinates_record)
+                    
+                    coordinates_data = {
+                        "latitude": latitude,
+                        "longitude": longitude,
+                        "coordinate_source": coordinate_source
+                    }
+                
                 # Update the site location in KitsaSiteNameLocation
+                update_values = {
+                    "address": address,
+                    "address2": address2,
+                    "city": city,
+                    "state": state,
+                    "zip": zip,
+                    "country": country
+                }
+                
+                # Add coordinates to update if provided
+                if latitude is not None and longitude is not None:
+                    update_values["latitude"] = Decimal(str(latitude))
+                    update_values["longitude"] = Decimal(str(longitude))
+                
                 update_site_location_stmt = (
                     update(KitsaSiteNameLocation)
                     .where(KitsaSiteNameLocation.site_id == site_id)
-                    .values(
-                        address=address,
-                        address2=address2,
-                        city=city,
-                        state=state,
-                        zip=zip,
-                        country=country
-                    )
+                    .values(**update_values)
                 )
                 await db.execute(update_site_location_stmt)
                 
-                successful_updates.append({
+                update_data = {
                     "site_id": site_id,
                     "kitsa_id": kitsa_id,
                     "profile_id": profile_id,
@@ -393,9 +445,15 @@ async def update_site_locations_without_approval(
                         "zip": zip,
                         "country": country
                     }
-                })
+                }
                 
-                logger.info(f"Successfully updated location for site {site_id} (kitsa_id: {kitsa_id}) by user {updated_by}")
+                if coordinates_data:
+                    update_data["old_coordinates"] = old_coordinates
+                    update_data["new_coordinates"] = coordinates_data
+                
+                successful_updates.append(update_data)
+                
+                logger.info(f"Successfully updated location{' and coordinates' if coordinates_data else ''} for site {site_id} (kitsa_id: {kitsa_id}) by user {updated_by}")
                 
             except Exception as e:
                 failed_updates.append({
@@ -405,9 +463,16 @@ async def update_site_locations_without_approval(
                 })
                 logger.error(f"Error updating location for site {site_location_item.get('site_id')}: {str(e)}")
         
+        message_parts = [f"Updated location for {len(successful_updates)} sites"]
+        coords_count = len([u for u in successful_updates if "new_coordinates" in u])
+        if coords_count > 0:
+            message_parts.append(f"including coordinates for {coords_count} sites")
+        if failed_updates:
+            message_parts.append(f"{len(failed_updates)} failed")
+        
         return {
             "success": len(successful_updates) > 0,
-            "message": f"Updated location for {len(successful_updates)} sites, {len(failed_updates)} failed",
+            "message": ", ".join(message_parts),
             "successful_updates": successful_updates,
             "failed_updates": failed_updates,
             "total_requested": len(site_locations),
