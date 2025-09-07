@@ -10,8 +10,7 @@ from common.utils.config_settings import get_settings
 # Configure logging
 logger = logging.getLogger(__name__)
 
-# Cache for database credentials and JWT keys
-_db_secrets_cache = {}
+# Cache for JWT keys
 _jwt_keys_cache = {}
 _cache_expiry = {}
 
