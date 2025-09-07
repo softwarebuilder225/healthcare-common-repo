@@ -54,7 +54,9 @@ def extract_token_from_request(request: Request) -> Optional[str]:
 def create_device_fingerprint(user_agent: str, ip_address: str) -> str:
     """Create a device fingerprint for token binding"""
     import hashlib
-    fingerprint_data = f"{user_agent}:{ip_address}:{secrets.token_hex(8)}"
+    # Make fingerprint deterministic by removing random component
+    # This ensures the same user-agent + IP always produces the same fingerprint
+    fingerprint_data = f"{user_agent}:{ip_address}"
     return hashlib.sha256(fingerprint_data.encode()).hexdigest()[:16]
 
 
@@ -110,7 +112,16 @@ async def authenticate_request(request: Request, require_auth: bool = True) -> O
         
         # Verify device fingerprint if present in token
         device_fingerprint = create_device_fingerprint_from_request(request)
+        
+        # Debug logging for device fingerprint
+        token_device = payload.get("device")
+        logger.debug(f"Token device fingerprint: {token_device}")
+        logger.debug(f"Current device fingerprint: {device_fingerprint}")
+        logger.debug(f"User-Agent: {request.headers.get('User-Agent', 'unknown')}")
+        logger.debug(f"Client IP: {get_client_ip(request)}")
+        
         if not verify_device_fingerprint(payload, device_fingerprint):
+            logger.error(f"Device verification failed - Token: {token_device}, Current: {device_fingerprint}")
             raise AuthenticationError("Device verification failed")
         
         return payload
@@ -175,12 +186,13 @@ async def get_optional_user_context(request: Request) -> Optional[dict]:
     except AuthenticationError:
         return None
 
-def require_role(allowed_roles: List[str]):
+def require_role(allowed_roles: List[str], require_active_org: bool = True):
     """
     Decorator factory for role-based authorization
     
     Args:
-        allowed_roles: List of allowed role names
+        allowed_roles: List of allowed role names (superadmin, admin, member, viewer)
+        require_active_org: Whether to require an active organization context
     
     Returns:
         Dependency function that enforces role check
@@ -188,36 +200,80 @@ def require_role(allowed_roles: List[str]):
     async def role_dependency(request: Request) -> dict:
         user_context = await get_current_user_context(request)
         user_role = user_context.get("role")
+        active_org_id = user_context.get("active_org_id")
         
+        # Check if active organization is required
+        if require_active_org and not active_org_id:
+            raise AuthorizationError("No active organization context required for this operation")
+        
+        # Check role authorization
         if user_role not in allowed_roles:
+            org_context = f" in organization {active_org_id}" if active_org_id else ""
             raise AuthorizationError(
-                f"Access denied. Required roles: {allowed_roles}, your role: {user_role}"
+                f"Access denied{org_context}. Required roles: {allowed_roles}, your role: {user_role}"
             )
         
         return user_context
     
     return role_dependency
 
-# Pre-configured role dependencies based on hierarchy:
-# KitsaSuperAdmin > KitsaAdmin > OrgSuperAdmin > OrgAdmin
-# KitsaMembers, KitsaViewers, OrgMembers, OrgViewers for different access levels
+# Pre-configured role dependencies based on organization roles:
+# Each organization has: superadmin > admin > member > viewer
 
-# Kitsa-level roles (highest privilege)
-require_kitsa_super_admin = require_role(["KitsaSuperAdmin"])
-require_kitsa_admin = require_role(["KitsaAdmin", "KitsaSuperAdmin"])
+# Organization superadmin access (highest privilege within an org)
+require_org_superadmin = require_role(["superadmin"])
 
-# Organization-level admin roles (with Kitsa override)
-require_org_super_admin = require_role(["OrgSuperAdmin", "KitsaAdmin", "KitsaSuperAdmin"])
-require_org_admin = require_role(["OrgAdmin", "OrgSuperAdmin", "KitsaAdmin", "KitsaSuperAdmin"])
+# Organization admin access (admin and above)
+require_org_admin = require_role(["admin", "superadmin"])
 
-# Read access for manage/curation routes (viewers and above)
-require_kitsa_read_access = require_role(["KitsaViewers", "KitsaMembers", "KitsaAdmin", "KitsaSuperAdmin"])
+# Organization member access (member and above)
+require_org_member = require_role(["member", "admin", "superadmin"])
 
-# Write access for manage/curation routes (Kitsa admin only)
-require_kitsa_write_access = require_role(["KitsaAdmin", "KitsaSuperAdmin"])
+# Organization viewer access (all roles - viewer and above)
+require_org_viewer = require_role(["viewer", "member", "admin", "superadmin"])
 
-# Organization member access (requires org membership)
-require_org_member = require_role(["OrgViewers", "OrgMembers", "OrgAdmin", "OrgSuperAdmin", "KitsaAdmin", "KitsaSuperAdmin"])
+# Special case: Allow access without active org (for profile, auth routes, etc.)
+require_any_authenticated_user = require_role(["viewer", "member", "admin", "superadmin"], require_active_org=False)
+
+def require_kitsa_org_role(allowed_roles: List[str]):
+    """
+    Require specific role within a Kitsa organization
+    
+    Args:
+        allowed_roles: List of allowed role names
+    
+    Returns:
+        Dependency function that enforces Kitsa org role check
+    """
+    async def kitsa_role_dependency(request: Request) -> dict:
+        user_context = await get_current_user_context(request)
+        user_role = user_context.get("role")
+        org_type = user_context.get("org_type")
+        active_org_id = user_context.get("active_org_id")
+        
+        # Must have active organization
+        if not active_org_id:
+            raise AuthorizationError("Active organization required for this operation")
+        
+        # Must be in a Kitsa organization
+        if org_type != "kitsa":
+            raise AuthorizationError("Access restricted to Kitsa organization members")
+        
+        # Check role authorization
+        if user_role not in allowed_roles:
+            raise AuthorizationError(
+                f"Access denied. Required Kitsa roles: {allowed_roles}, your role: {user_role}"
+            )
+        
+        return user_context
+    
+    return kitsa_role_dependency
+
+# Kitsa organization specific roles
+require_kitsa_superadmin = require_kitsa_org_role(["superadmin"])
+require_kitsa_admin = require_kitsa_org_role(["admin", "superadmin"])
+require_kitsa_member = require_kitsa_org_role(["member", "admin", "superadmin"])
+require_kitsa_viewer = require_kitsa_org_role(["viewer", "member", "admin", "superadmin"])
 
 async def require_org_context(request: Request) -> dict:
     """
@@ -241,17 +297,21 @@ CurrentUserId = Annotated[int, Depends(get_current_user_id)]
 CurrentUserContext = Annotated[dict, Depends(get_current_user_context)]
 OptionalUserContext = Annotated[Optional[dict], Depends(get_optional_user_context)]
 
-# Kitsa-level access
-KitsaSuperAdminContext = Annotated[dict, Depends(require_kitsa_super_admin)]
-KitsaAdminContext = Annotated[dict, Depends(require_kitsa_admin)]
-KitsaReadContext = Annotated[dict, Depends(require_kitsa_read_access)]
-KitsaWriteContext = Annotated[dict, Depends(require_kitsa_write_access)]
-
-# Organization-level access
-OrgSuperAdminContext = Annotated[dict, Depends(require_org_super_admin)]
+# Organization-level access (requires active organization)
+OrgSuperAdminContext = Annotated[dict, Depends(require_org_superadmin)]
 OrgAdminContext = Annotated[dict, Depends(require_org_admin)]
 OrgMemberContext = Annotated[dict, Depends(require_org_member)]
+OrgViewerContext = Annotated[dict, Depends(require_org_viewer)]
 OrgContext = Annotated[dict, Depends(require_org_context)]
+
+# Kitsa organization specific access
+KitsaSuperAdminContext = Annotated[dict, Depends(require_kitsa_superadmin)]
+KitsaAdminContext = Annotated[dict, Depends(require_kitsa_admin)]
+KitsaMemberContext = Annotated[dict, Depends(require_kitsa_member)]
+KitsaViewerContext = Annotated[dict, Depends(require_kitsa_viewer)]
+
+# Authenticated user (no specific org role required)
+AuthenticatedUserContext = Annotated[dict, Depends(require_any_authenticated_user)]
 
 # WebSocket Authentication
 class WebSocketAuth:
