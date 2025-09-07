@@ -1,183 +1,325 @@
+from typing import Annotated, Optional, List
+from fastapi import Depends, HTTPException, status, Request, WebSocket
+from fastapi.security import HTTPBearer
 import jwt
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
-from typing import Optional, Dict, Any
-from sqlalchemy.future import select
+import secrets
+import logging
 
-from common.auth.jwt_utils import decode_token
-from common.db.dependencies import DBSession
-from common.auth.auth_service import verify_session
-from common.sqlalchemy_models.user.org import Organization, OrganizationMember, OrgType, OrganizationRoleType
+from common.auth.jwt_utils import decode_token, verify_device_fingerprint, extract_token_claims
 
-# OAuth2 password bearer for getting the token from Authorization header
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
+logger = logging.getLogger(__name__)
 
-# Optional version that doesn't auto-error
-optional_oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login", auto_error=False)
+security = HTTPBearer(auto_error=False)
 
-async def make_current_user_id(
-    db: DBSession,
-    token: str = Depends(oauth2_scheme), 
-) -> Dict[str, Any]:
-    """
-    Extract and validate user_id from JWT token and get organization info
-
-    Args:
-        token: JWT token from Authorization header
-        db: Database session
-
-    Returns:
-        Dictionary with user_id, organization, role, and org_type
-
-    Raises:
-        HTTPException: If token is invalid or expired
-    """
-    try:
-        # Decode JWT token
-        payload = decode_token(token)
-
-        # Get user ID from sub claim
-        user_id = payload.get("sub")
-        if user_id is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid token payload",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-        # Convert to int if stored as string
-        if isinstance(user_id, str) and user_id.isdigit():
-            user_id = int(user_id)
-
-        # Extract org data from JWT (may be None if user has no active org)
-        role_str = payload.get("role")
-        org_type_str = payload.get("org_type")
-        
-        return {
-            "user_id": user_id,
-            "active_org_id": payload.get("active_org_id"),
-            "role": OrganizationRoleType(role_str) if role_str else None,
-            "org_type": OrgType(org_type_str) if org_type_str else None
-        }
-
-    except jwt.PyJWTError as e:
-        raise HTTPException(
+class AuthenticationError(HTTPException):
+    """Custom authentication error"""
+    def __init__(self, detail: str = "Authentication failed"):
+        super().__init__(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Could not validate credentials: {str(e)}",
+            detail=detail,
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-async def make_optional_user_id(
-    db: DBSession,
-    token: str = Depends(optional_oauth2_scheme),
-) -> Dict[str, Any]:
-    """
-    Extract and validate user_id from JWT token and get organization info, returning empty values if no valid token
-
-    Args:
-        token: JWT token from Authorization header (optional)
-        db: Database session
-
-    Returns:
-        Dictionary with user info (all fields can be None if not authenticated)
-    """
-    if token is None:
-        return {
-            "user_id": None,
-            "active_org_id": None,
-            "role": None,
-            "org_type": None
-        }
-        
-    try:
-        # Decode JWT token
-        payload = decode_token(token)
-
-        # Get user ID from sub claim
-        user_id = payload.get("sub")
-        if user_id is None:
-            return {
-                "user_id": None,
-                "active_org_id": None,
-                "role": None,
-                "org_type": None
-            }
-
-        # Convert to int if stored as string
-        if isinstance(user_id, str) and user_id.isdigit():
-            user_id = int(user_id)
-
-        # Extract org data from JWT (may be None if user has no active org)
-        role_str = payload.get("role")
-        org_type_str = payload.get("org_type")
-        
-        return {
-            "user_id": user_id,
-            "active_org_id": payload.get("active_org_id"),
-            "role": OrganizationRoleType(role_str) if role_str else None,
-            "org_type": OrgType(org_type_str) if org_type_str else None
-        }
-
-    except jwt.PyJWTError:
-        return {
-            "user_id": None,
-            "active_org_id": None,
-            "role": None,
-            "org_type": None
-        }
-
-async def get_current_user(token: str = Depends(oauth2_scheme), db: DBSession = Depends()):
-    """Get and validate current user from token and database session"""
-    # First get the user context
-    user_context = await make_current_user_id(db,token)
-
-    # Then verify the session is active
-    session = await verify_session(db, token)
-    if not session:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session expired or invalid",
-            headers={"WWW-Authenticate": "Bearer"},
+class AuthorizationError(HTTPException):
+    """Custom authorization error"""
+    def __init__(self, detail: str = "Insufficient permissions"):
+        super().__init__(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=detail,
         )
 
-    # Return the user from the session
-    user = session.user
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    return user
-
-async def get_optional_user_id(user_context: Dict[str, Any] = Depends(make_optional_user_id)) -> Optional[int]:
-    """Extract just the user_id from the user context"""
-    return user_context["user_id"]
-
-async def get_optional_user_active_org_id(user_context: Dict[str, Any] = Depends(make_optional_user_id)) -> Optional[int]:
-    """Extract just the organization from the user context"""
-    return user_context["active_org_id"]
-
-async def get_optional_user_active_org_role(user_context: Dict[str, Any] = Depends(make_optional_user_id)) -> Optional[OrganizationRoleType]:
-    """Extract just the role from the user context"""
-    return user_context["role"]
-
-async def get_optional_user_active_org_type(user_context: Dict[str, Any] = Depends(make_optional_user_id)) -> Optional[OrgType]:
-    """Extract just the org_type from the user context"""
-    return user_context["org_type"]
-
-async def get_current_user_id(user_context: Dict[str, Any] = Depends(make_current_user_id)) -> Optional[int]:
-    """Extract just the user_id from the user context"""
-    return user_context["user_id"]
-
-async def get_current_user_active_org_id(user_context: Dict[str, Any] = Depends(make_current_user_id)) -> Optional[int]:
-    """Extract just the organization from the user context"""
-    return user_context["active_org_id"]
-
-async def get_current_user_active_org_role(user_context: Dict[str, Any] = Depends(make_current_user_id)) -> Optional[OrganizationRoleType]:
-    """Extract just the role from the user context"""
-    return user_context["role"]
+def extract_token_from_request(request: Request) -> Optional[str]:
+    """
+    Extract JWT token from cookie or Authorization header
     
-async def get_current_user_active_org_type(user_context: Dict[str, Any] = Depends(make_current_user_id)) -> Optional[OrgType]:
-    """Extract just the org_type from the user context"""
-    return user_context["org_type"]
+    Priority:
+    1. Cookie (kitsa_access_token)
+    2. Authorization header (Bearer token)
+    """
+    # Try cookie first (preferred for web browsers)
+    token = request.cookies.get("kitsa_access_token")
+    if token:
+        logger.debug("Token extracted from cookie")
+        return token
+    
+    # Try Authorization header
+    auth_header = request.headers.get("Authorization")
+    if auth_header and auth_header.startswith("Bearer "):
+        token = auth_header.split("Bearer ")[1].strip()
+        logger.debug("Token extracted from Authorization header")
+        return token
+    
+    return None
+
+def create_device_fingerprint(user_agent: str, ip_address: str) -> str:
+    """Create a device fingerprint for token binding"""
+    import hashlib
+    fingerprint_data = f"{user_agent}:{ip_address}:{secrets.token_hex(8)}"
+    return hashlib.sha256(fingerprint_data.encode()).hexdigest()[:16]
+
+
+def get_client_ip(request: Request) -> str:
+    """Extract real client IP considering proxies and load balancers"""
+    # Try X-Forwarded-For first (for proxies/load balancers)
+    forwarded_for = request.headers.get("x-forwarded-for")
+    if forwarded_for:
+        # Take the first IP (client IP)
+        return forwarded_for.split(",")[0].strip()
+    
+    # Try X-Real-IP
+    real_ip = request.headers.get("x-real-ip")
+    if real_ip:
+        return real_ip
+    
+    # Fallback to direct connection IP
+    return request.client.host or "unknown"
+
+def create_device_fingerprint_from_request(request: Request) -> str:
+    """Create device fingerprint from request headers"""
+    
+    user_agent = request.headers.get("User-Agent", "unknown")
+    # In production, get real IP from load balancer headers
+    ip_address = get_client_ip(request)
+    
+    return create_device_fingerprint(user_agent, ip_address)
+
+async def authenticate_request(request: Request, require_auth: bool = True) -> Optional[dict]:
+    """
+    Core authentication logic for both REST and WebSocket
+    
+    Args:
+        request: FastAPI Request object
+        require_auth: Whether to raise exception if no valid token
+    
+    Returns:
+        Decoded token payload or None
+    
+    Raises:
+        AuthenticationError: If authentication fails and require_auth=True
+    """
+    token = extract_token_from_request(request)
+    
+    if not token:
+        if require_auth:
+            raise AuthenticationError("No authentication token provided")
+        return None
+    
+    try:
+        # Decode and validate access token
+        payload = decode_token(token, expected_type="access")
+        
+        # Verify device fingerprint if present in token
+        device_fingerprint = create_device_fingerprint_from_request(request)
+        if not verify_device_fingerprint(payload, device_fingerprint):
+            raise AuthenticationError("Device verification failed")
+        
+        return payload
+        
+    except jwt.ExpiredSignatureError:
+        raise AuthenticationError("Token has expired")
+    except jwt.InvalidTokenError as e:
+        raise AuthenticationError(f"Invalid token: {str(e)}")
+    except ValueError as e:
+        raise AuthenticationError(str(e))
+    except Exception as e:
+        logger.error(f"Unexpected authentication error: {str(e)}")
+        raise AuthenticationError("Authentication failed")
+
+async def get_current_user_id(request: Request) -> int:
+    """
+    Extract current user ID from authenticated request
+    
+    Returns:
+        User ID as integer
+    
+    Raises:
+        AuthenticationError: If authentication fails
+    """
+    payload = await authenticate_request(request, require_auth=True)
+    
+    try:
+        user_id = int(payload["sub"])
+        return user_id
+    except (KeyError, ValueError):
+        raise AuthenticationError("Invalid user ID in token")
+
+async def get_current_user_context(request: Request) -> dict:
+    """
+    Extract full user context from authenticated request
+    
+    Returns:
+        Dict with user_id, active_org_id, role, org_type
+    
+    Raises:
+        AuthenticationError: If authentication fails
+    """
+    payload = await authenticate_request(request, require_auth=True)
+    
+    return {
+        "user_id": int(payload["sub"]),
+        "active_org_id": payload.get("active_org_id"),
+        "role": payload.get("role"),
+        "org_type": payload.get("org_type"),
+        "jti": payload.get("jti"),  # Token ID for blacklisting
+    }
+
+async def get_optional_user_context(request: Request) -> Optional[dict]:
+    """
+    Extract user context if authenticated, None otherwise
+    
+    Returns:
+        User context dict or None
+    """
+    try:
+        return await get_current_user_context(request)
+    except AuthenticationError:
+        return None
+
+def require_role(allowed_roles: List[str]):
+    """
+    Decorator factory for role-based authorization
+    
+    Args:
+        allowed_roles: List of allowed role names
+    
+    Returns:
+        Dependency function that enforces role check
+    """
+    async def role_dependency(request: Request) -> dict:
+        user_context = await get_current_user_context(request)
+        user_role = user_context.get("role")
+        
+        if user_role not in allowed_roles:
+            raise AuthorizationError(
+                f"Access denied. Required roles: {allowed_roles}, your role: {user_role}"
+            )
+        
+        return user_context
+    
+    return role_dependency
+
+# Pre-configured role dependencies based on hierarchy:
+# KitsaSuperAdmin > KitsaAdmin > OrgSuperAdmin > OrgAdmin
+# KitsaMembers, KitsaViewers, OrgMembers, OrgViewers for different access levels
+
+# Kitsa-level roles (highest privilege)
+require_kitsa_super_admin = require_role(["KitsaSuperAdmin"])
+require_kitsa_admin = require_role(["KitsaAdmin", "KitsaSuperAdmin"])
+
+# Organization-level admin roles (with Kitsa override)
+require_org_super_admin = require_role(["OrgSuperAdmin", "KitsaAdmin", "KitsaSuperAdmin"])
+require_org_admin = require_role(["OrgAdmin", "OrgSuperAdmin", "KitsaAdmin", "KitsaSuperAdmin"])
+
+# Read access for manage/curation routes (viewers and above)
+require_kitsa_read_access = require_role(["KitsaViewers", "KitsaMembers", "KitsaAdmin", "KitsaSuperAdmin"])
+
+# Write access for manage/curation routes (Kitsa admin only)
+require_kitsa_write_access = require_role(["KitsaAdmin", "KitsaSuperAdmin"])
+
+# Organization member access (requires org membership)
+require_org_member = require_role(["OrgViewers", "OrgMembers", "OrgAdmin", "OrgSuperAdmin", "KitsaAdmin", "KitsaSuperAdmin"])
+
+async def require_org_context(request: Request) -> dict:
+    """
+    Require user to have valid organization context
+    
+    Returns:
+        User context with guaranteed org data
+    
+    Raises:
+        AuthorizationError: If user has no active org
+    """
+    user_context = await get_current_user_context(request)
+    
+    if not user_context.get("active_org_id"):
+        raise AuthorizationError("No active organization context")
+    
+    return user_context
+
+# Type annotations for dependency injection
+CurrentUserId = Annotated[int, Depends(get_current_user_id)]
+CurrentUserContext = Annotated[dict, Depends(get_current_user_context)]
+OptionalUserContext = Annotated[Optional[dict], Depends(get_optional_user_context)]
+
+# Kitsa-level access
+KitsaSuperAdminContext = Annotated[dict, Depends(require_kitsa_super_admin)]
+KitsaAdminContext = Annotated[dict, Depends(require_kitsa_admin)]
+KitsaReadContext = Annotated[dict, Depends(require_kitsa_read_access)]
+KitsaWriteContext = Annotated[dict, Depends(require_kitsa_write_access)]
+
+# Organization-level access
+OrgSuperAdminContext = Annotated[dict, Depends(require_org_super_admin)]
+OrgAdminContext = Annotated[dict, Depends(require_org_admin)]
+OrgMemberContext = Annotated[dict, Depends(require_org_member)]
+OrgContext = Annotated[dict, Depends(require_org_context)]
+
+# WebSocket Authentication
+class WebSocketAuth:
+    """WebSocket authentication helper"""
+    
+    @staticmethod
+    async def authenticate_websocket(websocket: WebSocket) -> dict:
+        """
+        Authenticate WebSocket connection using cookies
+        
+        Args:
+            websocket: FastAPI WebSocket connection
+        
+        Returns:
+            User context dict
+        
+        Raises:
+            Exception: If authentication fails (caller should close connection)
+        """
+        # Extract token from cookie
+        token = websocket.cookies.get("kitsa_access_token")
+        if not token:
+            raise Exception("No authentication token in cookie")
+        
+        try:
+            # Decode and validate token
+            payload = decode_token(token, expected_type="access")
+            
+            # Note: Device fingerprint verification is limited for WebSocket
+            # since we don't have access to all headers consistently
+            
+            return {
+                "user_id": int(payload["sub"]),
+                "active_org_id": payload.get("active_org_id"),
+                "role": payload.get("role"),
+                "org_type": payload.get("org_type"),
+                "jti": payload.get("jti"),
+            }
+            
+        except jwt.ExpiredSignatureError:
+            raise Exception("Token has expired")
+        except jwt.InvalidTokenError as e:
+            raise Exception(f"Invalid token: {str(e)}")
+        except ValueError as e:
+            raise Exception(str(e))
+        except Exception as e:
+            logger.error(f"WebSocket authentication error: {str(e)}")
+            raise Exception("Authentication failed")
+    
+    @staticmethod
+    async def require_websocket_role(websocket: WebSocket, allowed_roles: List[str]) -> dict:
+        """
+        Authenticate WebSocket and check role
+        
+        Args:
+            websocket: WebSocket connection
+            allowed_roles: List of allowed roles
+        
+        Returns:
+            User context dict
+        
+        Raises:
+            Exception: If authentication or authorization fails
+        """
+        user_context = await WebSocketAuth.authenticate_websocket(websocket)
+        user_role = user_context.get("role")
+        
+        if user_role not in allowed_roles:
+            raise Exception(f"Insufficient permissions. Required: {allowed_roles}, got: {user_role}")
+        
+        return user_context
