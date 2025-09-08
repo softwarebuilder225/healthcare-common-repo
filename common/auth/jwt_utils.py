@@ -126,6 +126,41 @@ async def create_token_pair(
     access_token = jwt.encode(access_payload, jwt_keys["key"], algorithm=algorithm)
     refresh_token = jwt.encode(refresh_payload, jwt_keys["key"], algorithm=algorithm)
     
+    # Create Session Tracking Record
+    if db and "sub" in data:
+        try:
+            from common.sqlalchemy_models.user.auth_tokens import TokenSession
+          
+            user_id = int(data["sub"])
+            
+            # Create session record
+            session = TokenSession(
+                user_id=user_id,
+                access_jti=access_jti,
+                refresh_jti=refresh_jti,
+                expires_at=access_expires,  # Access token expiry
+                refresh_expires_at=refresh_expires,  # Refresh token expiry
+                device_fingerprint=device_fingerprint,
+                is_active="active",
+                created_at=now,
+                created_by=user_id
+            )
+            
+            db.add(session)
+            await db.commit()
+            
+            logger.info(f"Created session record for user {user_id}, access_jti: {access_jti}")
+            
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to create session record for user {data.get('sub')}: {str(e)}")
+            # Don't fail token creation if session creation fails
+            try:
+                await db.rollback()
+            except:
+                pass
+    
     return access_token, refresh_token, access_expires, refresh_expires
 
 def decode_token(
@@ -259,9 +294,68 @@ async def refresh_access_token(
     # Encode new access token
     new_access_token = jwt.encode(access_payload, jwt_keys["key"], algorithm="HS256")
     
-    # TODO: Add old access token to blacklist (implement blacklist service)
-    # if old_access_jti := payload.get("access_jti"):
-    #     await blacklist_token(old_access_jti)
+    # UPDATE SESSION WITH NEW ACCESS TOKEN JTI
+    if db and payload.get("jti"):  # refresh token JTI
+        try:
+            from common.sqlalchemy_models.user.auth_tokens import TokenSession
+            from sqlalchemy import select
+            import logging
+            
+            logger = logging.getLogger(__name__)
+            refresh_jti = payload["jti"]
+            
+            # Update session with new access token JTI
+            session_result = await db.execute(
+                select(TokenSession).where(
+                    TokenSession.refresh_jti == refresh_jti,
+                    TokenSession.is_active == "active"
+                )
+            )
+            session = session_result.scalar_one_or_none()
+            
+            if session:
+                # Get old access token JTI before updating
+                old_access_jti = session.access_jti
+                old_expires_at = session.expires_at
+                
+                # Update session with new access token info
+                session.access_jti = access_jti
+                session.expires_at = access_expires  # Update access token expiry
+                session.updated_at = now
+                await db.commit()
+                logger.info(f"Updated session for user {payload['sub']}, new access_jti: {access_jti}")
+                
+                # 🆕 BLACKLIST THE OLD ACCESS TOKEN FOR SECURITY
+                if old_access_jti and old_access_jti != access_jti:
+                    try:
+                        from common.auth.token_blacklist import blacklist_token
+                        user_id = int(payload["sub"])
+                        
+                        # Only blacklist if the old token hasn't expired yet
+                        if old_expires_at > now:
+                            await blacklist_token(
+                                db, old_access_jti, user_id, old_expires_at, 
+                                "token_refresh", token_type="access"
+                            )
+                            logger.info(f"Blacklisted old access token {old_access_jti} during refresh")
+                        else:
+                            logger.debug(f"Old access token {old_access_jti} already expired, skipping blacklist")
+                            
+                    except Exception as blacklist_error:
+                        logger.warning(f"Failed to blacklist old access token {old_access_jti}: {str(blacklist_error)}")
+                        # Don't fail the refresh operation if blacklisting fails
+                
+            else:
+                logger.warning(f"No active session found for refresh_jti: {refresh_jti}")
+                
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to update session record during refresh: {str(e)}")
+            try:
+                await db.rollback()
+            except:
+                pass
     
     return new_access_token, refresh_token, access_expires, refresh_expires
 
@@ -298,8 +392,23 @@ async def refresh_token_pair(
         # Create completely new token pair
         user_data = {"sub": payload["sub"]}
         
-        # TODO: Add to token blacklist (implement blacklist service)
-        # await blacklist_token(payload["jti"])
+        # BLACKLIST THE OLD REFRESH TOKEN (security event)
+        if db:
+            try:
+                from common.auth.token_blacklist import blacklist_token
+                user_id = int(payload["sub"])
+                old_refresh_jti = payload["jti"]
+                old_expires_at = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
+                
+                await blacklist_token(
+                    db, old_refresh_jti, user_id, old_expires_at, 
+                    "security_event_refresh", token_type="refresh"
+                )
+                logger.info(f"Blacklisted old refresh token {old_refresh_jti} during security event")
+                
+            except Exception as blacklist_error:
+                logger.warning(f"Failed to blacklist old refresh token: {str(blacklist_error)}")
+                # Don't fail the operation if blacklisting fails
         
         return await create_token_pair(user_data, db, device_fingerprint)
     else:
