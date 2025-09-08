@@ -110,6 +110,29 @@ async def authenticate_request(request: Request, require_auth: bool = True) -> O
         # Decode and validate access token
         payload = decode_token(token, expected_type="access")
         
+        # Check if token is blacklisted (for security events like password changes)
+        jti = payload.get("jti")
+        if jti:
+            try:
+                # Import here to avoid circular dependencies
+                from common.auth.token_blacklist import is_token_blacklisted
+                from common.db.dependencies import get_db_session
+                
+                # Check blacklist using a new DB session
+                async with get_db_session() as db:
+                    if await is_token_blacklisted(db, jti):
+                        logger.info(f"Blocked blacklisted token: {jti}")
+                        raise AuthenticationError("Token has been revoked")
+                        
+            except ImportError:
+                # Blacklist service not available, continue without checking
+                logger.debug("Token blacklist service not available")
+                pass
+            except Exception as e:
+                # Don't break authentication if blacklist check fails
+                logger.warning(f"Blacklist check failed for token {jti}: {str(e)}")
+                pass
+        
         # Verify device fingerprint if present in token
         device_fingerprint = create_device_fingerprint_from_request(request)
         
