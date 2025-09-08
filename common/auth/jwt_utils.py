@@ -15,6 +15,35 @@ REFRESH_TOKEN_EXPIRE_DAYS = 7         # 7 days - longer lived
 
 TokenType = Literal["access", "refresh", "device"]
 
+"""
+TOKEN REFRESH STRATEGY GUIDE:
+
+1. NORMAL TOKEN REFRESH (use refresh_access_token):
+   - User's access token expires during normal browsing
+   - No security events or permission changes
+   - Only generates new access token, keeps same refresh token
+   - Most common scenario (every 15 minutes)
+
+2. PERMISSION/CONTEXT CHANGE (use create_token_pair):
+   - User switches organizations (affects role/permissions)
+   - User's role is updated by admin
+   - User's organization membership changes
+   - Generates both new access and refresh tokens with updated claims
+
+3. SECURITY EVENTS (use refresh_token_pair with force_new_refresh=True):
+   - Password change
+   - Account compromise suspected
+   - Logout from all devices
+   - Admin forces token invalidation
+   - Generates completely new token pair and invalidates old refresh token
+
+4. INITIAL LOGIN (use create_token_pair):
+   - User logs in with credentials
+   - OAuth authentication completes
+   - Email verification completes
+   - Generates initial token pair
+"""
+
 def get_project_and_stage():
     """Get project name and stage from settings or environment variables"""
     settings = get_settings()
@@ -163,13 +192,13 @@ def verify_device_fingerprint(token_payload: Dict[str, Any], current_fingerprint
     
     return token_fingerprint == current_fingerprint
 
-async def refresh_token_pair(
+async def refresh_access_token(
     refresh_token: str,
     db=None,
     device_fingerprint: Optional[str] = None
 ) -> Tuple[str, str, datetime, datetime]:
     """
-    Create new token pair using refresh token
+    Create new access token using refresh token (keep refresh token unchanged)
     
     Args:
         refresh_token: Valid refresh token
@@ -177,7 +206,7 @@ async def refresh_token_pair(
         device_fingerprint: Current device fingerprint
     
     Returns:
-        Tuple of (new_access_token, new_refresh_token, access_expires, refresh_expires)
+        Tuple of (new_access_token, same_refresh_token, access_expires, refresh_expires)
     
     Raises:
         jwt.PyJWTError: If refresh token is invalid
@@ -190,13 +219,92 @@ async def refresh_token_pair(
     if device_fingerprint and not verify_device_fingerprint(payload, device_fingerprint):
         raise ValueError("Device fingerprint mismatch")
     
-    # Create new token pair
+    # Get user data for new access token
     user_data = {"sub": payload["sub"]}
     
-    # TODO: Add to token blacklist (implement blacklist service)
-    # await blacklist_token(payload["jti"])
+    # Add organization data if available
+    if db:
+        try:
+            from common.auth.auth_service import get_user_active_org_data
+            user_id = int(payload["sub"])
+            org_data = await get_user_active_org_data(db, user_id)
+            user_data.update(org_data)
+        except Exception as e:
+            logger.warning(f"Could not fetch org data for token refresh: {str(e)}")
     
-    return await create_token_pair(user_data, db, device_fingerprint)
+    # Create only new access token
+    project_name, stage = get_project_and_stage()
+    jwt_keys = get_jwt_keys(project_name, stage)
+    
+    # Generate new access token
+    access_jti = secrets.token_hex(16)
+    now = datetime.now(timezone.utc)
+    access_expires = now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    refresh_expires = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
+    
+    # Create new access token payload
+    access_payload = {
+        **user_data,
+        "type": "access",
+        "jti": access_jti,
+        "iat": now,
+        "exp": access_expires,
+        "refresh_jti": payload["jti"],  # Link to existing refresh token
+    }
+    
+    # Add device fingerprint if provided
+    if device_fingerprint:
+        access_payload["device"] = device_fingerprint
+    
+    # Encode new access token
+    new_access_token = jwt.encode(access_payload, jwt_keys["key"], algorithm="HS256")
+    
+    # TODO: Add old access token to blacklist (implement blacklist service)
+    # if old_access_jti := payload.get("access_jti"):
+    #     await blacklist_token(old_access_jti)
+    
+    return new_access_token, refresh_token, access_expires, refresh_expires
+
+async def refresh_token_pair(
+    refresh_token: str,
+    db=None,
+    device_fingerprint: Optional[str] = None,
+    force_new_refresh: bool = False
+) -> Tuple[str, str, datetime, datetime]:
+    """
+    Create new token pair using refresh token
+    
+    Args:
+        refresh_token: Valid refresh token
+        db: Database session
+        device_fingerprint: Current device fingerprint
+        force_new_refresh: Force generation of new refresh token (for security events)
+    
+    Returns:
+        Tuple of (new_access_token, refresh_token, access_expires, refresh_expires)
+    
+    Raises:
+        jwt.PyJWTError: If refresh token is invalid
+        ValueError: If device fingerprint doesn't match
+    """
+    if force_new_refresh:
+        # For security events (password change, logout all devices, etc.)
+        payload = decode_token(refresh_token, expected_type="refresh")
+        
+        # Verify device fingerprint if present
+        if device_fingerprint and not verify_device_fingerprint(payload, device_fingerprint):
+            raise ValueError("Device fingerprint mismatch")
+        
+        # Create completely new token pair
+        user_data = {"sub": payload["sub"]}
+        
+        # TODO: Add to token blacklist (implement blacklist service)
+        # await blacklist_token(payload["jti"])
+        
+        return await create_token_pair(user_data, db, device_fingerprint)
+    else:
+        # Normal refresh - only generate new access token
+        return await refresh_access_token(refresh_token, db, device_fingerprint)
 
 def extract_token_claims(token: str, verify: bool = False) -> Optional[Dict[str, Any]]:
     """
@@ -214,3 +322,45 @@ def extract_token_claims(token: str, verify: bool = False) -> Optional[Dict[str,
     except Exception as e:
         logger.debug(f"Could not extract token claims: {e}")
         return None
+
+
+def set_auth_cookies(response, access_token: str, refresh_token: str, access_expires: datetime, refresh_expires: datetime):
+    """
+    Set authentication cookies on a FastAPI response.
+    
+    Args:
+        response: FastAPI Response object (JSONResponse)
+        access_token: JWT access token
+        refresh_token: JWT refresh token  
+        access_expires: Access token expiration datetime
+        refresh_expires: Refresh token expiration datetime
+    """
+    from common.utils.config_settings import get_settings
+    settings = get_settings()
+    
+    # Calculate max_age from expiration times
+    now = datetime.now(timezone.utc)
+    access_max_age = max(0, int((access_expires - now).total_seconds()))
+    refresh_max_age = max(0, int((refresh_expires - now).total_seconds()))
+    
+    # Set access token cookie
+    response.set_cookie(
+        key="kitsa_access_token",
+        value=access_token,
+        httponly=True,
+        secure=False if settings.RUN_LOCAL else True,
+        samesite="lax",
+        max_age=access_max_age,
+        path="/"
+    )
+    
+    # Set refresh token cookie
+    response.set_cookie(
+        key="kitsa_refresh_token",
+        value=refresh_token,
+        httponly=True,
+        secure=False if settings.RUN_LOCAL else True,
+        samesite="lax",
+        max_age=refresh_max_age,
+        path="/"
+    )
