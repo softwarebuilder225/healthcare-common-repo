@@ -11,7 +11,7 @@ from typing import Optional, Dict, Any
 from fastapi import HTTPException, status
 
 from common.sqlalchemy_models.user.org import Organization, OrganizationMember, OrgType, OrganizationRoleType
-from common.sqlalchemy_models.user.user import User, Account, Session as UserSession, VerificationToken, OAuthState
+from common.sqlalchemy_models.user.user import User, Account, VerificationToken, OAuthState
 from common.utils.utils_email import normalize_email
 
 logger = logging.getLogger(__name__)
@@ -233,59 +233,6 @@ async def link_oauth_account(
     return new_account
 
 
-async def create_session(
-    db: AsyncSession,
-    user_id: int,
-    session_token: str,
-    expires: datetime
-) -> UserSession:
-    """Create a new session for a user asynchronously"""
-    db_session = UserSession(
-        user_id=user_id,
-        session_token=session_token,
-        expires=expires
-    )
-    db.add(db_session)
-    await db.commit()
-    await db.refresh(db_session)
-    return db_session
-
-
-async def get_session(db: AsyncSession, session_token: str) -> Optional[UserSession]:
-    """Get a session by token asynchronously"""
-    result = await db.execute(
-        select(UserSession).filter(
-            and_(
-                UserSession.session_token == session_token,
-                UserSession.expires > datetime.now(timezone.utc)
-            )
-        )
-    )
-    return result.scalars().first()
-
-
-async def verify_session(db: AsyncSession, session_token: str) -> Optional[UserSession]:
-    """Verify a session is valid asynchronously"""
-    session = await get_session(db, session_token)
-    if not session or session.expires < datetime.now(timezone.utc):
-        return None
-    return session
-
-
-async def revoke_session(db: AsyncSession, session_token: str) -> bool:
-    """Revoke/delete a session asynchronously"""
-    result = await db.execute(
-        select(UserSession).filter(UserSession.session_token == session_token)
-    )
-    session = result.scalars().first()
-    if not session:
-        return False
-    
-    await db.delete(session)
-    await db.commit()
-    return True
-
-
 async def create_verification_token(
     db: AsyncSession, 
     email: str, 
@@ -401,8 +348,6 @@ async def delete_user(db: AsyncSession, user_id: int) -> bool:
         # First delete any associated records
         # For example, verification tokens:
         await db.execute(delete(VerificationToken).where(VerificationToken.user_id == user_id))
-        # And sessions:
-        await db.execute(delete(UserSession).where(UserSession.user_id == user_id))
         # And OAuth accounts:
         await db.execute(delete(Account).where(Account.user_id == user_id))
         

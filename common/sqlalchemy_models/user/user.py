@@ -31,13 +31,17 @@ class User(Base):
     
     # Relationships
     accounts                = relationship("Account"            , back_populates="user", cascade="all, delete-orphan")
-    sessions                = relationship("Session"            , back_populates="user", cascade="all, delete-orphan")
     verification_tokens     = relationship("VerificationToken"  , back_populates="user", cascade="all, delete-orphan")
     organizations           = relationship("OrganizationMember" , back_populates="user")
     profile                 = relationship("UserProfile"        , back_populates="user", uselist=False, cascade="all, delete-orphan")
     contact                 = relationship("UserContact"        , back_populates="user", uselist=False, cascade="all, delete-orphan")
     password_reset_tokens   = relationship("PasswordResetToken" , back_populates="user", cascade="all, delete-orphan")
     query_feedback          = relationship("QueryFeedback"      , back_populates="user", uselist=False, cascade="all, delete-orphan")
+    
+    # Auth token relationships (back_populates defined in auth_tokens.py)
+    blacklisted_tokens      = relationship("BlacklistedToken"   , back_populates="user", cascade="all, delete-orphan")
+    token_sessions          = relationship("TokenSession"       , back_populates="user", cascade="all, delete-orphan")
+    security_events         = relationship("SecurityEvent"      , back_populates="user", cascade="all, delete-orphan")
 
 #  Account model (for OAuth providers)
 class Account(Base):
@@ -62,23 +66,6 @@ class Account(Base):
     
     # Relationship
     user = relationship("User", back_populates="accounts")
-
-
-# Session model
-class Session(Base):
-    __tablename__ = "sessions"
-    __table_args__ = (
-        UniqueConstraint('session_token', name='uq_users_sessions'),
-        {'schema': 'users'}
-    )
-    
-    id              = Column(BigInteger             , primary_key=True, autoincrement=True)
-    user_id         = Column(BigInteger             , ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False)
-    expires         = Column(DateTime(timezone=True), nullable=False)
-    session_token   = Column(String(255)            , nullable=False)
-    
-    # Relationship
-    user            = relationship("User", back_populates="sessions")
 
 
 # Verification Token model (for email verification)
