@@ -460,7 +460,8 @@ def set_auth_cookies(response, access_token: str, refresh_token: str, access_exp
         secure=False if settings.RUN_LOCAL else True,
         samesite="lax",
         max_age=access_max_age,
-        path="/"
+        path="/",
+        domain=None
     )
     
     # Set refresh token cookie
@@ -471,5 +472,6 @@ def set_auth_cookies(response, access_token: str, refresh_token: str, access_exp
         secure=False if settings.RUN_LOCAL else True,
         samesite="lax",
         max_age=refresh_max_age,
-        path="/"
+        path="/",
+        domain=None
     )

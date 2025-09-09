@@ -188,7 +188,8 @@ class AutoTokenRefreshMiddleware(BaseHTTPMiddleware):
                 httponly=True,
                 secure=True,  # HTTPS only
                 samesite="strict",
-                path="/"
+                path="/",
+                domain=None
             )
             
             # Keep the existing refresh token cookie (no need to refresh it)
