@@ -77,13 +77,26 @@ def get_client_ip(request: Request) -> str:
     return request.client.host or "unknown"
 
 def create_device_fingerprint_from_request(request: Request) -> str:
-    """Create device fingerprint from request headers"""
+    """Create enhanced device fingerprint from request headers"""
+    import hashlib
     
-    user_agent = request.headers.get("User-Agent", "unknown")
-    # In production, get real IP from load balancer headers
-    ip_address = get_client_ip(request)
+    # Collect multiple headers for better fingerprinting
+    components = [
+        request.headers.get("User-Agent", "unknown"),
+        get_client_ip(request),
+        request.headers.get("Accept-Language", ""),
+        request.headers.get("Accept-Encoding", ""),
+        request.headers.get("Accept", ""),
+        # Add more stable browser fingerprinting elements
+        str(request.headers.get("Sec-Ch-Ua-Platform", "")),
+        str(request.headers.get("Sec-Ch-Ua", "")),
+        # Include connection security info if available
+        str(request.headers.get("X-Forwarded-Proto", "")),
+    ]
     
-    return create_device_fingerprint(user_agent, ip_address)
+    # Create cryptographically secure fingerprint
+    fingerprint_data = "|".join(components)
+    return hashlib.sha256(fingerprint_data.encode('utf-8')).hexdigest()
 
 async def authenticate_request(request: Request, require_auth: bool = True) -> Optional[dict]:
     """

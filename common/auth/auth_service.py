@@ -362,8 +362,8 @@ async def delete_user(db: AsyncSession, user_id: int) -> bool:
         return False
 
 
-async def create_oauth_state(db: AsyncSession, state: str, provider: str, redirect_uri: str):
-    """Create OAuth state for CSRF protection"""
+async def create_oauth_state(db: AsyncSession, state: str, provider: str, redirect_uri: str, nonce: str = None):
+    """Create OAuth state for CSRF protection with optional nonce for replay protection"""
     # State expires in 10 minutes
     expires = datetime.now(timezone.utc) + timedelta(minutes=10)
     
@@ -371,7 +371,9 @@ async def create_oauth_state(db: AsyncSession, state: str, provider: str, redire
         state=state,
         provider=provider,
         redirect_uri=redirect_uri,
-        expires=expires
+        expires=expires,
+        created_at=datetime.now(timezone.utc),
+        nonce=nonce
     )
     
     db.add(oauth_state)

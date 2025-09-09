@@ -130,6 +130,8 @@ async def create_token_pair(
     if db and "sub" in data:
         try:
             from common.sqlalchemy_models.user.auth_tokens import TokenSession
+            import logging
+            logger = logging.getLogger(__name__)            
           
             user_id = int(data["sub"])
             
@@ -294,68 +296,69 @@ async def refresh_access_token(
     # Encode new access token
     new_access_token = jwt.encode(access_payload, jwt_keys["key"], algorithm="HS256")
     
-    # UPDATE SESSION WITH NEW ACCESS TOKEN JTI
+    # UPDATE SESSION WITH NEW ACCESS TOKEN JTI ATOMICALLY
     if db and payload.get("jti"):  # refresh token JTI
         try:
             from common.sqlalchemy_models.user.auth_tokens import TokenSession
-            from sqlalchemy import select
-            import logging
+            from sqlalchemy import update, and_
             
-            logger = logging.getLogger(__name__)
             refresh_jti = payload["jti"]
             
-            # Update session with new access token JTI
-            session_result = await db.execute(
-                select(TokenSession).where(
-                    TokenSession.refresh_jti == refresh_jti,
-                    TokenSession.is_active == "active"
+            # Use atomic update with RETURNING to get old values and update in one operation
+            update_result = await db.execute(
+                update(TokenSession)
+                .where(
+                    and_(
+                        TokenSession.refresh_jti == refresh_jti,
+                        TokenSession.is_active == "active"
+                    )
                 )
+                .values(
+                    access_jti=access_jti,
+                    expires_at=access_expires,
+                    updated_at=now
+                )
+                .returning(TokenSession.access_jti, TokenSession.expires_at, TokenSession.user_id)
             )
-            session = session_result.scalar_one_or_none()
             
-            if session:
-                # Get old access token JTI before updating
-                old_access_jti = session.access_jti
-                old_expires_at = session.expires_at
-                
-                # Update session with new access token info
-                session.access_jti = access_jti
-                session.expires_at = access_expires  # Update access token expiry
-                session.updated_at = now
-                await db.commit()
-                logger.info(f"Updated session for user {payload['sub']}, new access_jti: {access_jti}")
-                
-                # 🆕 BLACKLIST THE OLD ACCESS TOKEN FOR SECURITY
-                if old_access_jti and old_access_jti != access_jti:
-                    try:
-                        from common.auth.token_blacklist import blacklist_token
-                        user_id = int(payload["sub"])
+            result = update_result.fetchone()
+            if not result:
+                logger.error(f"No active session found for refresh_jti: {refresh_jti}")
+                raise ValueError("Session not found or already inactive")
+            
+            old_access_jti, old_expires_at, user_id = result
+            await db.commit()
+            logger.info(f"Atomically updated session for user {payload['sub']}, new access_jti: {access_jti}")
+            
+            # BLACKLIST THE OLD ACCESS TOKEN FOR SECURITY
+            if old_access_jti and old_access_jti != access_jti:
+                try:
+                    from common.auth.token_blacklist import blacklist_token
+                    
+                    # Only blacklist if the old token hasn't expired yet
+                    if old_expires_at > now:
+                        await blacklist_token(
+                            db, old_access_jti, user_id, old_expires_at, 
+                            "token_refresh", token_type="access"
+                        )
+                        logger.info(f"Blacklisted old access token {old_access_jti} during refresh")
+                    else:
+                        logger.debug(f"Old access token {old_access_jti} already expired, skipping blacklist")
                         
-                        # Only blacklist if the old token hasn't expired yet
-                        if old_expires_at > now:
-                            await blacklist_token(
-                                db, old_access_jti, user_id, old_expires_at, 
-                                "token_refresh", token_type="access"
-                            )
-                            logger.info(f"Blacklisted old access token {old_access_jti} during refresh")
-                        else:
-                            logger.debug(f"Old access token {old_access_jti} already expired, skipping blacklist")
-                            
-                    except Exception as blacklist_error:
-                        logger.warning(f"Failed to blacklist old access token {old_access_jti}: {str(blacklist_error)}")
-                        # Don't fail the refresh operation if blacklisting fails
+                except Exception as blacklist_error:
+                    logger.warning(f"Failed to blacklist old access token {old_access_jti}: {str(blacklist_error)}")
+                    # Don't fail the refresh operation if blacklisting fails
                 
-            else:
-                logger.warning(f"No active session found for refresh_jti: {refresh_jti}")
-                
+        except ValueError:
+            # Re-raise session not found errors
+            raise
         except Exception as e:
-            import logging
-            logger = logging.getLogger(__name__)
             logger.error(f"Failed to update session record during refresh: {str(e)}")
             try:
                 await db.rollback()
             except:
                 pass
+            raise ValueError(f"Session update failed: {str(e)}")
     
     return new_access_token, refresh_token, access_expires, refresh_expires
 
