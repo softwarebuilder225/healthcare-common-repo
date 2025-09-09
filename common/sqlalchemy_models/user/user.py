@@ -99,6 +99,7 @@ class OAuthState(Base):
     provider        = Column(String(50)                 , nullable=False)
     redirect_uri    = Column(String(512)                , nullable=False)
     expires         = Column(DateTime(timezone=True)    , nullable=False)
+    nonce           = Column(String(32)                 , nullable=True)  # For replay protection
 
 
 # Password Reset Token model
