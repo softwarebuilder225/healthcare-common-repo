@@ -76,6 +76,17 @@ def get_client_ip(request: Request) -> str:
     # Fallback to direct connection IP
     return request.client.host or "unknown"
 
+def get_user_agent(request: Request) -> str:
+    """Extract user agent from request headers"""
+    return request.headers.get("User-Agent", "unknown")
+
+def extract_session_info_from_request(request: Request) -> tuple[str, str, str]:
+    """Extract device fingerprint, IP address, and user agent from request"""
+    device_fingerprint = create_device_fingerprint_from_request(request)
+    ip_address = get_client_ip(request)
+    user_agent = get_user_agent(request)
+    return device_fingerprint, ip_address, user_agent
+
 def create_device_fingerprint_from_request(request: Request) -> str:
     """Create enhanced device fingerprint from request headers"""
     import hashlib
