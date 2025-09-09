@@ -62,22 +62,45 @@ def create_device_fingerprint(user_agent: str, ip_address: str) -> str:
 
 def get_client_ip(request: Request) -> str:
     """Extract real client IP considering proxies and load balancers"""
-    # Try X-Forwarded-For first (for proxies/load balancers)
-    forwarded_for = request.headers.get("x-forwarded-for")
-    if forwarded_for:
-        # Take the first IP (client IP)
-        return forwarded_for.split(",")[0].strip()
+    # Debug logging to see what headers we're receiving
+    logger.debug(f"IP Headers: X-Forwarded-For={request.headers.get('x-forwarded-for')}, "
+                f"X-Real-IP={request.headers.get('x-real-ip')}, "
+                f"X-Client-IP={request.headers.get('x-client-ip')}")
     
-    # Try X-Real-IP
+    # Try X-Client-IP first (set by your Next.js middleware)
+    client_ip = request.headers.get("x-client-ip")
+    if client_ip and client_ip.strip():
+        logger.debug(f"Using X-Client-IP: {client_ip}")
+        return client_ip.strip()
+    
+    # Try X-Real-IP (also set by your Next.js middleware)
     real_ip = request.headers.get("x-real-ip")
-    if real_ip:
-        return real_ip
+    if real_ip and real_ip.strip():
+        logger.debug(f"Using X-Real-IP: {real_ip}")
+        return real_ip.strip()
     
-    # Fallback to direct connection IP
-    return request.client.host or "unknown"
+    # Try X-Forwarded-For (for load balancers/CDNs before Next.js)
+    forwarded_for = request.headers.get("x-forwarded-for")
+    if forwarded_for and forwarded_for.strip():
+        # Take the first IP (original client IP)
+        client_ip = forwarded_for.split(",")[0].strip()
+        logger.debug(f"Using X-Forwarded-For first IP: {client_ip}")
+        return client_ip
+    
+    # Fallback to direct connection IP (will be 127.0.0.1 from Next.js)
+    fallback_ip = request.client.host if request.client else "unknown"
+    logger.debug(f"Using fallback IP: {fallback_ip}")
+    return fallback_ip
 
 def get_user_agent(request: Request) -> str:
     """Extract user agent from request headers"""
+    # First try to get the real user agent forwarded from Next.js
+    real_user_agent = request.headers.get("X-User-Agent")
+    if real_user_agent and real_user_agent != "unknown":
+        return real_user_agent
+
+    
+    # Fallback to direct User-Agent header (which will be 'node' from Next.js)
     return request.headers.get("User-Agent", "unknown")
 
 def extract_session_info_from_request(request: Request) -> tuple[str, str, str]:
