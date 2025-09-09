@@ -56,6 +56,8 @@ async def create_token_pair(
     data: Dict[str, Any], 
     db=None,
     device_fingerprint: Optional[str] = None,
+    ip_address: Optional[str] = None,
+    user_agent: Optional[str] = None,
     algorithm: str = "HS256"
 ) -> Tuple[str, str, datetime, datetime]:
     """
@@ -65,6 +67,8 @@ async def create_token_pair(
         data: Payload data (must include 'sub' for user_id)
         db: Database session for fetching org data
         device_fingerprint: Browser/device fingerprint for binding
+        ip_address: Client IP address for session tracking
+        user_agent: User agent string for session tracking
         algorithm: JWT algorithm to use
     
     Returns:
@@ -129,10 +133,7 @@ async def create_token_pair(
     # Create Session Tracking Record
     if db and "sub" in data:
         try:
-            from common.sqlalchemy_models.user.auth_tokens import TokenSession
-            import logging
-            logger = logging.getLogger(__name__)            
-          
+            from common.sqlalchemy_models.user.auth_tokens import TokenSession         
             user_id = int(data["sub"])
             
             # Create session record
@@ -143,6 +144,8 @@ async def create_token_pair(
                 expires_at=access_expires,  # Access token expiry
                 refresh_expires_at=refresh_expires,  # Refresh token expiry
                 device_fingerprint=device_fingerprint,
+                ip_address=ip_address,
+                user_agent=user_agent,
                 is_active="active",
                 created_at=now,
                 created_by=user_id
@@ -154,8 +157,6 @@ async def create_token_pair(
             logger.info(f"Created session record for user {user_id}, access_jti: {access_jti}")
             
         except Exception as e:
-            import logging
-            logger = logging.getLogger(__name__)
             logger.error(f"Failed to create session record for user {data.get('sub')}: {str(e)}")
             # Don't fail token creation if session creation fails
             try:
