@@ -5,7 +5,7 @@ Provides environment-specific settings for the auto token refresh middleware.
 """
 
 import os
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 from pydantic import Field
 from pydantic_settings import BaseSettings
 
@@ -32,6 +32,7 @@ class AutoRefreshSettings(BaseSettings):
             "/auth/refresh",
             "/auth/logout",
             "/auth/oauth",
+            "/auth/auth-status",  # Add our new endpoint
             "/docs",
             "/redoc", 
             "/openapi.json",
@@ -61,24 +62,61 @@ class AutoRefreshSettings(BaseSettings):
 # Global settings instance
 auto_refresh_settings = AutoRefreshSettings()
 
+# Token Configuration Constants
+class TokenConstants:
+    """Constants for token configuration."""
+    
+    # Token lifespans
+    ACCESS_TOKEN_EXPIRE_MINUTES = 120     # 120 minutes - short lived
+    REFRESH_TOKEN_EXPIRE_DAYS = 7         # 7 days - longer lived
+    
+    # Refresh window (seconds before expiration to trigger refresh)
+    DEFAULT_REFRESH_WINDOW_SECONDS = 15 * 60  # 15 minutes
+
+    # Minimum time remaining before allowing refresh (prevent spam)
+    MIN_TIME_REMAINING_SECONDS = 5 * 60   # 5 minutes
+
+    # Token validation constants
+    TOKEN_DECODE_LEEWAY_SECONDS = 10      # Allow 10 seconds clock skew
+    
+    # Response constants
+    AUTH_SUCCESS_MESSAGE = "User authenticated"
+    AUTH_REFRESH_SUCCESS_MESSAGE = "Authentication successful - token refreshed"
+    AUTH_FAILED_MESSAGE = "Authentication failed"
+    
+    # Status constants for token validation
+    class TokenStatus:
+        VALID = "valid"
+        NEEDS_REFRESH = "needs_refresh"
+        EXPIRED = "expired"
+        INVALID = "invalid"
+    
+    # Refresh reasons
+    class RefreshReason:
+        MISSING_ACCESS_TOKEN = "missing_access_token"
+        ACCESS_TOKEN_EXPIRED = "access_token_expired"
+        INVALID_ACCESS_TOKEN = "invalid_access_token"
+        PROACTIVE_REFRESH = "proactive_refresh"
+        FORCE_REFRESH = "force_refresh"
+
 # Environment-specific configurations
 class AutoRefreshEnvironmentConfig:
     """Environment-specific auto refresh configurations."""
     
     DEVELOPMENT = {
-        "refresh_window_seconds": 300,  # 5 minutes
+        "refresh_window_seconds": TokenConstants.DEFAULT_REFRESH_WINDOW_SECONDS,
         "debug": True,
         "enabled": True
     }
     
     STAGING = {
-        "refresh_window_seconds": 300,  # 5 minutes  
+        "refresh_window_seconds": TokenConstants.DEFAULT_REFRESH_WINDOW_SECONDS,
         "debug": False,
         "enabled": True
     }
     
     PRODUCTION = {
-        "refresh_window_seconds": 300,  # 5 minutes
+        "refresh_window_seconds": TokenConstants.DEFAULT_REFRESH_WINDOW_SECONDS,
         "debug": False,
         "enabled": True
     }
@@ -133,3 +171,17 @@ def get_excluded_paths() -> List[str]:
 def is_debug_enabled() -> bool:
     """Check if debug mode is enabled for auto refresh."""
     return auto_refresh_settings.AUTO_REFRESH_DEBUG
+
+def get_token_refresh_window() -> int:
+    """Get the configured token refresh window in seconds."""
+    return get_refresh_window()
+
+# Helper functions for the auth handler
+def get_auth_config() -> Dict[str, Any]:
+    """Get complete auth configuration for the handler."""
+    return {
+        "refresh_window_seconds": get_refresh_window(),
+        "min_time_remaining": auto_refresh_settings.AUTO_REFRESH_MIN_TIME_REMAINING,
+        "debug_enabled": is_debug_enabled(),
+        "auto_refresh_enabled": is_auto_refresh_enabled()
+    }
