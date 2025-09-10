@@ -9,9 +9,22 @@ from common.utils.config_settings import get_settings
 
 logger = logging.getLogger(__name__)
 
-# Token Configuration
-ACCESS_TOKEN_EXPIRE_MINUTES = 15      # 15 minutes - short lived
-REFRESH_TOKEN_EXPIRE_DAYS = 7         # 7 days - longer lived
+# Import from centralized config instead of hardcoding
+def get_token_config():
+    """Get token configuration from centralized config"""
+    try:
+        from common.auth.config import TokenConstants
+        return {
+            "access_minutes": TokenConstants.ACCESS_TOKEN_EXPIRE_MINUTES,
+            "refresh_days": TokenConstants.REFRESH_TOKEN_EXPIRE_DAYS
+        }
+    except ImportError:
+        # Fallback to reasonable defaults for non-banking app
+        logger.warning("TokenConstants not available, using fallback configuration")
+        return {
+            "access_minutes": 120,  # 2 hours - better for UX
+            "refresh_days": 7       # 7 days
+        }
 
 TokenType = Literal["access", "refresh", "device"]
 
@@ -22,7 +35,7 @@ TOKEN REFRESH STRATEGY GUIDE:
    - User's access token expires during normal browsing
    - No security events or permission changes
    - Only generates new access token, keeps same refresh token
-   - Most common scenario (every 15 minutes)
+   - Most common scenario (every 2 hours with current config)
 
 2. PERMISSION/CONTEXT CHANGE (use create_token_pair):
    - User switches organizations (affects role/permissions)
@@ -42,6 +55,12 @@ TOKEN REFRESH STRATEGY GUIDE:
    - OAuth authentication completes
    - Email verification completes
    - Generates initial token pair
+
+With current configuration (120 min access tokens):
+- Users stay active for ~2 hours without any refreshes
+- Proactive refresh happens in last 15 minutes of token life
+- Refresh token keeps users logged in for up to 7 days
+- Results in Facebook-like user experience with good security
 """
 
 def get_project_and_stage():
@@ -77,6 +96,9 @@ async def create_token_pair(
     project_name, stage = get_project_and_stage()
     jwt_keys = get_jwt_keys(project_name, stage)
     
+    if not jwt_keys or "key" not in jwt_keys:
+        raise ValueError("JWT keys not available")
+    
     # Base payload
     base_payload = data.copy()
     
@@ -94,10 +116,15 @@ async def create_token_pair(
     access_jti = secrets.token_hex(16)
     refresh_jti = secrets.token_hex(16)
     
+    # Use centralized configuration
+    token_config = get_token_config()
+    
     # Calculate expiration times
     now = datetime.now(timezone.utc)
-    access_expires = now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    refresh_expires = now + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+    access_expires = now + timedelta(minutes=token_config["access_minutes"])
+    refresh_expires = now + timedelta(days=token_config["refresh_days"])
+    
+    logger.info(f"Creating tokens with {token_config['access_minutes']} min access, {token_config['refresh_days']} day refresh")
     
     # Create access token payload
     access_payload = {
@@ -191,6 +218,9 @@ def decode_token(
     project_name, stage = get_project_and_stage()
     jwt_keys = get_jwt_keys(project_name, stage)
     
+    if not jwt_keys or "key" not in jwt_keys:
+        raise ValueError("JWT keys not available")
+    
     options = {"verify_signature": verify_signature}
     
     # Try current key first
@@ -201,6 +231,7 @@ def decode_token(
         if jwt_keys.get("previous_key"):
             try:
                 payload = jwt.decode(token, jwt_keys["previous_key"], algorithms=[algorithm], options=options)
+                logger.debug("Used previous JWT key for token decoding")
             except jwt.PyJWTError:
                 pass
         raise e
@@ -234,7 +265,7 @@ async def refresh_access_token(
     refresh_token: str,
     db=None,
     device_fingerprint: Optional[str] = None
-) -> Tuple[str, str, datetime, datetime]:
+) -> Optional[Tuple[str, str, datetime, datetime]]:
     """
     Create new access token using refresh token (keep refresh token unchanged)
     
@@ -250,125 +281,137 @@ async def refresh_access_token(
         jwt.PyJWTError: If refresh token is invalid
         ValueError: If device fingerprint doesn't match
     """
-    # Decode and validate refresh token
-    payload = decode_token(refresh_token, expected_type="refresh")
-    
-    # Verify device fingerprint if present
-    if device_fingerprint and not verify_device_fingerprint(payload, device_fingerprint):
-        raise ValueError("Device fingerprint mismatch")
-    
-    # Get user data for new access token
-    user_data = {"sub": payload["sub"]}
-    
-    # Add organization data if available
-    if db:
-        try:
-            from common.auth.auth_service import get_user_active_org_data
-            user_id = int(payload["sub"])
-            org_data = await get_user_active_org_data(db, user_id)
-            user_data.update(org_data)
-        except Exception as e:
-            logger.warning(f"Could not fetch org data for token refresh: {str(e)}")
-    
-    # Create only new access token
-    project_name, stage = get_project_and_stage()
-    jwt_keys = get_jwt_keys(project_name, stage)
-    
-    # Generate new access token
-    access_jti = secrets.token_hex(16)
-    now = datetime.now(timezone.utc)
-    access_expires = now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    refresh_expires = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
-    
-    # Create new access token payload
-    access_payload = {
-        **user_data,
-        "type": "access",
-        "jti": access_jti,
-        "iat": now,
-        "exp": access_expires,
-        "refresh_jti": payload["jti"],  # Link to existing refresh token
-    }
-    
-    # Add device fingerprint if provided
-    if device_fingerprint:
-        access_payload["device"] = device_fingerprint
-    
-    # Encode new access token
-    new_access_token = jwt.encode(access_payload, jwt_keys["key"], algorithm="HS256")
-    
-    # UPDATE SESSION WITH NEW ACCESS TOKEN JTI ATOMICALLY
-    if db and payload.get("jti"):  # refresh token JTI
-        try:
-            from common.sqlalchemy_models.user.auth_tokens import TokenSession
-            from sqlalchemy import update, and_
-            
-            refresh_jti = payload["jti"]
-            
-            # Use atomic update with RETURNING to get old values and update in one operation
-            update_result = await db.execute(
-                update(TokenSession)
-                .where(
-                    and_(
-                        TokenSession.refresh_jti == refresh_jti,
-                        TokenSession.is_active == "active"
-                    )
-                )
-                .values(
-                    access_jti=access_jti,
-                    expires_at=access_expires,
-                    updated_at=now
-                )
-                .returning(TokenSession.access_jti, TokenSession.expires_at, TokenSession.user_id)
-            )
-            
-            result = update_result.fetchone()
-            if not result:
-                logger.error(f"No active session found for refresh_jti: {refresh_jti}")
-                raise ValueError("Session not found or already inactive")
-            
-            old_access_jti, old_expires_at, user_id = result
-            await db.commit()
-            logger.info(f"Atomically updated session for user {payload['sub']}, new access_jti: {access_jti}")
-            
-            # BLACKLIST THE OLD ACCESS TOKEN FOR SECURITY
-            if old_access_jti and old_access_jti != access_jti:
-                try:
-                    from common.auth.token_blacklist import blacklist_token
-                    
-                    # Only blacklist if the old token hasn't expired yet
-                    if old_expires_at > now:
-                        await blacklist_token(
-                            db, old_access_jti, user_id, old_expires_at, 
-                            "token_refresh", token_type="access"
-                        )
-                        logger.info(f"Blacklisted old access token {old_access_jti} during refresh")
-                    else:
-                        logger.debug(f"Old access token {old_access_jti} already expired, skipping blacklist")
-                        
-                except Exception as blacklist_error:
-                    logger.warning(f"Failed to blacklist old access token {old_access_jti}: {str(blacklist_error)}")
-                    # Don't fail the refresh operation if blacklisting fails
-                
-        except ValueError:
-            # Re-raise session not found errors
-            raise
-        except Exception as e:
-            logger.error(f"Failed to update session record during refresh: {str(e)}")
+    try:
+        # Decode and validate refresh token
+        payload = decode_token(refresh_token, expected_type="refresh")
+        
+        # Verify device fingerprint if present
+        if device_fingerprint and not verify_device_fingerprint(payload, device_fingerprint):
+            raise ValueError("Device fingerprint mismatch")
+        
+        # Get user data for new access token
+        user_data = {"sub": payload["sub"]}
+        
+        # Add organization data if available
+        if db:
             try:
-                await db.rollback()
-            except:
-                pass
-            raise ValueError(f"Session update failed: {str(e)}")
-    
-    return new_access_token, refresh_token, access_expires, refresh_expires
+                from common.auth.auth_service import get_user_active_org_data
+                user_id = int(payload["sub"])
+                org_data = await get_user_active_org_data(db, user_id)
+                user_data.update(org_data)
+            except Exception as e:
+                logger.warning(f"Could not fetch org data for token refresh: {str(e)}")
+        
+        # Create only new access token
+        project_name, stage = get_project_and_stage()
+        jwt_keys = get_jwt_keys(project_name, stage)
+        
+        if not jwt_keys or "key" not in jwt_keys:
+            raise ValueError("JWT keys not available")
+        
+        # FIXED: Use centralized configuration
+        token_config = get_token_config()
+        
+        # Generate new access token
+        access_jti = secrets.token_hex(16)
+        now = datetime.now(timezone.utc)
+        access_expires = now + timedelta(minutes=token_config["access_minutes"])
+        refresh_expires = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
+        
+        # Create new access token payload
+        access_payload = {
+            **user_data,
+            "type": "access",
+            "jti": access_jti,
+            "iat": now,
+            "exp": access_expires,
+            "refresh_jti": payload["jti"],  # Link to existing refresh token
+        }
+        
+        # Add device fingerprint if provided
+        if device_fingerprint:
+            access_payload["device"] = device_fingerprint
+        
+        # Encode new access token
+        new_access_token = jwt.encode(access_payload, jwt_keys["key"], algorithm="HS256")
+        
+        # UPDATE SESSION WITH NEW ACCESS TOKEN JTI ATOMICALLY
+        if db and payload.get("jti"):  # refresh token JTI
+            try:
+                from common.sqlalchemy_models.user.auth_tokens import TokenSession
+                from sqlalchemy import update, and_
+                
+                refresh_jti = payload["jti"]
+                
+                # Better error handling for session update
+                update_result = await db.execute(
+                    update(TokenSession)
+                    .where(
+                        and_(
+                            TokenSession.refresh_jti == refresh_jti,
+                            TokenSession.is_active == "active"
+                        )
+                    )
+                    .values(
+                        access_jti=access_jti,
+                        expires_at=access_expires,
+                        updated_at=now
+                    )
+                    .returning(TokenSession.access_jti, TokenSession.expires_at, TokenSession.user_id)
+                )
+                
+                result = update_result.fetchone()
+                if not result:
+                    logger.error(f"No active session found for refresh_jti: {refresh_jti}")
+                    raise ValueError("Session not found or already inactive")
+                
+                old_access_jti, old_expires_at, user_id = result
+                await db.commit()
+                logger.info(f"Updated session for user {payload['sub']}, new access_jti: {access_jti}")
+                
+                # BLACKLIST THE OLD ACCESS TOKEN FOR SECURITY
+                if old_access_jti and old_access_jti != access_jti:
+                    try:
+                        from common.auth.token_blacklist import blacklist_token
+                        
+                        # Only blacklist if the old token hasn't expired yet
+                        if old_expires_at > now:
+                            await blacklist_token(
+                                db, old_access_jti, user_id, old_expires_at, 
+                                "token_refresh", token_type="access"
+                            )
+                            logger.debug(f"Blacklisted old access token during refresh")
+                        
+                    except Exception as blacklist_error:
+                        logger.warning(f"Failed to blacklist old access token: {str(blacklist_error)}")
+                        # Don't fail the refresh operation if blacklisting fails
+                    
+            except ValueError:
+                # Re-raise session not found errors
+                raise
+            except Exception as e:
+                logger.error(f"Failed to update session record during refresh: {str(e)}")
+                try:
+                    await db.rollback()
+                except:
+                    pass
+                raise ValueError(f"Session update failed: {str(e)}")
+        
+        return new_access_token, refresh_token, access_expires, refresh_expires
+        
+    except (jwt.PyJWTError, ValueError) as e:
+        logger.warning(f"Token refresh failed: {str(e)}")
+        return None
+    except Exception as e:
+        logger.error(f"Unexpected error in token refresh: {str(e)}")
+        return None
 
 async def refresh_token_pair(
     refresh_token: str,
     db=None,
     device_fingerprint: Optional[str] = None,
     force_new_refresh: bool = False
-) -> Tuple[str, str, datetime, datetime]:
+) -> Optional[Tuple[str, str, datetime, datetime]]:
     """
     Create new token pair using refresh token
     
@@ -387,34 +430,38 @@ async def refresh_token_pair(
     """
     if force_new_refresh:
         # For security events (password change, logout all devices, etc.)
-        payload = decode_token(refresh_token, expected_type="refresh")
-        
-        # Verify device fingerprint if present
-        if device_fingerprint and not verify_device_fingerprint(payload, device_fingerprint):
-            raise ValueError("Device fingerprint mismatch")
-        
-        # Create completely new token pair
-        user_data = {"sub": payload["sub"]}
-        
-        # BLACKLIST THE OLD REFRESH TOKEN (security event)
-        if db:
-            try:
-                from common.auth.token_blacklist import blacklist_token
-                user_id = int(payload["sub"])
-                old_refresh_jti = payload["jti"]
-                old_expires_at = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
-                
-                await blacklist_token(
-                    db, old_refresh_jti, user_id, old_expires_at, 
-                    "security_event_refresh", token_type="refresh"
-                )
-                logger.info(f"Blacklisted old refresh token {old_refresh_jti} during security event")
-                
-            except Exception as blacklist_error:
-                logger.warning(f"Failed to blacklist old refresh token: {str(blacklist_error)}")
-                # Don't fail the operation if blacklisting fails
-        
-        return await create_token_pair(user_data, db, device_fingerprint)
+        try:
+            payload = decode_token(refresh_token, expected_type="refresh")
+            
+            # Verify device fingerprint if present
+            if device_fingerprint and not verify_device_fingerprint(payload, device_fingerprint):
+                raise ValueError("Device fingerprint mismatch")
+            
+            # Create completely new token pair
+            user_data = {"sub": payload["sub"]}
+            
+            # BLACKLIST THE OLD REFRESH TOKEN (security event)
+            if db:
+                try:
+                    from common.auth.token_blacklist import blacklist_token
+                    user_id = int(payload["sub"])
+                    old_refresh_jti = payload["jti"]
+                    old_expires_at = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
+                    
+                    await blacklist_token(
+                        db, old_refresh_jti, user_id, old_expires_at, 
+                        "security_event_refresh", token_type="refresh"
+                    )
+                    logger.info(f"Blacklisted old refresh token during security event")
+                    
+                except Exception as blacklist_error:
+                    logger.warning(f"Failed to blacklist old refresh token: {str(blacklist_error)}")
+            
+            return await create_token_pair(user_data, db, device_fingerprint)
+            
+        except Exception as e:
+            logger.error(f"Failed to create new token pair: {str(e)}")
+            return None
     else:
         # Normal refresh - only generate new access token
         return await refresh_access_token(refresh_token, db, device_fingerprint)
