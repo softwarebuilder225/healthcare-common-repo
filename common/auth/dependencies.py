@@ -116,7 +116,7 @@ def create_device_fingerprint_from_request(request: Request) -> str:
     
     # Collect multiple headers for better fingerprinting
     components = [
-        request.headers.get("User-Agent", "unknown"),
+        get_user_agent(request),
         get_client_ip(request),
         request.headers.get("Accept-Language", ""),
         request.headers.get("Accept-Encoding", ""),
@@ -187,7 +187,7 @@ async def authenticate_request(request: Request, require_auth: bool = True) -> O
         token_device = payload.get("device")
         logger.debug(f"Token device fingerprint: {token_device}")
         logger.debug(f"Current device fingerprint: {device_fingerprint}")
-        logger.debug(f"User-Agent: {request.headers.get('User-Agent', 'unknown')}")
+        logger.debug(f"User-Agent: {get_user_agent(request)}")
         logger.debug(f"Client IP: {get_client_ip(request)}")
         
         if not verify_device_fingerprint(payload, device_fingerprint):
