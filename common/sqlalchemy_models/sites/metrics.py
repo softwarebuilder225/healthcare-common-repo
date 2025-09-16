@@ -19,7 +19,7 @@ class SiteStatistics(Base):
     )
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_id                     = Column(BigInteger, ForeignKey('sites.sites.id'), nullable=False, unique=True)
+    site_id                     = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False, unique=True)
     
     # Trial statistics  
     active_trials_count         = Column(Integer, default=0)
