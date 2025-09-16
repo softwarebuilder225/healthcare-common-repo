@@ -51,7 +51,10 @@ class WorkflowStage(Base):
     # Assignment rules
     min_approvers               = Column(Integer, default=1)
     max_approvers               = Column(Integer, default=1)
-    
+
+    # workflow actions - movement between stages
+    workflow_actions            = Column(postgresql.JSONB, server_default='{}')
+
     # Relationships
     workflow_definition         = relationship("WorkflowDefinition", back_populates="workflow_stages", passive_deletes=True)
     workflow_stage_instances    = relationship("WorkflowStageInstance", back_populates="workflow_stage", cascade="all, delete-orphan", passive_deletes=True)
@@ -197,7 +200,7 @@ class SectionEventLog(Base):
     content_version_id          = Column(BigInteger, ForeignKey('protocol.section_content_versions.id', ondelete="CASCADE"))
     
     # Action details
-    action                      = Column(Enum(WorkflowAction, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
+    action                      = Column(String(200), nullable=False)
     user_id                     = Column(BigInteger, nullable=False)
 
     # State changes
