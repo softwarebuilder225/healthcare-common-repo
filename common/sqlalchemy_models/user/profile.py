@@ -25,7 +25,6 @@ class UserProfile(Base):
     # Basic Info
     date_of_birth       = Column(Date)
     company_name        = Column(String(255))
-    profile_image_url   = Column(String(512))
 
     # Relationship
     user = relationship("User", back_populates="profile", uselist=False)
