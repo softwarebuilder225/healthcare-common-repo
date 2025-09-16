@@ -362,8 +362,8 @@ async def refresh_access_token(
                 
                 result = update_result.fetchone()
                 if not result:
-                    logger.error(f"No active session found for refresh_jti: {refresh_jti}")
-                    raise ValueError("Session not found or already inactive")
+                    logger.info(f"No active session found for refresh_jti: {refresh_jti}")
+                    return
                 
                 old_access_jti, old_expires_at, user_id = result
                 await db.commit()
