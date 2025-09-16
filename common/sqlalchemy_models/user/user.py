@@ -21,14 +21,18 @@ class User(Base):
         {'schema': 'users'}
     )
     
-    id                  = Column(BigInteger             , primary_key=True, autoincrement=True)
-    name                = Column(String(255)            , nullable=True)
-    email               = Column(String(255)            , nullable=False)
-    is_email_verified   = Column(Boolean                , nullable=False, default=False)
-    email_verified_dt   = Column(DateTime(timezone=True), nullable=True)
-    image               = Column(String(255)            , nullable=True)
-    password            = Column(String(255)            , nullable=True)  # For storing hashed passwords
-    
+    id                          = Column(BigInteger             , primary_key=True, autoincrement=True)
+    name                        = Column(String(255)            , nullable=True)
+    email                       = Column(String(255)            , nullable=False)
+    is_email_verified           = Column(Boolean                , nullable=False, default=False)
+    email_verified_dt           = Column(DateTime(timezone=True), nullable=True)
+    image                       = Column(String(255)            , nullable=True)
+    password                    = Column(String(255)            , nullable=True)  # For storing hashed passwords
+
+    profile_photo_original_url   = Column(String(512))
+    profile_photo_thumbnail_url  = Column(String(512))
+    profile_photo_medium_url     = Column(String(512))
+
     # Relationships
     accounts                = relationship("Account"            , back_populates="user", cascade="all, delete-orphan")
     verification_tokens     = relationship("VerificationToken"  , back_populates="user", cascade="all, delete-orphan")

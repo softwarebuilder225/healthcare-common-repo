@@ -36,6 +36,9 @@ class KitsaSite(Base):
     is_parent           = Column(Boolean, default=False)
     profile_completion  = Column(Float, default=0.0)
 
+    profile_photo_original_url   = Column(String(512))
+    profile_photo_thumbnail_url  = Column(String(512))
+    profile_photo_medium_url     = Column(String(512))  
     
     # CORRECTED RELATIONSHIPS with proper cascade configuration
     contact                 = relationship("KitsaSiteContact", back_populates="site", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
@@ -149,6 +152,7 @@ class SiteMedia(Base):
     description         = Column(Text)
     url                 = Column(String(512), nullable=False)
     thumbnail_url       = Column(String(512))
+    medium_url          = Column(String(512))
     source              = Column(String(255))
     source_url          = Column(String(512))
     latitude            = Column(Numeric(10, 6))
