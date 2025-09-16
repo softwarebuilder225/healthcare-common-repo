@@ -45,6 +45,10 @@ class Organization(Base):
     description = Column(Text)
     website     = Column(String(512))
     logo_url    = Column(String(512))
+
+    profile_photo_original_url   = Column(String(512))
+    profile_photo_thumbnail_url  = Column(String(512))
+    profile_photo_medium_url     = Column(String(512))    
     
     # Additional organization data
     address1    = Column(String(255))
