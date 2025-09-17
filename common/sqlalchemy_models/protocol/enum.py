@@ -112,12 +112,9 @@ class ContentVersionStatus(enum.Enum):
 class WorkflowStatus(enum.Enum):
     NOT_STARTED         = "not_started"
     IN_PROGRESS         = "in_progress"
-    PENDING_REVIEW      = "pending_review"
-    PENDING_APPROVAL    = "pending_approval" 
-    APPROVED            = "approved"
-    REJECTED            = "rejected"
-    REVISION_REQUESTED  = "revision_requested"
     COMPLETED           = "completed"
+    PENDING             = "pending"
+    
 
 class WorkflowAction(enum.Enum):
     SUBMIT_FOR_REVIEW   = "submit_for_review"
