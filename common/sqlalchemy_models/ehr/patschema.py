@@ -51,9 +51,20 @@ class MyVolunteers(Base):
     tags                        = Column(ARRAY(String), server_default='{}')
     additional_info             = Column(JSONB, server_default='{}')
 
-    # Metadata
-    last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+    # Relationships
+    addresses = relationship("KitsaFhirPatientAddress", back_populates="volunteer")
+    care_plans = relationship("MyVolunteersCarePlan", back_populates="volunteer")
+    conditions = relationship("MyVolunteersConditions", back_populates="volunteer")
+    diagnostic_reports = relationship("MyVolunteersDiagnosticReport", back_populates="volunteer")
+    document_references = relationship("MyVolunteersDocumentReference", back_populates="volunteer")
+    medications = relationship("MyVolunteersMedications", back_populates="volunteer")
+    vital_signs = relationship("MyVolunteersVitalSigns", back_populates="volunteer")
+    lab_results = relationship("MyVolunteersLabResults", back_populates="volunteer")
+    patient_notes = relationship("MyVolunteersNotes", back_populates="volunteer")
+    procedures = relationship("MyVolunteersProcedures", back_populates="volunteer")
+    medical_history = relationship("MyVolunteersMedicalHistory", back_populates="volunteer")
+    allergy_intolerances = relationship("MyVolunteersAllergyIntolerance", back_populates="volunteer")
+
 
 
 class MyVolunteersAddress(Base):
@@ -78,8 +89,8 @@ class MyVolunteersAddress(Base):
     latitude                    = Column(Float)
     longitude                   = Column(Float)
 
-    # Metadata
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+    # Relationships
+    volunteer                   = relationship("MyVolunteers", back_populates="addresses")
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -110,8 +121,8 @@ class MyVolunteersDataStore(Base):
 
     additional_info             = Column(JSONB, server_default='{}')
 
-    last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
+    # Relationships
+    volunteer                   = relationship("MyVolunteers", back_populates="data_stores")
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -134,6 +145,9 @@ class MyVolunteersActivity(Base):
 
     notes                       = Column(String)
     tags                        = Column(ARRAY(String), server_default='{}')
+
+    # Relationships
+    volunteer                   = relationship("MyVolunteers", back_populates="activities")
 
     # Metadata
 
@@ -165,7 +179,8 @@ class EnrollmentStatus(Base):
     exit_stage_status           = Column(Boolean)
     current_stage               = Column(Boolean)
     
-    # Metadata
+    # Relationships
+    volunteer                   = relationship("MyVolunteers", back_populates="enrollment_statuses")
 
 
     def as_dict(self):
@@ -198,6 +213,9 @@ class MyVolunteersCarePlan(Base):
     # Metadata
     care_plan_other_info    = Column(JSONB, server_default='{}')
 
+    # Relationships
+    volunteer               = relationship("MyVolunteers", back_populates="care_plans")
+
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
     
@@ -229,6 +247,8 @@ class MyVolunteersConditions(Base):
     
     condition_other_info          = Column(JSONB, server_default='{}')
 
+    # Relationships
+    volunteer                       = relationship("MyVolunteers", back_populates="conditions")
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -266,6 +286,8 @@ class MyVolunteersDiagnosticReport(Base):
     
     report_other_info       = Column(JSONB, server_default='{}')
     
+    # Relationships
+    volunteer               = relationship("MyVolunteers", back_populates="diagnostic_reports")
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -304,6 +326,9 @@ class MyVolunteersDocumentReference(Base):
     doc_author              = Column(String)
         
     doc_other_info          = Column(JSONB, server_default='{}')
+
+    # Relationships
+    volunteer               = relationship("MyVolunteers", back_populates="document_references")
     
 
     def as_dict(self):
@@ -346,6 +371,9 @@ class MyVolunteersMedications(Base):
     med_reference           = Column(String)
     
     med_other_info          = Column(JSONB, server_default='{}')
+
+    # Relationships
+    volunteer               = relationship("MyVolunteers", back_populates="medications")
     
 
 
@@ -390,7 +418,8 @@ class MyVolunteersVitalSigns(Base):
     
     vs_other_info           = Column(JSONB, server_default='{}')
     
-
+    # Relationships
+    volunteer               = relationship("MyVolunteers", back_populates="vital_signs")
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -431,6 +460,8 @@ class MyVolunteersLabResults(Base):
     
     lb_other_info           = Column(JSONB, server_default='{}')
     
+    # Relationships
+    volunteer               = relationship("MyVolunteers", back_populates="lab_results")
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -458,6 +489,9 @@ class MyVolunteersNotes(Base):
     clinical_notes_date         = Column(String)
     clinical_notes_category     = Column(String)
     clinical_notes_text_hash    = Column(String)
+
+    # Relationships
+    volunteer               = relationship("MyVolunteers", back_populates="patient_notes")
     
 
     def as_dict(self):
@@ -493,6 +527,9 @@ class MyVolunteersProcedures(Base):
     proc_severity           = Column(String)
 
     proc_other_info         = Column(JSONB, server_default='{}')
+
+    # Relationships
+    volunteer               = relationship("MyVolunteers", back_populates="procedures")
     
 
     def as_dict(self):
@@ -522,6 +559,9 @@ class MyVolunteersMedicalHistory(Base):
     mh_severity             = Column(String)
         
     mh_other_info           = Column(JSONB, server_default='{}')
+
+    # Relationships
+    volunteer               = relationship("MyVolunteers", back_populates="medical_history")
     
 
     def as_dict(self):
@@ -554,6 +594,8 @@ class MyVolunteersAllergyIntolerance(Base):
         
     alrgint_other_info           = Column(JSONB, server_default='{}')
     
+    # Relationships
+    volunteer               = relationship("MyVolunteers", back_populates="allergy_intolerances")
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -573,6 +615,9 @@ class MyVolunteersQueries(Base):
     notes                       = Column(String)
     tags                        = Column(ARRAY(String), server_default='{}')
     additional_info             = Column(JSONB, server_default='{}')
+
+        # Relationships
+    volunteer               = relationship("MyVolunteers", back_populates="queries")
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -605,6 +650,9 @@ class MyVolunteersDocuments(Base):
     notes                   = Column(String)
     tags                    = Column(ARRAY(String), server_default='{}')
     additional_info         = Column(JSONB, server_default='{}')
+
+    # Relationships
+    volunteer               = relationship("MyVolunteers", back_populates="documents")
 
 
     def as_dict(self):
