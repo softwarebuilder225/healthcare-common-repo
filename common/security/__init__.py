@@ -8,12 +8,14 @@ from .security_headers_middleware import (
     SecurityHeadersMiddleware,
     SecurityHeadersConfig,
     add_clear_site_data_header,
-    create_security_middleware
+    create_security_middleware,
+    get_security_headers_for_cors
 )
 
 __all__ = [
     "SecurityHeadersMiddleware",
     "SecurityHeadersConfig", 
     "add_clear_site_data_header",
-    "create_security_middleware"
+    "create_security_middleware",
+    "get_security_headers_for_cors"
 ]
