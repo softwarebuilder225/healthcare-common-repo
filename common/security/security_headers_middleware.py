@@ -27,6 +27,24 @@ from starlette.types import ASGIApp
 logger = logging.getLogger(__name__)
 
 
+# Centralized list of all security headers that this middleware can set
+# This ensures consistency across CORS expose_headers and other configurations
+SECURITY_HEADERS = [
+    "Strict-Transport-Security",
+    "Content-Security-Policy", 
+    "X-XSS-Protection",
+    "X-Content-Type-Options",
+    "X-Frame-Options",
+    "Permissions-Policy",
+    "X-Permitted-Cross-Domain-Policies",
+    "Cross-Origin-Embedder-Policy",
+    "Cross-Origin-Opener-Policy",
+    "Cross-Origin-Resource-Policy", 
+    "Referrer-Policy",
+    "Server"
+]
+
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """
     Comprehensive security headers middleware for FastAPI applications.
@@ -143,6 +161,42 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             response.headers["Server"] = self.server_header
         
         return response
+    
+    def get_enabled_security_headers(self) -> list[str]:
+        """
+        Get list of security headers that are actually enabled based on current configuration.
+        This is useful for CORS expose_headers configuration.
+        
+        Returns:
+            List of header names that will be set by this middleware
+        """
+        enabled_headers = [
+            "Content-Security-Policy",      # Always enabled
+            "X-XSS-Protection",            # Always enabled
+            "X-Content-Type-Options",      # Always enabled
+            "X-Frame-Options",             # Always enabled
+            "Permissions-Policy",          # Always enabled
+            "X-Permitted-Cross-Domain-Policies",  # Always enabled
+            "Referrer-Policy",             # Always enabled
+        ]
+        
+        # Conditionally enabled headers
+        if self.enable_hsts:
+            enabled_headers.append("Strict-Transport-Security")
+        
+        if self.enable_coep:
+            enabled_headers.append("Cross-Origin-Embedder-Policy")
+            
+        if self.enable_coop:
+            enabled_headers.append("Cross-Origin-Opener-Policy")
+            
+        if self.enable_corp:
+            enabled_headers.append("Cross-Origin-Resource-Policy")
+            
+        if self.server_header:
+            enabled_headers.append("Server")
+            
+        return enabled_headers
     
     def _remove_server_information_headers(self, response: Response):
         """
@@ -363,10 +417,83 @@ def create_security_middleware(
     return SecurityHeadersMiddleware(app, **config)
 
 
+def create_security_middleware(
+    app: ASGIApp,
+    environment: str = "prd",
+    custom_config: Optional[dict] = None
+) -> SecurityHeadersMiddleware:
+    """
+    Create security middleware with environment-specific configuration.
+    
+    Args:
+        app: FastAPI application
+        environment: Environment name (dev, stg, prd)
+        custom_config: Custom configuration to override defaults
+    
+    Returns:
+        Configured SecurityHeadersMiddleware instance
+    """
+    if environment == "dev":
+        config = SecurityHeadersConfig.get_development_config()
+    else:  # Both stg and prd use identical strict configuration
+        config = SecurityHeadersConfig.get_strict_config()
+    
+    # Override with custom config if provided
+    if custom_config:
+        config.update(custom_config)
+    
+    return SecurityHeadersMiddleware(app, **config)
+
+
+def get_security_headers_for_cors(environment: str = "prd", custom_config: Optional[dict] = None) -> list[str]:
+    """
+    Get list of security headers that should be exposed in CORS configuration.
+    
+    This function creates a temporary middleware instance to determine which headers
+    would be enabled, then returns the list for use in CORS expose_headers.
+    
+    Args:
+        environment: Environment name (dev, stg, prd)
+        custom_config: Custom configuration to override defaults
+        
+    Returns:
+        List of security header names for CORS expose_headers
+        
+    Example:
+        # In your FastAPI main.py
+        from common.security import get_security_headers_for_cors
+        
+        security_headers = get_security_headers_for_cors(environment="dev")
+        app.add_middleware(
+            CORSMiddleware,
+            expose_headers=[
+                "Set-Cookie",
+                # ... other headers ...
+            ] + security_headers
+        )
+    """
+    # Get the appropriate config
+    if environment == "dev":
+        config = SecurityHeadersConfig.get_development_config()
+    else:
+        config = SecurityHeadersConfig.get_strict_config()
+    
+    # Override with custom config if provided
+    if custom_config:
+        config.update(custom_config)
+    
+    # Create a temporary middleware instance to get enabled headers
+    # We use a dummy app since we only need the configuration
+    temp_middleware = SecurityHeadersMiddleware(None, **config)
+    return temp_middleware.get_enabled_security_headers()
+
+
 # Export main classes and functions
 __all__ = [
     "SecurityHeadersMiddleware",
     "SecurityHeadersConfig", 
     "add_clear_site_data_header",
-    "create_security_middleware"
+    "create_security_middleware",
+    "get_security_headers_for_cors",
+    "SECURITY_HEADERS"
 ]
