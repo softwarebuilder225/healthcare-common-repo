@@ -129,8 +129,7 @@ class MessagesResponse(BaseModel):
 
 class ProtocolGenerationResponse(BaseModel):
     """Response model for protocol generation results"""
-    content: str = Field(description="Main response content in markdown format")
-    document_type: str  # e.g., "clinical_protocol", "complete_protocol"
+    message: str = Field(description="Main response content")
     sections_integrated: List[str]  # List of section names that were integrated
     protocol_metadata: Dict[str, Any]  # Protocol ID, title, version, generation date, etc.
     validation_results: Dict[str, Any]  # Validation scores, issues, warnings, recommendations
