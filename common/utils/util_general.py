@@ -1,7 +1,12 @@
 import boto3
+import logging
+from typing import List
 import sys
 import csv
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.dialects.postgresql import insert
 
+logger = logging.getLogger(__name__)
 
 def read_local_file(file_fullpath):
     with open(file_fullpath) as f:
@@ -94,3 +99,18 @@ def get_criteria_weight_category(criteria_weight):
     else:
         criteria_weight_category = 'highest'
     return criteria_weight_category
+
+
+async def insert_batch_to_table(session: AsyncSession, ModelClass, records: List[dict], batch_size: int = 1000, on_conflict_do_nothing: bool = False):
+    for i in range(0, len(records), batch_size):
+        batch = records[i:i + batch_size]
+
+        stmt = insert(ModelClass).values(batch)
+
+        if on_conflict_do_nothing:
+            stmt = stmt.on_conflict_do_nothing()
+
+        await session.execute(stmt)
+
+    await session.commit()
+    logger.debug(f'{len(records)} records inserted into {ModelClass.__table__.name}.')
