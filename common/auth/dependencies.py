@@ -111,26 +111,77 @@ def extract_session_info_from_request(request: Request) -> tuple[str, str, str]:
     return device_fingerprint, ip_address, user_agent
 
 def create_device_fingerprint_from_request(request: Request) -> str:
-    """Create enhanced device fingerprint from request headers"""
+    """Create balanced device fingerprint - security vs convenience"""
     import hashlib
     
-    # Collect multiple headers for better fingerprinting
+    # BALANCED APPROACH: Mix of stable and moderately stable elements
     components = [
-        get_user_agent(request),
+        # Extract browser family only (stable across versions)
+        _extract_browser_family(get_user_agent(request)),
+        
+        # Use IP address but allow some flexibility via similarity matching
         get_client_ip(request),
-        request.headers.get("Accept-Language", ""),
-        request.headers.get("Accept-Encoding", ""),
-        request.headers.get("Accept", ""),
-        # Add more stable browser fingerprinting elements
-        str(request.headers.get("Sec-Ch-Ua-Platform", "")),
-        str(request.headers.get("Sec-Ch-Ua", "")),
-        # Include connection security info if available
+        
+        # Language is very stable for users
+        request.headers.get("Accept-Language", "").split(",")[0].strip(),
+        
+        # Platform is stable (Windows, macOS, Linux)
+        str(request.headers.get("Sec-Ch-Ua-Platform", "")).replace('"', ''),
+        
+        # Protocol is stable
         str(request.headers.get("X-Forwarded-Proto", "")),
     ]
     
-    # Create cryptographically secure fingerprint
-    fingerprint_data = "|".join(components)
+    # Create fingerprint from stable components only
+    fingerprint_data = "|".join(filter(None, components))
     return hashlib.sha256(fingerprint_data.encode('utf-8')).hexdigest()
+
+def _extract_browser_family(user_agent: str) -> str:
+    """Extract stable browser family from user agent"""
+    if not user_agent or user_agent == "unknown":
+        return "unknown"
+    
+    ua_lower = user_agent.lower()
+    
+    # Detect browser family (stable across versions)
+    # Order matters - check most specific first
+    if "edg/" in ua_lower or "edge/" in ua_lower:
+        return "edge"
+    elif "brave/" in ua_lower or "brave" in ua_lower:
+        return "brave"
+    elif "vivaldi/" in ua_lower:
+        return "vivaldi"
+    elif "arc/" in ua_lower or "arc" in ua_lower:
+        return "arc"
+    elif "chrome/" in ua_lower and "edg/" not in ua_lower:
+        return "chrome" 
+    elif "firefox/" in ua_lower or "fxios/" in ua_lower:
+        return "firefox"
+    elif "safari/" in ua_lower and "chrome/" not in ua_lower:
+        return "safari"
+    elif "opera/" in ua_lower or "opr/" in ua_lower or "opios/" in ua_lower:
+        return "opera"
+    elif "samsung" in ua_lower or "samsungbrowser" in ua_lower:
+        return "samsung"
+    elif "ucbrowser" in ua_lower or "uc browser" in ua_lower:
+        return "uc"
+    elif "miuibrowser" in ua_lower:
+        return "miui"
+    elif "yabrowser" in ua_lower:
+        return "yandex"
+    elif "duckduckgo" in ua_lower:
+        return "duckduckgo"
+    elif "focus" in ua_lower and "mobile" in ua_lower:
+        return "firefox_focus"
+    elif "crios/" in ua_lower:
+        return "chrome_ios"
+    elif "fxios/" in ua_lower:
+        return "firefox_ios"
+    elif "version/" in ua_lower and "mobile" in ua_lower and "safari" in ua_lower:
+        return "safari_mobile"
+    else:
+        # For unrecognized browsers, return the full user agent for specificity
+        return user_agent
 
 async def authenticate_request(request: Request, require_auth: bool = True) -> Optional[dict]:
     """
