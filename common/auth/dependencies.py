@@ -236,13 +236,49 @@ async def authenticate_request(request: Request, require_auth: bool = True) -> O
         
         # Debug logging for device fingerprint
         token_device = payload.get("device")
+        user_agent = get_user_agent(request)
+        client_ip = get_client_ip(request)
+        
+        # Extract all fingerprint components for detailed logging
+        browser_family = _extract_browser_family(user_agent)
+        accept_language = request.headers.get("Accept-Language", "").split(",")[0].strip()
+        platform = str(request.headers.get("Sec-Ch-Ua-Platform", "")).replace('"', '')
+        protocol = str(request.headers.get("X-Forwarded-Proto", ""))
+        
         logger.debug(f"Token device fingerprint: {token_device}")
         logger.debug(f"Current device fingerprint: {device_fingerprint}")
-        logger.debug(f"User-Agent: {get_user_agent(request)}")
-        logger.debug(f"Client IP: {get_client_ip(request)}")
+        logger.debug(f"User-Agent: {user_agent}")
+        logger.debug(f"Client IP: {client_ip}")
+        logger.debug(f"Browser family: {browser_family}")
+        logger.debug(f"Accept-Language: {accept_language}")
+        logger.debug(f"Platform: {platform}")
+        logger.debug(f"Protocol: {protocol}")
         
         if not verify_device_fingerprint(payload, device_fingerprint):
+            # Enhanced error logging with all fingerprint components
+            fingerprint_components = [
+                browser_family,
+                client_ip, 
+                accept_language,
+                platform,
+                protocol
+            ]
+            fingerprint_data = "|".join(filter(None, fingerprint_components))
+            
             logger.error(f"Device verification failed - Token: {token_device}, Current: {device_fingerprint}")
+            logger.error(f"Fingerprint calculation details:")
+            logger.error(f"  - User-Agent: '{user_agent}'")
+            logger.error(f"  - Browser family: '{browser_family}'")
+            logger.error(f"  - Client IP: '{client_ip}'")
+            logger.error(f"  - Accept-Language: '{accept_language}'")
+            logger.error(f"  - Platform: '{platform}'")
+            logger.error(f"  - Protocol: '{protocol}'")
+            logger.error(f"  - Raw fingerprint data: '{fingerprint_data}'")
+            logger.error(f"  - X-User-Agent header: '{request.headers.get('X-User-Agent', 'Not present')}'")
+            logger.error(f"  - X-Client-IP header: '{request.headers.get('x-client-ip', 'Not present')}'")
+            logger.error(f"  - X-Real-IP header: '{request.headers.get('x-real-ip', 'Not present')}'")
+            logger.error(f"  - X-Forwarded-For header: '{request.headers.get('x-forwarded-for', 'Not present')}'")
+            
             raise AuthenticationError("Device verification failed")
         
         return payload
