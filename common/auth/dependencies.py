@@ -125,9 +125,6 @@ def create_device_fingerprint_from_request(request: Request) -> str:
         # Language is very stable for users
         request.headers.get("Accept-Language", "").split(",")[0].strip(),
         
-        # Platform is stable (Windows, macOS, Linux)
-        str(request.headers.get("Sec-Ch-Ua-Platform", "")).replace('"', ''),
-        
         # Protocol is stable
         str(request.headers.get("X-Forwarded-Proto", "")),
     ]
@@ -242,7 +239,6 @@ async def authenticate_request(request: Request, require_auth: bool = True) -> O
         # Extract all fingerprint components for detailed logging
         browser_family = _extract_browser_family(user_agent)
         accept_language = request.headers.get("Accept-Language", "").split(",")[0].strip()
-        platform = str(request.headers.get("Sec-Ch-Ua-Platform", "")).replace('"', '')
         protocol = str(request.headers.get("X-Forwarded-Proto", ""))
         
         logger.debug(f"Token device fingerprint: {token_device}")
@@ -251,7 +247,6 @@ async def authenticate_request(request: Request, require_auth: bool = True) -> O
         logger.debug(f"Client IP: {client_ip}")
         logger.debug(f"Browser family: {browser_family}")
         logger.debug(f"Accept-Language: {accept_language}")
-        logger.debug(f"Platform: {platform}")
         logger.debug(f"Protocol: {protocol}")
         
         if not verify_device_fingerprint(payload, device_fingerprint):
@@ -260,7 +255,6 @@ async def authenticate_request(request: Request, require_auth: bool = True) -> O
                 browser_family,
                 client_ip, 
                 accept_language,
-                platform,
                 protocol
             ]
             fingerprint_data = "|".join(filter(None, fingerprint_components))
@@ -271,7 +265,6 @@ async def authenticate_request(request: Request, require_auth: bool = True) -> O
             logger.error(f"  - Browser family: '{browser_family}'")
             logger.error(f"  - Client IP: '{client_ip}'")
             logger.error(f"  - Accept-Language: '{accept_language}'")
-            logger.error(f"  - Platform: '{platform}'")
             logger.error(f"  - Protocol: '{protocol}'")
             logger.error(f"  - Raw fingerprint data: '{fingerprint_data}'")
             logger.error(f"  - X-User-Agent header: '{request.headers.get('X-User-Agent', 'Not present')}'")
