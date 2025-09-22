@@ -134,7 +134,7 @@ class SiteDataCtGovTrials(Base):
     trial_id            = Column(String(100), ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
 
     from_user           = Column(Boolean, nullable=False, default=False)
-    recruitment_status  = Column(Enum(RecruitmentStatus, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=True)
+    recruitment_status  = Column(Enum(RecruitmentStatus, schema='sites'), nullable=True)
     is_visible          = Column(Boolean, nullable=False, default=True)
 
     tags                = Column(ARRAY(String), server_default='{}')
