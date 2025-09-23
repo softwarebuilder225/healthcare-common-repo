@@ -209,6 +209,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         headers_to_remove = [
             "server",           # Web server information (nginx, apache, etc.)
             "x-powered-by",     # Framework/language information (PHP, ASP.NET, etc.)
+            "x-fastapi-version", # FastAPI version disclosure
+            "x-uvicorn-version", # Uvicorn version disclosure
+            "x-python-version",  # Python version disclosure
             "x-aspnet-version", # ASP.NET version
             "x-aspnetmvc-version", # ASP.NET MVC version
             "x-generator",      # CMS/generator information
@@ -222,6 +225,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "x-runtime",        # Application runtime information
             "x-request-id",     # Internal request tracking (optional removal)
             "x-correlation-id", # Internal correlation tracking (optional removal)
+            "x-application-context", # Application context disclosure
+            "x-framework",      # Framework identification
+            "x-version",        # Version information
         ]
         
         # Remove information disclosure headers (case-insensitive)
@@ -308,17 +314,17 @@ class SecurityHeadersConfig:
                 "connect-src 'self'; "
                 "media-src 'self'; "
                 "object-src 'none'; "
-                "frame-ancestors 'none'; "
+                "frame-ancestors 'none'; "  # Critical for clickjacking prevention
                 "base-uri 'self'; "
                 "form-action 'self'; "
                 "upgrade-insecure-requests"
             ),
-            "referrer_policy": "no-referrer",
+            "referrer_policy": "no-referrer",  # Most restrictive for VAPT compliance
             "enable_coep": True,
             "enable_coop": True,
             "enable_corp": True,
-            "server_header": "Kitsa",  # Generic server name
-            "remove_server_info": True
+            "server_header": "Kitsa",  # Generic server name to prevent information disclosure
+            "remove_server_info": True  # Critical for removing X-Powered-By and similar headers
         }
     
     @staticmethod
@@ -387,34 +393,6 @@ def add_clear_site_data_header(response: Response, data_types: Optional[list] = 
     clear_data_value = ", ".join(f'"{data_type}"' for data_type in data_types)
     response.headers["Clear-Site-Data"] = clear_data_value
     return response
-
-
-def create_security_middleware(
-    app: ASGIApp,
-    environment: str = "prd",
-    custom_config: Optional[dict] = None
-) -> SecurityHeadersMiddleware:
-    """
-    Create security middleware with environment-specific configuration.
-    
-    Args:
-        app: FastAPI application
-        environment: Environment name (dev, stg, prd)
-        custom_config: Custom configuration to override defaults
-    
-    Returns:
-        Configured SecurityHeadersMiddleware instance
-    """
-    if environment == "dev":
-        config = SecurityHeadersConfig.get_development_config()
-    else:  # Both stg and prd use identical strict configuration
-        config = SecurityHeadersConfig.get_strict_config()
-    
-    # Override with custom config if provided
-    if custom_config:
-        config.update(custom_config)
-    
-    return SecurityHeadersMiddleware(app, **config)
 
 
 def create_security_middleware(
