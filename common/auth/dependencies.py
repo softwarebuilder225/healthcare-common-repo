@@ -114,19 +114,16 @@ def create_device_fingerprint_from_request(request: Request) -> str:
     """Create balanced device fingerprint - security vs convenience"""
     import hashlib
     
-    # BALANCED APPROACH: Mix of stable and moderately stable elements
+    # SIMPLIFIED APPROACH: Use only the most stable components
+    # Removed Accept-Language due to inconsistency across request paths
+    browser_family = _extract_browser_family(get_user_agent(request))
+    client_ip = get_client_ip(request)
+    protocol = str(request.headers.get("X-Forwarded-Proto", ""))
+    
     components = [
-        # Extract browser family only (stable across versions)
-        _extract_browser_family(get_user_agent(request)),
-        
-        # Use IP address but allow some flexibility via similarity matching
-        get_client_ip(request),
-        
-        # Language is very stable for users
-        request.headers.get("Accept-Language", "").split(",")[0].strip(),
-        
-        # Protocol is stable
-        str(request.headers.get("X-Forwarded-Proto", "")),
+        browser_family,
+        client_ip, 
+        protocol,
     ]
     
     # Create fingerprint from stable components only
