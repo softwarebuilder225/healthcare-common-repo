@@ -355,6 +355,7 @@ async def refresh_access_token(
                     .values(
                         access_jti=access_jti,
                         expires_at=access_expires,
+                        device_fingerprint=device_fingerprint,  # UPDATE device fingerprint on refresh
                         updated_at=now
                     )
                     .returning(TokenSession.access_jti, TokenSession.expires_at, TokenSession.user_id)
