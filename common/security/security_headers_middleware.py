@@ -347,7 +347,10 @@ class SecurityHeadersConfig:
     def get_development_config() -> dict:
         """Get development-friendly configuration."""
         return {
-            "enable_hsts": False,  # Don't enforce HSTS in development
+            "enable_hsts": False,  # Don't enforce HSTS in development (HTTP testing)
+            "hsts_max_age": 31536000,  # Still set reasonable max-age if HTTPS is used
+            "hsts_include_subdomains": True,
+            "hsts_preload": False,  # Don't preload in dev
             "csp_policy": (
                 "default-src 'self'; "
                 "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
@@ -365,7 +368,7 @@ class SecurityHeadersConfig:
             "enable_coop": False,
             "enable_corp": False,
             "server_header": "Kitsa-Dev",  # Distinguish dev environment
-            "remove_server_info": False  # Keep server info in dev for debugging
+            "remove_server_info": True  # Still remove server info even in dev for security
         }
 
 
