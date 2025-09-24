@@ -1,7 +1,6 @@
 from sqlalchemy import BigInteger, Boolean, Column, ForeignKey, Integer, String, Text, Date, DateTime, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
-
-from _common._common_code.pgvector.python.sqlalchemy.orm._orm_constructors import relationship
+from sqlalchemy.orm import relationship
 
 from common.sqlalchemy_models.base_class import Base
 
@@ -66,7 +65,7 @@ class KitsaFhirPatientAddress(Base):
 
     org_id          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
     ehr             = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     source_id       = Column(String, nullable=False)
     # Other columns
     period_start     = Column(DateTime(timezone=True))
@@ -93,7 +92,7 @@ class KitsaFhirCarePlan(Base):
 
     org_id          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
     ehr             = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     source_id       = Column(String, nullable=False)
 
     # Other columns
@@ -122,7 +121,7 @@ class KitsaFhirCondition(Base):
 
     org_id          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
     ehr             = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     source_id       = Column(String, nullable=False)
     
     # Other columns
@@ -153,7 +152,7 @@ class KitsaFhirDiagnosticReport(Base):
 
     org_id          = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     ehr             = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     source_id       = Column(String, nullable=False)
 
     # Other columns
@@ -185,7 +184,7 @@ class KitsaFhirDocumentReference(Base):
 
     org_id          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
     ehr             = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     source_id       = Column(String, nullable=False)
 
     # Other columns
@@ -221,7 +220,7 @@ class KitsaFhirMedication(Base):
 
     org_id          = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     ehr             = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     source_id       = Column(String, nullable=False)
 
     # Other columns
@@ -244,7 +243,7 @@ class KitsaFhirMedicationRequest(Base):
 
     org_id          = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     ehr             = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     source_id       = Column(String, nullable=False)
 
     # Other columns
@@ -275,7 +274,7 @@ class KitsaFhirMedicationAdministration(Base):
 
     org_id          = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
     ehr             = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     source_id       = Column(String, nullable=False)
 
     # Other columns
@@ -301,7 +300,7 @@ class KitsaFhirObservationVitalSign(Base):
 
     org_id          = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     ehr             = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     source_id       = Column(String, nullable=False)
 
     # Other columns
@@ -336,7 +335,7 @@ class KitsaFhirObservationLabResult(Base):
 
     org_id          = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     ehr             = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     source_id       = Column(String, nullable=False)
 
     # Other columns
@@ -371,7 +370,7 @@ class KitsaFhirPatientNotes(Base):
 
     org_id                      = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     ehr                         = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     internal_id                 = Column(Integer, nullable=False)
     source_id                   = Column(String)
 
@@ -396,7 +395,7 @@ class KitsaFhirPatientProcedure(Base):
 
     org_id          = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     ehr             = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     source_id       = Column(String, nullable=False)
 
     # Procedure-specific columns
@@ -424,7 +423,7 @@ class KitsaFhirAllergyIntolerance(Base):
 
     org_id          = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     ehr             = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     source_id       = Column(String, nullable=False)
 
     # Other columns
