@@ -10,13 +10,12 @@ from common.sqlalchemy_models.base_class import Base
 
 class MyVolunteers(Base):
     __tablename__ = 'my_volunteers'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', name='uq_my_volunteers_org_id_volunteer_id'), {'schema': 'patschema'})
+    __table_args__ = (UniqueConstraint('org_id', 'source_id', name='uq_my_volunteers_org_id_source_id'), {'schema': 'patschema'})
 
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
-    volunteer_id                = Column(Integer, nullable=False)
     ehr                         = Column(String)
 
     # Derived from fhir.fhir_patient
