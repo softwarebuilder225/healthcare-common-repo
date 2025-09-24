@@ -272,7 +272,7 @@ class KitsaFhirMedicationAdministration(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id          = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
+    org_id          = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     ehr             = Column(String, nullable=False)
     fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
     source_id       = Column(String, nullable=False)
