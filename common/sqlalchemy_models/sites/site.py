@@ -16,6 +16,7 @@ from common.sqlalchemy_models.user.org                      import Organization
 from common.sqlalchemy_models.sites.metrics                 import SiteStatistics
 from common.sqlalchemy_models.sites.helpers                 import SiteConditions, SiteSponsors, FeaturedSite
 from common.sqlalchemy_models.sites.site_data               import SiteDataPublicSource, SiteDataGoogleMaps, SiteDataCtGovTrials
+from common.sqlalchemy_models.site_finder.my_site_finder    import MySiteFinderSites, SiteAgentResults
 
 
 class KitsaSite(Base):
@@ -68,6 +69,10 @@ class KitsaSite(Base):
     ctgov_data              = relationship("SiteDataCtGovTrials", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
     answer_registry_data    = relationship("SiteDataAnswerRegistry", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
     
+    # Relationships with Site Finders
+    site_finder_sites       = relationship("MySiteFinderSites", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    site_agent_result       = relationship("SiteAgentResults", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+
     @classmethod
     def generate_kitsa_id(cls):
         """Generate a unique KitsaID for a new site"""
