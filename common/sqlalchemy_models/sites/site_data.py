@@ -99,6 +99,7 @@ class SiteDataAnswerRegistry(Base):
     value_ctgov       = Column(JSONB, default={})  # Store raw JSON from CT.gov
     value_google      = Column(JSONB, default={})  # Store raw JSON from Google
     value_public      = Column(JSONB, default={})  # Store raw JSON from public
+    value_ai          = Column(JSONB, default={})  # Store raw JSON from CT.gov
     value_override    = Column(JSONB, default={})  # Override values for any source
 
     source_id_ctgov   = Column(Integer)  
