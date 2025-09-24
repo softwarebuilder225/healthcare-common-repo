@@ -1,7 +1,6 @@
 from sqlalchemy import ARRAY, BigInteger, Boolean, Column, Float, ForeignKey, Integer, String, Text, Date, DateTime, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
-
-from _common._common_code.pgvector.python.sqlalchemy.orm._orm_constructors import relationship
+from sqlalchemy.orm import relationship
 
 from common.sqlalchemy_models.base_class import Base
 
@@ -52,7 +51,7 @@ class MyVolunteers(Base):
     additional_info             = Column(JSONB, server_default='{}')
 
     # Relationships
-    addresses = relationship("KitsaFhirPatientAddress", back_populates="volunteer")
+    addresses = relationship("MyVolunteersAddress", back_populates="volunteer")
     care_plans = relationship("MyVolunteersCarePlan", back_populates="volunteer")
     conditions = relationship("MyVolunteersConditions", back_populates="volunteer")
     diagnostic_reports = relationship("MyVolunteersDiagnosticReport", back_populates="volunteer")
@@ -64,6 +63,11 @@ class MyVolunteers(Base):
     procedures = relationship("MyVolunteersProcedures", back_populates="volunteer")
     medical_history = relationship("MyVolunteersMedicalHistory", back_populates="volunteer")
     allergy_intolerances = relationship("MyVolunteersAllergyIntolerance", back_populates="volunteer")
+    data_stores = relationship("MyVolunteersDataStore", back_populates="volunteer")
+    activities = relationship("MyVolunteersActivity", back_populates="volunteer") 
+    enrollment_statuses = relationship("EnrollmentStatus", back_populates="volunteer")
+    # queries = relationship("MyVolunteersQueries", back_populates="volunteer")
+    documents = relationship("MyVolunteersDocuments", back_populates="volunteer")
 
 
 
@@ -616,8 +620,8 @@ class MyVolunteersQueries(Base):
     tags                        = Column(ARRAY(String), server_default='{}')
     additional_info             = Column(JSONB, server_default='{}')
 
-        # Relationships
-    volunteer               = relationship("MyVolunteers", back_populates="queries")
+    # Relationships
+    # volunteer               = relationship("MyVolunteers", back_populates="queries")
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
