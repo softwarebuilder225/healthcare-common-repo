@@ -62,6 +62,7 @@ class KitsaOperationsPipelineDefinition(Base):
     id                  = Column(BigInteger , primary_key=True, autoincrement=True)
     pipeline_id         = Column(String     , nullable=False)  # Groups all stages of the same pipeline
     pipeline_name       = Column(String     , nullable=False)
+    ecs_params          = Column(String     , nullable=False)
 
     resource_config     = Column(JSONB      , nullable=False, server_default='{}')
 
