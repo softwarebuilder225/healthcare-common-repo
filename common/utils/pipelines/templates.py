@@ -35,7 +35,7 @@ def get_pipeline_templates():
                 }
             ],
             "parameters": [],
-            "ssm_parameter": f"/{project_name}/{stage}/aact/pipeline/tasks"
+            "ecs_params": f"/{project_name}/{stage}/aact/pipeline/tasks"
         },
         {
             "pipeline_id": "ehr_etl_pipeline",
@@ -115,6 +115,6 @@ def get_pipeline_templates():
                     "default": "crpauraderm"
                 }
             ],
-            "ssm_parameter": f"/{project_name}/{stage}/ehr/etl/pipeline/tasks"
+            "ecs_params": f"/{project_name}/{stage}/ehr/etl/pipeline/tasks"
         }
     ]
