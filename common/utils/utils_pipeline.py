@@ -53,6 +53,9 @@ class PipeLineBase:
     run_id          : int
     run_detail_id   : int
 
+    __datastore_bucket_name: str = None
+    __ehr_data_bucket_name: str = None
+
     def __init__(self, event: Dict[str, Any], run_id: int, run_detail_id: int):
         """Initialize the pipeline base with session and event details.
         Args:
@@ -79,6 +82,22 @@ class PipeLineBase:
         self.run_id         = run_id
         self.run_detail_id  = run_detail_id
         self.dry_run        = self.event.get('dry_run', False)
+
+    @property
+    def data_store_bucket(self) -> str:
+        if not self.__datastore_bucket_name:
+            settings = get_settings()
+            self.__datastore_bucket_name = settings.DATASTORE_BUCKET
+
+        return self.__datastore_bucket_name
+    
+    @property
+    def ehr_data_bucket(self) -> str:
+        if not self.__ehr_data_bucket_name:
+            settings = get_settings()
+            self.__ehr_data_bucket_name = settings.EHR_DATA_BUCKET
+
+        return self.__ehr_data_bucket_name
 
     async def validate(self, session: AsyncSession) -> bool:
         """This method validates the pipeline name and stage name based inside the database.
