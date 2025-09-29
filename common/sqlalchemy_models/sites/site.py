@@ -148,6 +148,7 @@ class SiteMedia(Base):
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     site_id             = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     media_type          = Column(Enum(MediaType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False)
+    media_order         = Column(Integer)
     title               = Column(String(255))
     description         = Column(Text)
     url                 = Column(String(512), nullable=False)
