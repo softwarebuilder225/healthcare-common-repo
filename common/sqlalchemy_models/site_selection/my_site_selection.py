@@ -28,7 +28,7 @@ class MySiteSelection(Base):
     # Relationships
     site_trial_info             = relationship("SiteSelectionTrialInfo", back_populates="site_selections", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
     site_selection_sites        = relationship("MySiteSelectionSites", back_populates="site_selections", cascade="all, delete-orphan", passive_deletes=True)
-    site_agent_result           = relationship("SiteAgentResults", back_populates="site_selections", cascade="all, delete-orphan", passive_deletes=True)
+    # site_agent_result           = relationship("SiteAgentResults", back_populates="site_selections", cascade="all, delete-orphan", passive_deletes=True)
     team_members                = relationship("SiteSelectionTeamMember", back_populates="site_selection", cascade="all, delete-orphan", passive_deletes=True)
     
     @classmethod
@@ -107,22 +107,22 @@ class MySiteSelectionSites(Base):
     site_selection_activities   = relationship("SiteSelectionActivity", back_populates="site_selection_site", cascade="all, delete-orphan", passive_deletes=True)
 
 
-class SiteAgentResults(Base):
-    __tablename__ = "site_agent_results"
-    __table_args__ = (
-        UniqueConstraint("site_selection_id", "conversation_id", "site_id", name='uq_site_agent_results'),
-        {'schema': 'site_selection'}
-    )
+# class SiteAgentResults(Base):
+#     __tablename__ = "site_agent_results"
+#     __table_args__ = (
+#         UniqueConstraint("site_selection_id", "conversation_id", "site_id", name='uq_site_agent_results'),
+#         {'schema': 'site_selection'}
+#     )
 
-    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_selection_id           = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=False)
-    conversation_id             = Column(BigInteger, ForeignKey("protocol.conversations.id", ondelete="CASCADE"), nullable=False)
-    site_id                     = Column(BigInteger, ForeignKey('sites.sites.id', ondelete="CASCADE"), nullable=False)
+#     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
+#     site_selection_id           = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=False)
+#     conversation_id             = Column(BigInteger, ForeignKey("protocol.conversations.id", ondelete="CASCADE"), nullable=False)
+#     site_id                     = Column(BigInteger, ForeignKey('sites.sites.id', ondelete="CASCADE"), nullable=False)
 
-    # Relationships
-    site_selections             = relationship("MySiteSelection", back_populates="site_agent_result", passive_deletes=True)
-    conversation                = relationship("Conversation", back_populates="site_agent_result", passive_deletes=True)
-    site                        = relationship("KitsaSite", back_populates="site_agent_result", passive_deletes=True)
+#     # Relationships
+#     site_selections             = relationship("MySiteSelection", back_populates="site_agent_result", passive_deletes=True)
+#     conversation                = relationship("Conversation", back_populates="site_agent_result", passive_deletes=True)
+#     site                        = relationship("KitsaSite", back_populates="site_agent_result", passive_deletes=True)
 
 
 # Models for Site Feasibility Activities and Documents

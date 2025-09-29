@@ -41,9 +41,6 @@ class Conversation(Base):
     summaries = relationship("ConversationSummary", back_populates="conversation", foreign_keys="ConversationSummary.conversation_id", cascade="all, delete-orphan", passive_deletes=True)
     last_summary = relationship("ConversationSummary", foreign_keys=[last_summary_message_id], passive_deletes=True)
 
-    # Relationships with Site Selection
-    site_agent_result       = relationship("SiteAgentResults", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
-
     @property
     def section_id(self) -> int:
         """Get section_id from the agent relationship"""
