@@ -70,7 +70,6 @@ class KitsaSite(Base):
     
     # Relationships with Site Selection
     site_selection_sites    = relationship("MySiteSelectionSites", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
-    site_agent_result       = relationship("SiteAgentResults", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
 
     @classmethod
     def generate_kitsa_id(cls):
