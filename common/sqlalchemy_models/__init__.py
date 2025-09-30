@@ -8,6 +8,7 @@ from .base_class import Base
 # Independent models first
 from .user import *
 from .sites import *
+from .site_selection import *  # Import site_selection after sites to handle circular dependencies
 from .manage import *  # This should come after sites since it depends on KitsaSite
 from .apps import *  # Import apps models after user to allow Organization -> OrgAppAccess relationship
 
