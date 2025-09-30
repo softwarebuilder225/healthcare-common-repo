@@ -14,8 +14,8 @@ class TaskDefinitionInfo:
     """Container for ECS task definition information"""
     task_definition_arn: str
     container_name: str
-    cpu: str
-    memory: str
+    max_cpu: str
+    max_memory: str
 
 
 @dataclass
@@ -90,7 +90,13 @@ class ECSFargateHelper:
 
                 return FargateClusterInfo(
                     name=task_info['cluster_name'],
-                    tasks={key: TaskDefinitionInfo(*value) for key, value in task_info.items() if key != 'cluster_name'}
+                    tasks={
+                        value['task_name']: TaskDefinitionInfo(
+                            task_definition_arn=value['task_definition_arn'],
+                            container_name=value['container_name'],
+                            max_cpu=value['max_cpu'],
+                            max_memory=value['max_memory']
+                        ) for value in task_info['tasks']}
                 )
             except (json.JSONDecodeError, IndexError, TypeError) as e:
                 raise ValueError(f"Failed to parse task info from parameter store: {str(e)}")
