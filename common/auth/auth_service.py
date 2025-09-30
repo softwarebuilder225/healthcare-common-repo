@@ -426,7 +426,7 @@ async def get_user_active_org_data(db: AsyncSession, user_id: int) -> Dict[str, 
         user_id: User ID
         
     Returns:
-        Dictionary with active_org_id, role, and org_type (or None values if no active org)
+        Dictionary with active_org_id, role, org_type, and apps (or None values if no active org)
     """
     try:
         # Query for active organization membership with organization and role info
@@ -443,17 +443,31 @@ async def get_user_active_org_data(db: AsyncSession, user_id: int) -> Dict[str, 
         
         if org_data:
             organization, role = org_data
+            
+            # Get apps that the organization has access to
+            from common.sqlalchemy_models.apps.app import AppList, OrgAppAccess
+            apps_query = select(AppList.app_uq_name_id).join(OrgAppAccess).where(
+                OrgAppAccess.org_id == organization.id,
+                OrgAppAccess.is_active == True,
+                AppList.is_active == True
+            )
+            
+            apps_result = await db.execute(apps_query)
+            app_ids = [row[0] for row in apps_result.fetchall()]
+            
             return {
                 "active_org_id": organization.id,
                 "role": role.value,  # Convert enum to string for JWT
-                "org_type": organization.org_type.value  # Convert enum to string for JWT
+                "org_type": organization.org_type.value,  # Convert enum to string for JWT
+                "apps": app_ids
             }
         else:
             # User has no active organization - this is perfectly normal
             return {
                 "active_org_id": None,
                 "role": None,
-                "org_type": None
+                "org_type": None,
+                "apps": []
             }
             
     except Exception as e:
@@ -461,5 +475,6 @@ async def get_user_active_org_data(db: AsyncSession, user_id: int) -> Dict[str, 
         return {
             "active_org_id": None,
             "role": None,
-            "org_type": None
+            "org_type": None,
+            "apps": []
         }
