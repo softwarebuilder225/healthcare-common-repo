@@ -68,6 +68,9 @@ class KitsaSite(Base):
     ctgov_data              = relationship("SiteDataCtGovTrials", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
     answer_registry_data    = relationship("SiteDataAnswerRegistry", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
     
+    # Relationships with Site Selection
+    site_selection_sites    = relationship("MySiteSelectionSites", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+
     @classmethod
     def generate_kitsa_id(cls):
         """Generate a unique KitsaID for a new site"""
