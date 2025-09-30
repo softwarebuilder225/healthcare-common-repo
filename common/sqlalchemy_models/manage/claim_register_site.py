@@ -6,8 +6,8 @@ import enum
 
 from common.sqlalchemy_models.base_class import Base
 
-
-from common.sqlalchemy_models.sites.site import KitsaSite
+# Avoid circular import by using string-based relationships
+# from common.sqlalchemy_models.sites.site import KitsaSite
 
 
 class RequestSiteStatus(enum.Enum):
