@@ -2,6 +2,7 @@ import os
 import logging
 import traceback
 
+from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Tuple, List
 
@@ -12,7 +13,7 @@ from sqlalchemy.orm import selectinload
 from common.utils.config_settings import get_settings
 from common.utils.utils_email import send_email
 from common.sqlalchemy_models.operations.pipelines import (
-    PipelineRunStatus, PipelineStageStatus,
+    PipelineRunStatus, PipelineStageStatus, KitsaPipelineParameter,
     KitsaOperationsPipelineDefinition, KitsaOperationsPipelineStageDefinition, KitsaOperationsPipelineRun, KitsaOperationsPipelineRunDetail
 )
 
@@ -48,7 +49,7 @@ class PipeLineBase:
     is_local        : bool
 
     event           : Dict[str, Any]
-    payload         : Dict[str, Any]
+    payload         : Dict[str, Dict[str, Any]]
 
     run_id          : int
     run_detail_id   : int
@@ -108,6 +109,20 @@ class PipeLineBase:
         ).first()
         result = await session.execute(stmt)
         return result.scalar() is not None
+
+    def get_parameter(self, key: str, default: Any = None, required: bool = False) -> Any:
+        common_param = self.payload.get('common', {})
+        stage_param = self.payload.get(self.stage_name, {})
+        value = stage_param.get(key) or common_param.get(key)
+
+        if required:
+            if value is None:
+                if default is None:
+                    raise Exception(f'Parameter {key} is required.')
+                else:
+                    return default
+
+        return value or default
 
     async def process(self, session: AsyncSession) -> Dict[str, int]:
         """This method should return the result details being shown in frontend.
@@ -205,6 +220,7 @@ class PipeLineBase:
         stmt = (
             select(KitsaOperationsPipelineDefinition)
             .options(selectinload(KitsaOperationsPipelineDefinition.stage_definitions))
+            .options(selectinload(KitsaOperationsPipelineDefinition.parameters).selectinload(KitsaPipelineParameter.associations))
             .where(KitsaOperationsPipelineDefinition.pipeline_id == pipeline_id)
         )
         result = await session.execute(stmt)
@@ -226,8 +242,6 @@ class PipeLineBase:
             logger.error(f"Pipeline definition for {pipeline_id} not found.")
             return None, None
 
-        payload = event.get('payload', {})
-
         stage_definitions: List[KitsaOperationsPipelineStageDefinition] = pipeline_definition.stage_definitions
 
         if 'all' in operations:
@@ -244,12 +258,18 @@ class PipeLineBase:
             else:
                 stage_definitions = [stage for stage in stage_definitions if stage.stage_id in operations]
 
-                # NOTE: Order stage_definitions by operations
-                stage_definitions.sort(key=lambda x: operations.index(x.stage_id))
-
         pipeline_run_details = []
 
         if pipeline_run_id is None:
+            run_payload = defaultdict(dict)
+
+            for parameter in pipeline_definition.parameters:
+                if parameter.associations:
+                    for association in parameter.associations:
+                        run_payload[association.stage.stage_id][parameter.name] = parameter.default
+                else:
+                    run_payload['common'][parameter.name] = parameter.default
+
             # Create a new pipeline run entry
             pipeline_run = KitsaOperationsPipelineRun(
                 pipeline_id=pipeline_id,
@@ -257,7 +277,9 @@ class PipeLineBase:
                 status=PipelineRunStatus.INITIATED.value,
                 notify_on_failure=True,
                 notify_on_success=True,
-                run_config=payload,
+                run_config={
+                    'payload': run_payload
+                },
                 run_count=0,
                 started_at=datetime.now(timezone.utc)
             )
@@ -273,7 +295,7 @@ class PipeLineBase:
                     pipeline_stage_name=stage.stage_name,
                     stage_status=PipelineStageStatus.PENDING.value,
                     stage_order=stage.display_order,
-                    stage_run_config=payload.get(stage.stage_id, {}),
+                    stage_run_config=run_payload.get('common', {}).copy().update(run_payload.get(stage.stage_id, {})),
                     run_count=0,
                     started_at=datetime.now(timezone.utc)
                 )
@@ -292,6 +314,7 @@ class PipeLineBase:
                 logger.error(f"Pipeline run with ID {pipeline_run_id} not found.")
                 return None, None
 
+            run_payload = pipeline_run.run_config.get('payload', {})
             existing_run_details = await session.execute(
                 select(KitsaOperationsPipelineRunDetail)
                 .where(KitsaOperationsPipelineRunDetail.run_id == pipeline_run.id)
@@ -309,7 +332,7 @@ class PipeLineBase:
                         pipeline_stage_name=stage.stage_name,
                         stage_status=PipelineStageStatus.PENDING.value,
                         stage_order=order,
-                        stage_run_config=payload.get(stage.stage_id, {}),
+                        stage_run_config=run_payload.get('common', {}).copy().update(run_payload.get(stage.stage_id, {})),
                         run_count=0,
                         started_at=datetime.now(timezone.utc),
                         updated_at=datetime.now(timezone.utc)
@@ -321,8 +344,8 @@ class PipeLineBase:
                     # Update existing run details if they are already present
                     stage_run_detail = existing_run_details_dictionary.get(stage.stage_id)
                     stage_run_detail.stage_status = PipelineStageStatus.PENDING.value
-                    stage_run_detail.stage_run_config = payload.get(stage.stage_id, {})
-                    stage_run_detail.stage_order = order
+                    stage_run_detail.stage_run_config = run_payload.get('common', {}).copy().update(run_payload.get(stage.stage_id, {}))
+                    # stage_run_detail.stage_order = order
                     stage_run_detail.updated_at = datetime.now(timezone.utc)
 
                     pipeline_run_details.append(stage_run_detail)
