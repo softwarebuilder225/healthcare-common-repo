@@ -26,6 +26,7 @@ from .approval import (
     WorkflowStageInstance,
     SectionContentVersion,
     SectionContentComment,
+    SectionCommentAnchor,
     SectionEventLog
 )
 
@@ -35,6 +36,7 @@ from .knowledge_base import (
     ResearchQuery,
     KnowledgeBaseAgentResults,
     KnowledgeBaseAgentSummaries,
+    KnowledgeBaseContent,
     KnowledgeBaseEmbeddings
 )
 
@@ -58,12 +60,12 @@ __all__ = [
     
     # Approval models
     'WorkflowDefinition', 'WorkflowStage', 'WorkflowStageInstance',
-    'SectionContentVersion', 'SectionContentComment', 'SectionEventLog',
-    
+    'SectionContentVersion', 'SectionContentComment', 'SectionCommentAnchor', 'SectionEventLog',
+
     # Knowledge base models
     'KnowledgeBase', 'ResearchQuery', 'KnowledgeBaseAgentResults',
-    'KnowledgeBaseAgentSummaries', 'KnowledgeBaseEmbeddings',
-    
+    'KnowledgeBaseAgentSummaries', 'KnowledgeBaseContent', 'KnowledgeBaseEmbeddings',
+
     # Generate models
     'DocumentTemplate', 'GeneratedDocument'
 ]

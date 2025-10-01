@@ -103,12 +103,13 @@ class SectionContentVersion(Base):
     
     # Content locking
     is_locked               = Column(Boolean, default=False)
-    locked_by               = Column(BigInteger)
-    
+    locked_by               = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=True)
+
     # Relationships
     section                 = relationship("SectionList", back_populates="content_versions", passive_deletes=True)
     comment_anchors         = relationship("SectionCommentAnchor", back_populates="content_version", cascade="all, delete-orphan", passive_deletes=True)
-    
+    user                    = relationship("User", back_populates="locked_contents", passive_deletes=True)
+
 
 # Comments and Feedback System
 class SectionContentComment(Base):
@@ -126,7 +127,7 @@ class SectionContentComment(Base):
     
     # Comment content
     comment_type            = Column(Enum(CommentType, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
-    commenter_id            = Column(BigInteger, nullable=False)
+    commenter_id            = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=False)
     comment_text            = Column(Text, nullable=False)
     
     # Threading and ordering
@@ -136,17 +137,17 @@ class SectionContentComment(Base):
     # Status and resolution
     is_resolved             = Column(Boolean, default=False)
     resolution_note         = Column(Text)
-    resolved_by             = Column(BigInteger)
+    resolved_by             = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=True)
     resolved_at             = Column(DateTime(timezone=True))
-    
+
     # Simple engagement metrics
     is_edited               = Column(Boolean, default=False)
-    edited_by               = Column(BigInteger)
+    edited_by               = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=True)
     edited_at               = Column(DateTime(timezone=True))
     
     # Soft delete (recommended for comments)
     is_deleted              = Column(Boolean, default=False)
-    deleted_by              = Column(BigInteger)
+    deleted_by              = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=True)
     deleted_at              = Column(DateTime(timezone=True))
     
     # Metadata for future extensibility
@@ -156,6 +157,10 @@ class SectionContentComment(Base):
     parent_comment          = relationship("SectionContentComment", remote_side=[id], foreign_keys=[parent_comment_id], backref="child_comments", passive_deletes=True)
     root_comment            = relationship("SectionContentComment", remote_side=[id], foreign_keys=[root_comment_id], passive_deletes=True)
     anchors                 = relationship("SectionCommentAnchor", back_populates="comment", cascade="all, delete-orphan", passive_deletes=True)
+    commenter               = relationship("User", foreign_keys=[commenter_id], backref="comments_made", passive_deletes=True)
+    resolved_user           = relationship("User", foreign_keys=[resolved_by], backref="comments_resolved", passive_deletes=True)
+    edited_user             = relationship("User", foreign_keys=[edited_by], backref="comments_edited", passive_deletes=True)
+    deleted_user            = relationship("User", foreign_keys=[deleted_by], backref="comments_deleted", passive_deletes=True)
 
 
 class SectionCommentAnchor(Base):
@@ -201,7 +206,7 @@ class SectionEventLog(Base):
     
     # Action details
     action                      = Column(String(200), nullable=False)
-    user_id                     = Column(BigInteger, nullable=False)
+    user_id                     = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=False)
 
     # State changes
     from_stage_id               = Column(BigInteger, ForeignKey('protocol.workflow_stages.id'))
@@ -218,3 +223,4 @@ class SectionEventLog(Base):
     content_version             = relationship("SectionContentVersion", passive_deletes=True)
     from_stage                  = relationship("WorkflowStage", foreign_keys=[from_stage_id], passive_deletes=True)
     to_stage                    = relationship("WorkflowStage", foreign_keys=[to_stage_id], passive_deletes=True)
+    user                        = relationship("User", back_populates="section_event_logs", passive_deletes=True)
