@@ -20,7 +20,7 @@ class Conversation(Base):
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
     agent_id                    = Column(BigInteger, ForeignKey("protocol.section_agent_relation.id", ondelete="CASCADE"), nullable=True)
-    user_id                     = Column(BigInteger, nullable=False)
+    user_id                     = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False)
 
     title                       = Column(String(255))
     status                      = Column(Enum(ConversationStatus, values_callable=lambda x: [e.value for e in x], schema="protocol"), default='active')
@@ -40,6 +40,7 @@ class Conversation(Base):
     agent_states = relationship("AgentState", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
     summaries = relationship("ConversationSummary", back_populates="conversation", foreign_keys="ConversationSummary.conversation_id", cascade="all, delete-orphan", passive_deletes=True)
     last_summary = relationship("ConversationSummary", foreign_keys=[last_summary_message_id], passive_deletes=True)
+    user = relationship("User", back_populates="conversations", passive_deletes=True)
 
     @property
     def section_id(self) -> int:

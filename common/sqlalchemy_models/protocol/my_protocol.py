@@ -137,7 +137,7 @@ class ProtocolTeamMember(Base):
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id         = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
-    user_id             = Column(BigInteger, nullable=False)
+    user_id             = Column(BigInteger, ForeignKey('users.users.id', ondelete="CASCADE"), nullable=False)
     role                = Column(String(100), nullable=False)
     # Permissions
     can_edit            = Column(Boolean, nullable=False, default=False)
@@ -145,3 +145,4 @@ class ProtocolTeamMember(Base):
 
     # Relationships
     protocol = relationship("MyProtocol", back_populates="team_members", passive_deletes=True)
+    user = relationship("User", back_populates="protocol_team_members", passive_deletes=True)
