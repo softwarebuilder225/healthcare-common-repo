@@ -62,12 +62,12 @@ class SiteDataQuestionRegistry(Base):
     subcategory      = Column(String(100))                                # e.g., 'Facility Type', 'Address Details'  
     
     # Attribute characteristics
-    form_field_type     = Column(Enum(QuestionFormFieldType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False)
-    answer_data_type    = Column(Enum(QuestionDataType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False)
+    form_field_type     = Column(Enum(QuestionFormFieldType, values_callable=lambda x: [e.value for e in x], schema='sites'))
+    answer_data_type    = Column(Enum(QuestionDataType, values_callable=lambda x: [e.value for e in x], schema='sites'))
 
     is_required       = Column(Boolean, nullable=False, default=False)  # Is this question mandatory?
     default_value     = Column(JSONB, nullable=False, default={})
-    allow_multiple    = Column(Boolean, nullable=False, default=False)
+    allow_multiple    = Column(Boolean)
     allowed_values    = Column(JSONB, nullable=False, default={})
     
     # System metadata
@@ -75,7 +75,7 @@ class SiteDataQuestionRegistry(Base):
     
     # Relationships
     question_group   = relationship("SiteDataQuestionGroups", back_populates="questions")
-    answer_data      = relationship("SiteDataAnswerRegistry", back_populates="questions", cascade="all, delete-orphan", passive_deletes=True)
+    answer_data      = relationship("SiteDataAnswerRegistry", back_populates="questions")
 
 
 class SiteDataAnswerRegistry(Base): 
@@ -93,7 +93,7 @@ class SiteDataAnswerRegistry(Base):
     
     # Core relationships
     site_id           = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
-    question_id       = Column(BigInteger, ForeignKey('sites.site_data_question_registry.id', ondelete='CASCADE'), nullable=False)
+    question_id       = Column(BigInteger, ForeignKey('sites.site_data_question_registry.id', ondelete='RESTRICT'), nullable=False)
     
     # Source information
     value_ctgov       = Column(JSONB, default={})  # Store raw JSON from CT.gov
