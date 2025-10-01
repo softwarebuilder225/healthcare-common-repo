@@ -115,6 +115,6 @@ def get_pipeline_templates():
                     "default": "crpauraderm"
                 }
             ],
-            "ecs_params": f"/{project_name}/{stage}/ehr/etl/pipeline/tasks"
+            "ecs_params": f"/{project_name}/{stage}/ehr/pipeline/tasks"
         }
     ]
