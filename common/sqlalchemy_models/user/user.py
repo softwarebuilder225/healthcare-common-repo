@@ -47,6 +47,16 @@ class User(Base):
     token_sessions          = relationship("TokenSession"       , back_populates="user", cascade="all, delete-orphan")
     security_events         = relationship("SecurityEvent"      , back_populates="user", cascade="all, delete-orphan")
 
+    # Relationships with Protocol
+    protocol_team_members        = relationship("ProtocolTeamMember", back_populates="user", cascade="all, delete-orphan")
+    conversations                = relationship("Conversation", back_populates="user", cascade="all, delete-orphan")
+    section_event_logs           = relationship("SectionEventLog", back_populates="user")
+    locked_contents              = relationship("SectionContentVersion", back_populates="user")
+    
+    # Relationships with Site Selection
+    site_selection_team_members  = relationship("SiteSelectionTeamMember", back_populates="user", cascade="all, delete-orphan")
+    
+
 #  Account model (for OAuth providers)
 class Account(Base):
     __tablename__ = "accounts"

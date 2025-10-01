@@ -75,7 +75,7 @@ class SiteSelectionTeamMember(Base):
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     site_selection_id   = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=False)
-    user_id             = Column(BigInteger, nullable=False)
+    user_id             = Column(BigInteger, ForeignKey('users.users.id', ondelete="CASCADE"), nullable=False)
     role                = Column(String(100), nullable=False)
     
     # Permissions
@@ -84,6 +84,7 @@ class SiteSelectionTeamMember(Base):
 
     # Relationships
     site_selection      = relationship("MySiteSelection", back_populates="team_members", passive_deletes=True)
+    user                = relationship("User", back_populates="site_selection_team_members", passive_deletes=True)
 
 
 class MySiteSelectionSites(Base):
