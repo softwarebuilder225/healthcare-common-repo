@@ -70,6 +70,8 @@ class SiteFilterProcessor:
                 UserSavedSite.updated_at.label('saved_updated_at'),
                 KitsaSite.id,
                 KitsaSite.profile_id,
+                KitsaSite.is_parent,
+                KitsaSite.updated_at,
                 KitsaSiteNameLocation.id.label('location_id'),
                 KitsaSiteNameLocation.name,
                 KitsaSiteNameLocation.address,
@@ -103,6 +105,8 @@ class SiteFilterProcessor:
             base_fields = [
                 KitsaSite.id,
                 KitsaSite.profile_id,
+                KitsaSite.is_parent,
+                KitsaSite.updated_at,
                 KitsaSiteNameLocation.id.label('location_id'),
                 KitsaSiteNameLocation.name,
                 KitsaSiteNameLocation.address,
@@ -403,8 +407,18 @@ class SiteFilterProcessor:
         offset = page * limit
         return query.offset(offset).limit(limit)
     
-    async def apply_sorting(self, query, sort_by: str = None, sort_dir: str = "asc", for_saved_sites: bool = False):
-        """Apply sorting to query"""
+    async def apply_sorting(self, query, sort_by: str = None, sort_dir: str = "asc", for_saved_sites: bool = False, for_map: bool = False):
+        """Apply sorting to query with different logic for map vs list views"""
+        
+        # Special sorting for map results: is_parent DESC, updated_at DESC, name ASC
+        if for_map:
+            return query.order_by(
+                KitsaSite.is_parent.desc().nulls_last(),
+                KitsaSite.updated_at.desc().nulls_last(),
+                KitsaSiteNameLocation.name.asc()
+            )
+        
+        # Regular list sorting logic (unchanged)
         if not sort_by:
             # Default sort by name
             return query.order_by(KitsaSiteNameLocation.name)
@@ -420,13 +434,15 @@ class SiteFilterProcessor:
             "total_trials_count": SiteStatistics.total_trials_count,
             "unique_sponsors_count": SiteStatistics.unique_sponsors_count,
             "unique_conditions_count": SiteStatistics.unique_conditions_count,
+            "is_parent": KitsaSite.is_parent,
+            "updated_at": KitsaSite.updated_at,
         }
         
         # Add saved site specific sort fields
         if for_saved_sites:
             sort_fields.update({
                 "saved_at": UserSavedSite.created_at,
-                "updated_at": UserSavedSite.updated_at,
+                "saved_updated_at": UserSavedSite.updated_at,
             })
         
         # Get sort field or default to name
@@ -446,7 +462,8 @@ class SiteFilterProcessor:
                          limit: Optional[int] = None,
                          sort_by: Optional[str] = None,
                          sort_dir: Optional[str] = "asc",
-                         for_saved_sites: bool = False) -> List:
+                         for_saved_sites: bool = False,
+                         for_map: bool = False) -> List:
         """
         Main entry point for querying sites with filtering, pagination and sorting
         
@@ -459,6 +476,7 @@ class SiteFilterProcessor:
             sort_by: Field to sort by
             sort_dir: Sort direction (asc/desc)
             for_saved_sites: Whether this is for saved sites query
+            for_map: Whether this is for map results (uses special sorting)
             
         Returns:
             List of site objects
@@ -479,7 +497,7 @@ class SiteFilterProcessor:
             query = await self.apply_saved_site_filters(query, processed_filters)
         
         # Apply sorting
-        query = await self.apply_sorting(query, sort_by, sort_dir, for_saved_sites=for_saved_sites)
+        query = await self.apply_sorting(query, sort_by, sort_dir, for_saved_sites=for_saved_sites, for_map=for_map)
         
         # Apply pagination if requested
         if page is not None and limit:
