@@ -69,6 +69,7 @@ class KitsaOperationsPipelineDefinition(Base):
     stage_definitions   = relationship("KitsaOperationsPipelineStageDefinition", back_populates="pipeline_definition", cascade="all, delete-orphan")
     parameters          = relationship("KitsaPipelineParameter", back_populates="pipeline_definition", cascade="all, delete-orphan")
     pipeline_runs       = relationship("KitsaOperationsPipelineRun", back_populates="pipeline", cascade="all, delete-orphan")
+    recurring_runs      = relationship("KitsaOperationsPipelineRecurringRun", back_populates="pipeline", cascade="all, delete-orphan")
 
 
 class KitsaOperationsPipelineStageDefinition(Base):
@@ -208,7 +209,14 @@ class KitsaOperationsPipelineRecurringRun(Base):
     tags                = Column(ARRAY(String)          , nullable=False, server_default='{}')
     notes               = Column(String                 , nullable=True)
 
+    scheduler_arn       = Column(String                 , nullable=True)
+
+    pipeline            = relationship("KitsaOperationsPipelineDefinition", back_populates="pipeline_runs")
     triggered_runs      = relationship("KitsaOperationsPipelineRun", back_populates="recurring_run")
+
+    @property
+    def scheduler_name(self) -> str:
+        return f"{self.pipeline_id}-scheduler-{self.id}"
 
 
 class KitsaPipelineParameter(Base):
