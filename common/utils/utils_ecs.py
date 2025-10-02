@@ -134,44 +134,6 @@ class ECSFargateHelper:
         return {
             "containerOverrides": [container_override]
         }
-
-    def _get_network_configuration(self, request: FargateTaskRequest) -> Dict[str, Any]:
-        """Build network configuration for the Fargate task"""
-        ssm_client  = boto3.client('ssm', region_name=self.settings.ENV_REGION)
-        ec2_client  = boto3.client('ec2', region_name=self.settings.ENV_REGION)
-
-        # Use provided network config or defaults
-        kitsa_operations_infra_rds_sg = ssm_client.get_parameter(
-            Name=f'/{self.settings.PROJECT_NAME}/{self.settings.STAGE}/cdk/kitsa_pre_cicd_infra/sg/rds_within_vpc/sg_id'
-        ).get('Parameter', {}).get('Value')
-        infra_vpc_id = ssm_client.get_parameter(
-            Name=f'/{self.settings.PROJECT_NAME}/{self.settings.STAGE}/cdk/kitsa_pre_cicd_infra/vpc_id'
-        ).get('Parameter', {}).get('Value')
-
-        subnets_response = ec2_client.describe_subnets(
-            Filters=[
-                {'Name': 'vpc-id', 'Values': [infra_vpc_id]},
-                {'Name': 'map-public-ip-on-launch', 'Values': ['false']}
-            ]
-        )
-
-        private_isolated_subnets = []
-        for subnet in subnets_response['Subnets']:
-            subnet_id = subnet['SubnetId']
-            private_isolated_subnets.append(subnet_id)
-
-        if not private_isolated_subnets:
-            raise ValueError("No subnet IDs")
-
-        network_config = {
-            "awsvpcConfiguration": {
-                "subnets": private_isolated_subnets,
-                'securityGroups': [kitsa_operations_infra_rds_sg],
-                "assignPublicIp": "DISABLED"
-            }
-        }
-
-        return network_config
     
     async def start_fargate_task(self, request: FargateTaskRequest) -> str:
         """
@@ -198,7 +160,13 @@ class ECSFargateHelper:
                 "taskDefinition": request.task_definition_info.task_definition_arn,
                 "launchType": "FARGATE",
                 "overrides": self._build_container_overrides(request),
-                "networkConfiguration": self._get_network_configuration(request),
+                "networkConfiguration": {
+                    "awsvpcConfiguration": {
+                        "subnets": self.settings.PRIVATE_SUBNET_IDS,
+                        'securityGroups': [self.settings.SECURITY_GROUP_ID],
+                        "assignPublicIp": "DISABLED"
+                    }
+                },
                 "tags": [
                     {"key": "PipelineId", "value": request.pipeline_id},
                     {"key": "RunId", "value": str(request.run_id)},
