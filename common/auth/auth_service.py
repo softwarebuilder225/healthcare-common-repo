@@ -144,12 +144,15 @@ async def create_user(
     return user
 
 
-async def authenticate_user(db: AsyncSession, email: str, password: str, pwd_context) -> Optional[User]:
+async def authenticate_user(db: AsyncSession, email: str, password: str) -> Optional[User]:
     """Verify email/password combination asynchronously"""
+    from common.auth.password_utils import verify_password
+    
     user = await get_user_by_email(db, email)
     if not user or not user.password:
         return None
-    if not pwd_context.verify(password, user.password):
+    
+    if not verify_password(password, user.password):
         return None
     return user
 
