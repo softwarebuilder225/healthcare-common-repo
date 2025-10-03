@@ -49,11 +49,10 @@ class SiteDataQuestionRegistry(Base):
     __tablename__  = 'site_data_question_registry'
     __table_args__ = {'schema': 'sites'}
     
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    id = Column(String(100), primary_key=True)  # Using question name as primary key
     question_group_id = Column(BigInteger, ForeignKey('sites.site_data_question_groups.id', ondelete='CASCADE'), nullable=False)
     
     # Core identification
-    name    = Column(String(100), nullable=False, unique=True)   # e.g., 'facility_type', 'phone_number'
     label   = Column(String(200), nullable=False)                # e.g., 'Type of facility', 'Phone Number'
     
     # Categorization
@@ -93,7 +92,7 @@ class SiteDataAnswerRegistry(Base):
     
     # Core relationships
     site_id           = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
-    question_id       = Column(BigInteger, ForeignKey('sites.site_data_question_registry.id', ondelete='RESTRICT'), nullable=False)
+    question_id       = Column(String(100), ForeignKey('sites.site_data_question_registry.id', ondelete='RESTRICT'), nullable=False)
     
     # Source information
     value_ctgov       = Column(JSONB, default={})  # Store raw JSON from CT.gov

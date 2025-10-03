@@ -29,30 +29,34 @@ class SiteStatus(enum.Enum):
 
 
 class QuestionFormFieldType(enum.Enum):
-    TEXT        = "text"
-    TEXTAREA    = "textarea" 
-    NUMBER      = "number"
-    SELECT      = "select"
-    MULTISELECT = "multiselect"
-    CHECKBOX    = "checkbox"
-    RADIO       = "radio"
-    DATE        = "date"
-    TIME        = "time"
-    DATETIME    = "datetime"
-    EMAIL       = "email"
-    PHONE       = "phone"
-    URL         = "url"
-    FILE        = "file"
-    IMAGE       = "image"
-    SIGNATURE   = "signature"
-    ADDRESS     = "address"
-    BOOLEAN     = "boolean"
+    TEXT                    = "text"
+    TEXTAREA                = "textarea" 
+    NUMBER                  = "number"
+    SELECT                  = "select"
+    MULTISELECT             = "multiselect"
+    MULTISELECT_WITH_OTHER  = "multiselect_with_other"
+    CHECKBOX                = "checkbox"
+    RADIO                   = "radio"
+    DATE                    = "date"
+    TIME                    = "time"
+    DATETIME                = "datetime"
+    EMAIL                   = "email"
+    PHONE                   = "phone"
+    URL                     = "url"
+    FILE                    = "file"
+    IMAGE                   = "image"
+    SIGNATURE               = "signature"
+    ADDRESS                 = "address"
+    BOOLEAN                 = "boolean"
+    JSON                    = "json"
 
 class QuestionDataType(enum.Enum):
-    STRING      = "string"          # Textual data
-    INTEGER     = "integer"         # Whole numbers
-    FLOAT       = "float"           # Decimal numbers
+    ARRAY       = "array"           # List of values
     BOOLEAN     = "boolean"         # True/False values
     DATE        = "date"            # Date values
     DATETIME    = "datetime"        # Date and time values
-    TIME        = "time"            # Time values
+    TIME        = "time"            # Time values    STRING      = "string"          # Textual data
+    FLOAT       = "float"           # Decimal numbers
+    INTEGER     = "integer"         # Whole numbers
+    JSON        = "json"
+    STRING      = "string"          # Textual data
