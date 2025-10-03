@@ -26,20 +26,22 @@ class KitsaSite(Base):
         {'schema': 'sites'}
     )
     
-    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    kitsa_id            = Column(String(16), nullable=False)
-    profile_id          = Column(String(255), nullable=False)
-    organization_type   = Column(Enum(OrganizationType, schema='sites'))
-    is_verified         = Column(Boolean, default=False)
-    is_active           = Column(Boolean, default=True)
-    is_ehr_connected    = Column(Boolean, default=False)
-    is_parent           = Column(Boolean, default=False)
-    profile_completion  = Column(Float, default=0.0)
+    id                              = Column(BigInteger, primary_key=True, autoincrement=True)
+    kitsa_id                        = Column(String(16), nullable=False)
+    profile_id                      = Column(String(255), nullable=False)
+    organization_type               = Column(Enum(OrganizationType, schema='sites'))
+    is_verified                     = Column(Boolean, default=False)
+    is_active                       = Column(Boolean, default=True)
+    is_ehr_connected                = Column(Boolean, default=False)
+    is_parent                       = Column(Boolean, default=False)
+    profile_completion              = Column(Float, default=0.0)
 
-    profile_photo_original_url   = Column(String(512))
-    profile_photo_thumbnail_url  = Column(String(512))
-    profile_photo_medium_url     = Column(String(512))  
-    
+    profile_photo_original_url      = Column(String(512))
+    profile_photo_thumbnail_url     = Column(String(512))
+    profile_photo_medium_url        = Column(String(512))
+
+    site_tags                       = Column(ARRAY(String), nullable=False, server_default='{}')
+
     # CORRECTED RELATIONSHIPS with proper cascade configuration
     contact                 = relationship("KitsaSiteContact", back_populates="site", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
     locations               = relationship("KitsaSiteNameLocation", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
