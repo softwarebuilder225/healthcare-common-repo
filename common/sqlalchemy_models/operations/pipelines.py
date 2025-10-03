@@ -211,7 +211,7 @@ class KitsaOperationsPipelineRecurringRun(Base):
 
     scheduler_arn       = Column(String                 , nullable=True)
 
-    pipeline            = relationship("KitsaOperationsPipelineDefinition", back_populates="pipeline_runs")
+    pipeline            = relationship("KitsaOperationsPipelineDefinition", back_populates="recurring_runs")
     triggered_runs      = relationship("KitsaOperationsPipelineRun", back_populates="recurring_run")
 
     @property
