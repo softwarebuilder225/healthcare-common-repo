@@ -236,4 +236,4 @@ class SiteCurationTeamMember(Base):
     
     # Relationships
     curation_master = relationship("SiteCurationMaster", back_populates="team_member_history")
-    user = relationship("User", foreign_keys=[user_id])
+    user = relationship("User", back_populates="site_curation_team_members", foreign_keys=[user_id])

@@ -34,6 +34,19 @@ from .site_data import (
     SiteDataPublicSource
 )
 
+from .curation import (
+    CurationStatus,
+    CurationVerificationStatus,
+    SiteCurationTeamRole,
+    SiteCurationMaster,
+    SiteCurationName,
+    SiteCurationMerge,
+    SiteCurationLocation,
+    SiteCurationCoordinates,
+    SiteCurationVisibility,
+    SiteCurationTeamMember
+)
+
 __all__ = [
     # Site models
     'KitsaSite', 'KitsaSiteNameLocation', 'KitsaCtGovSiteMapping', 'SiteMedia', 'OrganizationSiteAssociation',
@@ -43,6 +56,11 @@ __all__ = [
     'SiteStatistics',
     # Helper models
     'SiteConditions', 'SiteSponsors', 'FeaturedSite',
+    # Curation models
+    'CurationStatus', 'CurationVerificationStatus', 'SiteCurationTeamRole',
+    'SiteCurationMaster', 'SiteCurationName', 'SiteCurationMerge', 
+    'SiteCurationLocation', 'SiteCurationCoordinates', 'SiteCurationVisibility',
+    'SiteCurationTeamMember',
     # Enums
     'OrganizationType', 'MediaType', 'SiteStatus', 'QuestionFormFieldType', 'QuestionDataType'
 ]
