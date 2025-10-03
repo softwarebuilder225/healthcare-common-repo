@@ -19,6 +19,10 @@ class CurationVerificationStatus(enum.Enum):
     APPROVED = "APPROVED"             # Currently active rule
     REJECTED = "REJECTED"             # Rejected rule (not applied)
 
+class SiteCurationTeamRole(enum.Enum):
+    """Roles for site curation team members"""
+    KITSA_SITE_OWNER = "KITSA_SITE_OWNER"           # Owner of the Kitsa site profile
+    CURATION_TEAM_MEMBER = "CURATION_TEAM_MEMBER"   # Member of curation team
 
 class SiteCurationMaster(Base):
     """
@@ -67,6 +71,7 @@ class SiteCurationMaster(Base):
     location_history = relationship("SiteCurationLocation", back_populates="curation_master")
     coordinate_history = relationship("SiteCurationCoordinates", back_populates="curation_master")
     visibility_history = relationship("SiteCurationVisibility", back_populates="curation_master")
+    team_member_history = relationship("SiteCurationTeamMember", back_populates="curation_master")
 
 
 class SiteCurationName(Base):
@@ -210,3 +215,25 @@ class SiteCurationVisibility(Base):
         
     # Relationship
     curation_master = relationship("SiteCurationMaster", back_populates="visibility_history")
+
+
+class SiteCurationTeamMember(Base):
+    """
+    Team members assigned to work on a site curation
+    """
+    __tablename__ = 'site_curation_team_member'
+    __table_args__ = (
+        {'schema': 'kitsa'}
+    )
+    
+    # Identifier    
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    kitsa_id = Column(String(16), ForeignKey('kitsa.site_curation_master.kitsa_id'), nullable=False)
+    
+    # Main Columns
+    user_id = Column(BigInteger, ForeignKey('users.users.id'), nullable=False)
+    role = Column(Enum(SiteCurationTeamRole, schema='kitsa'), nullable=False)
+    
+    # Relationships
+    curation_master = relationship("SiteCurationMaster", back_populates="team_member_history")
+    user = relationship("User", foreign_keys=[user_id])
