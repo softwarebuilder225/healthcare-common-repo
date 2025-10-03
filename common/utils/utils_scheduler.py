@@ -135,15 +135,6 @@ class EventBridgeSchedulerHelper:
                                 'AssignPublicIp': 'DISABLED'
                             }
                         },
-                        'ContainerOverrides': [
-                            {
-                                'Name': container_name,
-                                'Environment': [{
-                                    'Name': key,
-                                    'Value': str(value)
-                                } for key, value in run_config.items()]
-                            }
-                        ]
                     },
                     'Input': json.dumps({
                         'containerOverrides': [{
