@@ -223,6 +223,7 @@ class SiteCurationTeamMember(Base):
     """
     __tablename__ = 'site_curation_team_member'
     __table_args__ = (
+        UniqueConstraint('kitsa_id', 'user_id', 'role', name='uq_site_curation_team_member'),
         {'schema': 'kitsa'}
     )
     
