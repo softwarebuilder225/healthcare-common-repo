@@ -4,7 +4,7 @@ from typing     import List, Dict, Any, Optional, Tuple
 from sqlalchemy import select, func, or_, and_, cast, String, Boolean, exists
 
 from common.db.dependencies                     import DBSession
-from common.sqlalchemy_models.sites.site        import KitsaSite, KitsaSiteNameLocation, KitsaCtGovSiteMapping
+from common.sqlalchemy_models.sites.site        import KitsaSite, KitsaSiteNameLocation, KitsaCtGovSiteMapping, OrganizationSiteAssociation
 from common.sqlalchemy_models.sites.metrics     import SiteStatistics
 from common.sqlalchemy_models.user.saved_sites  import UserSavedSite
 from common.sqlalchemy_models.sites.helpers     import SiteConditions, SiteSponsors
@@ -353,6 +353,21 @@ class SiteFilterProcessor:
         # Apply facility name filter (ilike for partial matching)
         if facility_name := processed_filters.get("facility_name"):
             query = query.filter(KitsaSiteNameLocation.name.ilike(f"%{facility_name}%"))
+        
+        # Apply site_tags filter - check if any of the provided tags exist in site's tags array
+        if site_tags := processed_filters.get("site_tags"):
+            if isinstance(site_tags, list) and site_tags:
+                # Use PostgreSQL array overlap operator to check if any tag matches
+                query = query.filter(KitsaSite.site_tags.overlap(site_tags))
+        
+        # Apply org_id filter - filter sites by organization
+        if org_id := processed_filters.get("org_id"):
+            # Use EXISTS subquery for efficient filtering
+            org_subquery = (
+                select(OrganizationSiteAssociation.site_id)
+                .where(OrganizationSiteAssociation.org_id == org_id)
+            )
+            query = query.filter(KitsaSite.id.in_(org_subquery.scalar_subquery()))
         
         # Apply trial-centric filters using the optimized subquery
         trial_subquery = self._build_trial_centric_subquery(processed_filters)
