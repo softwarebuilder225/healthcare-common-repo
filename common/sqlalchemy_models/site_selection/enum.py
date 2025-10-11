@@ -11,9 +11,11 @@ class SiteSelectionStatus(enum.Enum):
     ARCHIVED    = "archived"
 
 class SiteStatus(enum.Enum):
+    SHORTLISTED            = "shortlisted"
     QUALIFIED              = "qualified"
     DISQUALIFIED           = "disqualified"
     IN_PROGRESS            = "in_progress"
+    ARCHIVED               = "archived"
 
 
 # ----------------------------------------------------------------------------------------
