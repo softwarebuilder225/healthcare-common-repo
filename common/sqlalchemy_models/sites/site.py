@@ -72,6 +72,9 @@ class KitsaSite(Base):
     
     # Relationships with Site Selection
     site_selection_sites    = relationship("MySiteSelectionSites", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    
+    # Team Members
+    team_members            = relationship("SiteTeamMember", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
 
     @classmethod
     def generate_kitsa_id(cls):
@@ -193,3 +196,67 @@ class OrganizationSiteAssociation(Base):
     # Relationships
     organization = relationship("Organization", back_populates="site_associations")
     site = relationship("KitsaSite", back_populates="organization_associations")
+
+
+class SiteTeamMember(Base):
+    """Model for storing team members at a site with their roles and qualifications"""
+    __tablename__ = 'site_team_members'
+    __table_args__ = (
+        {'schema': 'sites'}
+    )
+    
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    site_id                 = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+    
+    # Personal Information
+    first_name              = Column(String(100), nullable=False)
+    last_name               = Column(String(100), nullable=False)
+    middle_name             = Column(String(100))
+    title                   = Column(String(255))  # Dr., Prof., etc.
+    email                   = Column(String(255))
+    phone                   = Column(String(50))
+    mobile_phone            = Column(String(50))
+    
+    # Role and Status
+    department              = Column(String(255))
+    role                    = Column(String(100), nullable=False)
+    job_title               = Column(String(255))
+    is_active               = Column(Boolean, default=True)
+    
+    credentials             = Column(ARRAY(String), server_default='{}')  # MD, PhD, RN, etc.
+    qualifications          = Column(JSONB, server_default='{}')  # Flexible field for additional qualifications
+    social_profiles        = Column(JSONB, server_default='{}')  # LinkedIn, ResearchGate, etc.
+
+    # CV and Documents
+    cv_url                  = Column(String(512))  # URL to CV document
+    cv_filename             = Column(String(255))  # Original filename
+    cv_info                 = Column(ARRAY(String), server_default='{}')  
+    
+    # Additional metadata
+    tags                    = Column(ARRAY(String), server_default='{}')  # Tags for skills, expertise, etc.    
+    notes                   = Column(Text)  # Internal notes
+    external_references     = Column(JSONB, server_default='{}')  # Links to external profiles (LinkedIn, etc.)
+    
+    
+    # Relationship
+    site = relationship("KitsaSite", back_populates="team_members", passive_deletes=True)
+    
+    @property
+    def full_name(self):
+        """Return the full name of the team member"""
+        parts = [self.first_name]
+        if self.middle_name:
+            parts.append(self.middle_name)
+        parts.append(self.last_name)
+        return ' '.join(parts)
+    
+    @property
+    def display_name(self):
+        """Return display name with title if available"""
+        name = self.full_name
+        if self.title:
+            return f"{self.title} {name}"
+        return name
+    
+    def __repr__(self):
+        return f"<SiteTeamMember(id={self.id}, name='{self.full_name}', role='{self.role.value}', site_id={self.site_id})>"

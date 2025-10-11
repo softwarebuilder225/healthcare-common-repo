@@ -98,7 +98,7 @@ class MySiteSelectionSites(Base):
     site_selection_id           = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=False)
     site_id                     = Column(BigInteger, ForeignKey('sites.sites.id', ondelete="CASCADE"), nullable=False)
 
-    status                      = Column(Enum(SiteStatus, values_callable=lambda x: [e.value for e in x], schema='site_selection'), nullable=False, default=SiteStatus.IN_PROGRESS)
+    status                      = Column(Enum(SiteStatus, values_callable=lambda x: [e.value for e in x], schema='site_selection'), nullable=False, default=SiteStatus.SHORTLISTED)
     tags                        = Column(ARRAY(String), server_default='{}')
     notes                       = Column(Text)
 
