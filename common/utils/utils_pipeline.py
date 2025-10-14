@@ -56,6 +56,7 @@ class PipeLineBase:
 
     __datastore_bucket_name: str = None
     __ehr_data_bucket_name: str = None
+    __parameters : Dict[str, Any] = None
 
     def __init__(self, event: Dict[str, Any], run_id: int, run_detail_id: int):
         """Initialize the pipeline base with session and event details.
@@ -110,10 +111,16 @@ class PipeLineBase:
         result = await session.execute(stmt)
         return result.scalar() is not None
 
+    @property
+    def parameters(self) -> Dict[str, Any]:
+        if not self.__parameters:
+            self.__parameters = self.payload.get('common', {})
+            self.__parameters.update(self.payload.get(self.stage_name, {}))
+
+        return self.__parameters
+
     def get_parameter(self, key: str, default: Any = None, required: bool = False) -> Any:
-        common_param = self.payload.get('common', {})
-        stage_param = self.payload.get(self.stage_name, {})
-        value = stage_param.get(key) or common_param.get(key)
+        value = self.parameters.get(key)
 
         if required:
             if value is None:
