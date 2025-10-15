@@ -10,8 +10,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from common.utils.config_settings import get_settings
 from common.utils.utils_email import send_email
+from common.utils.config_settings import get_settings
+from common.db.direct_async_db_connect import get_db_session
 from common.sqlalchemy_models.operations.pipelines import (
     PipelineRunStatus, PipelineStageStatus, KitsaPipelineParameter,
     KitsaOperationsPipelineDefinition, KitsaOperationsPipelineStageDefinition, KitsaOperationsPipelineRun, KitsaOperationsPipelineRunDetail
@@ -137,60 +138,58 @@ class PipeLineBase:
         """
         raise NotImplementedError('You should implement the process method.')
     
-    async def update_status(self, session: AsyncSession, current_status: str = None, others: Dict[str, Any] = {}, increase_run_count: bool = False, auto_commit: bool = True):
+    async def update_status(self, current_status: str = None, others: Dict[str, Any] = {}, increase_run_count: bool = False, auto_commit: bool = True):
         """Update the status of the pipeline run in the database.
         Args:
-            session (AsyncSession): need to pass whenever it's called prevent the connection from closing
             current_status (str): The current status of the pipeline run.
             others (Dict[str, Any]): Additional fields to update in the pipeline run.
             auto_commit (bool): Whether to commit the changes automatically.
         """
-        record = await session.get(KitsaOperationsPipelineRunDetail, self.run_detail_id)
-        if record is None:
-            raise Exception(f"Pipeline run detail with ID {self.run_detail_id} not found.")
+        async with get_db_session() as session:
+            record = await session.get(KitsaOperationsPipelineRunDetail, self.run_detail_id)
+            if record is None:
+                raise Exception(f"Pipeline run detail with ID {self.run_detail_id} not found.")
 
-        now = datetime.now(tz=None)
+            now = datetime.now(tz=None)
 
-        # Prepare base values for insert/update
-        base_values = {
-            'updated_by'    : None,
-            'updated_at'    : now
-        }
+            # Prepare base values for insert/update
+            base_values = {
+                'updated_by'    : None,
+                'updated_at'    : now
+            }
 
-        if current_status:
-            base_values['stage_status'] = current_status
+            if current_status:
+                base_values['stage_status'] = current_status
 
-        if others:
-            base_values.update(others)
+            if others:
+                base_values.update(others)
 
-        for key, value in base_values.items():
-            setattr(record, key, value)
+            for key, value in base_values.items():
+                setattr(record, key, value)
 
-        if increase_run_count:
-            record.run_count += 1
+            if increase_run_count:
+                record.run_count += 1
 
-        if auto_commit:
-            await session.commit()
+            if auto_commit:
+                await session.commit()
 
-    async def handle_exception(self, session: AsyncSession, ex: Exception):
+    async def handle_exception(self, ex: Exception):
         logger.error(f"Failed to process with exception: {ex}")
         traceback.print_exc()
         return await self.update_status(
-            session, current_status=PipelineStageStatus.FAILED.value,
+            current_status=PipelineStageStatus.FAILED.value,
             others={'details': {'message': str(ex)}}
         )
 
-    async def handle_sucess(self, session: AsyncSession, result: Dict[str, int]):
+    async def handle_sucess(self, result: Dict[str, int]):
         details = dict([(key, value) for key, value in result.items() if isinstance(value, (str, int))])
         await self.update_status(
-            session,
             current_status=PipelineStageStatus.COMPLETED.value,
             others={'details': details, 'completed_at': datetime.now(timezone.utc)}
         )
 
     async def run(self, session: AsyncSession) -> Tuple[bool, Optional[Exception]]:
         await self.update_status(
-            session,
             current_status=PipelineStageStatus.RUNNING.value,
             others={
                 'started_at': datetime.now(timezone.utc)
@@ -199,11 +198,11 @@ class PipeLineBase:
 
         try:
             result = await self.process(session)
-            await self.handle_sucess(session, result)
+            await self.handle_sucess(result)
             return True, None
         except Exception as ex:
             await session.rollback()
-            await self.handle_exception(session, ex)
+            await self.handle_exception(ex)
             return False, ex
         
     @classmethod
