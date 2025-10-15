@@ -182,7 +182,9 @@ class PipeLineBase:
         )
 
     async def handle_sucess(self, result: Dict[str, int]):
-        details = dict([(key, value) for key, value in result.items() if isinstance(value, (str, int))])
+        if isinstance(result, dict):
+            details = dict([(key, value) for key, value in result.items() if isinstance(value, (str, int))])
+
         await self.update_status(
             current_status=PipelineStageStatus.COMPLETED.value,
             others={'details': details, 'completed_at': datetime.now(timezone.utc)}
