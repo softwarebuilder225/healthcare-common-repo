@@ -137,7 +137,7 @@ class SiteSelectionActivity(Base):
     site_selection_site_id      = Column(BigInteger, ForeignKey('site_selection.my_site_selection_sites.id', ondelete="CASCADE"), nullable=False)
 
     # Activity details
-    activity_type               = Column(Enum(ActivityType, values_callable=lambda x: [e.value for e in x], schema='site_selection'), nullable=False)
+    activity_type               = Column(String(100), nullable=False)
     activity_detail             = Column(String(512))
     activity_info               = Column(JSONB, default={})  # Additional structured info about the activity
 
