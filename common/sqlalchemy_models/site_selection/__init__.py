@@ -5,7 +5,8 @@ from .my_site_selection import (
     SiteSelectionTeamMember,
     MySiteSelectionSites,
     SiteSelectionActivity,
-    SiteSelectionActivityDocument
+    SiteSelectionActivityDocument,
+    SiteSelectionDocument
 )
 
 from .enum import (
@@ -23,6 +24,7 @@ __all__ = [
     'MySiteSelectionSites',
     'SiteSelectionActivity',
     'SiteSelectionActivityDocument',
+    'SiteSelectionDocument',
     # Enums
     'SiteSelectionStatus',
     'SiteStatus', 

@@ -133,3 +133,8 @@ def generate_random_key() -> str:
 def get_site_activity_prefix(org_id: int, site_selection: int, site_id: int, activity_id: int) -> str:
     """Get S3 prefix for site selection activity data"""
     return settings.get_org_s3_key(f"{org_id}/site_selection/{site_selection}/sites/{site_id}/activities/{activity_id}/")
+
+
+def get_site_selection_document_prefix(org_id: int, site_selection_id: int) -> str:
+    """Generate S3 prefix for site selection documents"""
+    return settings.get_org_s3_key(f"{org_id}/site_selection/{site_selection_id}/documents/")
