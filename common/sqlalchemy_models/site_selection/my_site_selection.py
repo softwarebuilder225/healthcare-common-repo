@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, func, UUID as SQLAlchemyUUID
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Float, Table, func, UUID as SQLAlchemyUUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 import uuid
@@ -28,6 +28,7 @@ class MySiteSelection(Base):
     # Relationships
     site_trial_info             = relationship("SiteSelectionTrialInfo", back_populates="site_selections", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
     site_selection_sites        = relationship("MySiteSelectionSites", back_populates="site_selections", cascade="all, delete-orphan", passive_deletes=True)
+    documents                   = relationship("SiteSelectionDocument", back_populates="site_selections", cascade="all, delete-orphan", passive_deletes=True)
     # site_agent_result           = relationship("SiteAgentResults", back_populates="site_selections", cascade="all, delete-orphan", passive_deletes=True)
     team_members                = relationship("SiteSelectionTeamMember", back_populates="site_selection", cascade="all, delete-orphan", passive_deletes=True)
     
@@ -173,6 +174,31 @@ class SiteSelectionActivityDocument(Base):
     
     # Relationship
     activity                = relationship("SiteSelectionActivity", back_populates="documents", passive_deletes=True)
+
+
+class SiteSelectionDocument(Base):
+    __tablename__ = "site_selection_documents"
+    __table_args__ = (
+        {'schema': 'site_selection'}
+    )
+    
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    site_selection_id       = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=False)
+    
+    # Document information
+    title                   = Column(String(255), nullable=False)
+    version_number          = Column(Float, nullable=False)
+    document_type           = Column(String(255), nullable=False)
+    file_name               = Column(String(255), nullable=False)
+    file_path               = Column(String(512), nullable=False)  # S3 path or similar
+    file_size               = Column(BigInteger)
+    mime_type               = Column(String(100))
+
+    # Metadata
+    description             = Column(Text)
+    
+    # Relationships
+    site_selections         = relationship("MySiteSelection", back_populates="documents", passive_deletes=True)
 
 
 
