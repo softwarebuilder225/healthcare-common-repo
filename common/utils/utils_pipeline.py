@@ -145,7 +145,7 @@ class PipeLineBase:
             others (Dict[str, Any]): Additional fields to update in the pipeline run.
             auto_commit (bool): Whether to commit the changes automatically.
         """
-        async with get_db_session() as session:
+        async with get_db_session(force_renew=force_renew_session) as session:
             record = await session.get(KitsaOperationsPipelineRunDetail, self.run_detail_id)
             if record is None:
                 raise Exception(f"Pipeline run detail with ID {self.run_detail_id} not found.")
