@@ -120,12 +120,12 @@ def setup_ssh_tunnel() -> Optional[Any]:
 # ASYNC DATABASE FUNCTIONS
 # =============================================================================
 
-def init_db_engine() -> None:
+def init_db_engine(force_renew: bool = False) -> None:
     """Initialize database engines for async connections"""
     global _async_engine, _async_session_factory
     
     # Only initialize if engines don't exist
-    if _async_engine is not None and _async_session_factory is not None:
+    if not force_renew and _async_engine is not None and _async_session_factory is not None:
         return
     
     # Use settings instead of direct environment variables
@@ -188,7 +188,7 @@ async def get_async_db() -> AsyncSession:
 
 
 @asynccontextmanager
-async def get_async_session():
+async def get_async_session(force_renew: bool = False):
     """
     Async context manager to get a database session
     
@@ -198,7 +198,7 @@ async def get_async_session():
         await session.commit()
     """
     # Initialize database engine if not already initialized
-    if _async_engine is None or _async_session_factory is None:
+    if force_renew or _async_engine is None or _async_session_factory is None:
         init_db_engine()
     
     # Create async database session
