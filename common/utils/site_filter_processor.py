@@ -357,8 +357,12 @@ class SiteFilterProcessor:
         # Apply site_tags filter - check if any of the provided tags exist in site's tags array
         if site_tags := processed_filters.get("site_tags"):
             if isinstance(site_tags, list) and site_tags:
-                # Use PostgreSQL array overlap operator to check if any tag matches
-                query = query.filter(KitsaSite.site_tags.overlap(site_tags))
+                # Convert input tags to lowercase for consistent comparison
+                # (site_tags should be stored as lowercase in the database)
+                site_tags_lower = [tag.lower() for tag in site_tags]
+                
+                # Use PostgreSQL array overlap operator for efficient matching
+                query = query.filter(KitsaSite.site_tags.overlap(site_tags_lower))
         
         # Apply org_id filter - filter sites by organization
         if org_id := processed_filters.get("org_id"):
