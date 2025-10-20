@@ -138,7 +138,7 @@ class PipeLineBase:
         """
         raise NotImplementedError('You should implement the process method.')
     
-    async def update_status(self, current_status: str = None, others: Dict[str, Any] = {}, increase_run_count: bool = False, auto_commit: bool = True):
+    async def update_status(self, current_status: str = None, others: Dict[str, Any] = {}, increase_run_count: bool = False, auto_commit: bool = True, force_renew_session: bool = False):
         """Update the status of the pipeline run in the database.
         Args:
             current_status (str): The current status of the pipeline run.
@@ -178,7 +178,8 @@ class PipeLineBase:
         traceback.print_exc()
         return await self.update_status(
             current_status=PipelineStageStatus.FAILED.value,
-            others={'details': {'message': str(ex)}}
+            others={'details': {'message': str(ex)}},
+            force_renew_session=True,
         )
 
     async def handle_sucess(self, result: Dict[str, int]):
@@ -187,7 +188,8 @@ class PipeLineBase:
 
         await self.update_status(
             current_status=PipelineStageStatus.COMPLETED.value,
-            others={'details': details, 'completed_at': datetime.now(timezone.utc)}
+            others={'details': details, 'completed_at': datetime.now(timezone.utc)},
+            force_renew_session=True,
         )
 
     async def run(self, session: AsyncSession) -> Tuple[bool, Optional[Exception]]:
