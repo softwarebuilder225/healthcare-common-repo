@@ -10,7 +10,7 @@ from common.db.session import init_db_engine, dispose_engines, close_ssh_tunnel,
 logger = logging.getLogger(__name__)
 
 @asynccontextmanager
-async def get_db_session():
+async def get_db_session(force_renew: bool = False):
     """
     Get an async session - wrapper around session.get_async_session
     This is the main function that handlers should import and use.
@@ -20,7 +20,7 @@ async def get_db_session():
         # Use session for database operations
         result = await session.execute(query)
     """
-    async with get_async_session() as session:
+    async with get_async_session(force_renew=force_renew) as session:
         yield session
 
 
