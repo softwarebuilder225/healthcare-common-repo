@@ -81,7 +81,7 @@ class GetResearchAgentConversationsForm(BaseModel):
 
 class ConversationResponse(BaseModel):
     message                     : str = Field(description="Main response content in markdown format")
-    section_data                : Optional[SectionContent] = Field(default=None, description="Structured section data when available")
+    # section_data                : Optional[SectionContent] = Field(default=None, description="Structured section data when available")
     questions_for_user          : List[str] = Field(default_factory=list, description="List of questions the agent has for the user")
     suggestions                 : List[str] = Field(default_factory=list, description="List of suggestions the agent has for the user")
     should_finalize             : bool = Field(default=False, description="Whether the conversation should be finalized")
