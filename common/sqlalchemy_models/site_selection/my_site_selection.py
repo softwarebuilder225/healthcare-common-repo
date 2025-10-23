@@ -163,7 +163,7 @@ class SiteSelectionActivityDocument(Base):
     activity_id             = Column(BigInteger, ForeignKey('site_selection.site_selection_activities.id', ondelete="CASCADE"), nullable=False)
     
     # Document information
-    document_type           = Column(String(255), nullable=False)
+    document_type           = Column(String(255), nullable=True)
     file_name               = Column(String(255), nullable=False)
     file_path               = Column(String(512), nullable=False)  # S3 path or similar
     file_size               = Column(BigInteger)
