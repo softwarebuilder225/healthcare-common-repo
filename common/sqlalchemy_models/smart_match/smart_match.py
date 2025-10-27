@@ -1,7 +1,8 @@
-from sqlalchemy                             import Column, String, Boolean, Integer, Numeric, UniqueConstraint, Float, ARRAY, JSON, DateTime, func, BigInteger
+from sqlalchemy                             import Column, String,ForeignKey, Boolean, Integer, Numeric, UniqueConstraint, Float, ARRAY, JSON, DateTime, func, BigInteger
 from sqlalchemy.dialects                    import postgresql
 
-from .base import Base
+from common.sqlalchemy_models.base_class import Base
+
 
 
 class SmartMatch(Base):
@@ -10,8 +11,8 @@ class SmartMatch(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                          = Column(String, nullable=False)
-    volunteer_id                    = Column(String, nullable=False)
+    org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
+    volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     nct_id                          = Column(String, nullable=False)
     version_id                      = Column(Integer, nullable=False)
     job_id                          = Column(Integer, nullable=False)
@@ -40,7 +41,7 @@ class SmartMatch(Base):
     workflow_initiated              = Column(Boolean)
 
     last_updated_user_id            = Column(String)
-    last_updated_timestamp          = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -52,8 +53,8 @@ class SmartMatchDetails(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(String, nullable=False)
-    volunteer_id                = Column(String, nullable=False)
+    org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
+    volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     nct_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
     job_id                      = Column(Integer, nullable=False)
@@ -73,7 +74,6 @@ class SmartMatchDetails(Base):
     feedback                    = Column(String)
 
     last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -85,7 +85,7 @@ class SmartMatchJobs(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(String, nullable=False)
+    org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     nct_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
     job_id                      = Column(Integer, nullable=False)
@@ -110,7 +110,6 @@ class SmartMatchJobs(Base):
     created_user_id             = Column(String)
     created_timestamp           = Column(DateTime, server_default=func.now())
     last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -124,8 +123,8 @@ class SmartMatchRelevantInfo(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(String, nullable=False)
-    volunteer_id                = Column(String, nullable=False)
+    org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
+    volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     nct_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
 
@@ -141,7 +140,6 @@ class SmartMatchRelevantInfo(Base):
     knn_score                   = Column(Float)
 
     last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -152,9 +150,8 @@ class SmartMatchStatus(Base):
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'version_id', 'job_id', 'stage_id', 'stage_status_id', name='uq_kitsa_smart_match_status'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
-
-    org_id                      = Column(String, nullable=False)
-    volunteer_id                = Column(String, nullable=False)
+    org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
+    volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     nct_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
     job_id                      = Column(Integer, nullable=False)
@@ -185,10 +182,10 @@ class SmartMatchFacility(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(String, nullable=False)
+    org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     nct_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
-    volunteer_id                = Column(String, nullable=False)
+    volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     kitsa_facility_id           = Column(String, nullable=False)
     eligible                    = Column(Boolean)
     enrolled                    = Column(Boolean)
@@ -205,11 +202,11 @@ class LlmResults(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(String, nullable=False)
+    org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     nct_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
     job_id                      = Column(Integer, nullable=False)
-    volunteer_id                = Column(String, nullable=False)
+    volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     group_id                    = Column(Integer, nullable=False)
     subgroup_id                 = Column(Integer, nullable=False)
@@ -239,7 +236,7 @@ class SmartMatchInterimLocalCode(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(String, nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     nct_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)    
     execution_type              = Column(String, nullable=False)
@@ -255,7 +252,6 @@ class SmartMatchInterimLocalCode(Base):
     additional_info             = Column(postgresql.JSONB, server_default='{}')
 
     last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
 
@@ -280,7 +276,6 @@ class SmartMatchInterimGlobalCode(Base):
     additional_info             = Column(postgresql.JSONB, server_default='{}')
 
     last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
 class SmartMatchTrialVolunteerDetails(Base):
@@ -288,11 +283,10 @@ class SmartMatchTrialVolunteerDetails(Base):
     __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'volunteer_id', name='uq_kitsa_smart_match_trial_volunteer_details'), {'schema': 'smart_match'})
 
     id                              = Column(BigInteger, primary_key=True, autoincrement=True)    
-
-    org_id                          = Column(String, nullable=False)
+    org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
     nct_id                          = Column(String, nullable=False)
     version_id                      = Column(Integer, nullable=False)
-    volunteer_id                    = Column(String, nullable=False)
+    volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     notes                           = Column(String)
     tags                            = Column(ARRAY(String), server_default='{}')
@@ -302,4 +296,3 @@ class SmartMatchTrialVolunteerDetails(Base):
     workflow_initiated              = Column(Boolean)
 
     last_updated_user_id            = Column(String)
-    last_updated_timestamp          = Column(DateTime, server_default=func.now(), onupdate=func.now())
