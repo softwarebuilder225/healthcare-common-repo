@@ -68,6 +68,8 @@ class MyTrialsInfo(Base):
     # Trial information
     trial_title             = Column(String(512))
     conditions              = Column(ARRAY(String))
+    trial_info              = Column(Text)
+
     background_scientific   = Column(Text)
     trial_rationale         = Column(Text)
     trial_constraints       = Column(Text)
