@@ -1,7 +1,7 @@
-from sqlalchemy             import Column, String, Index, Boolean, Integer, Numeric, UniqueConstraint, ARRAY, JSON, DateTime, func, Float, BigInteger
+from sqlalchemy             import Column, ForeignKey, String, Index, Boolean, Integer, Numeric, UniqueConstraint, ARRAY, JSON, DateTime, func, Float, BigInteger
 from sqlalchemy.dialects    import postgresql
+from common.sqlalchemy_models.base_class import Base
 
-from .base import Base
 
 
 
@@ -38,7 +38,6 @@ class IESource(Base):
     notes                       = Column(String)
     tags                        = Column(ARRAY(String), server_default='{}')
     last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -65,7 +64,6 @@ class KitsaIESplit(Base):
     criteria_run_mechanism      = Column(postgresql.JSONB, server_default='{}')
 
     last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -88,7 +86,6 @@ class IEQueryMapping(Base):
     version_id                      = Column(Integer, nullable=False)
 
     last_updated_user_id            = Column(String)
-    last_updated_timestamp          = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -110,7 +107,6 @@ class QueryRegistry(Base):
     query_run_mechanism             = Column(postgresql.JSONB, server_default='{}')
 
     last_updated_user_id            = Column(String)
-    last_updated_timestamp          = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -135,7 +131,6 @@ class IEInterimGlobalCode(Base):
 
     # Metadata
     last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -147,7 +142,7 @@ class IEInterimLocalCode(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(String, nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     nct_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
 
@@ -161,7 +156,6 @@ class IEInterimLocalCode(Base):
 
     # Metadata
     last_updated_user_id        = Column(String)
-    last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
