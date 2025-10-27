@@ -69,19 +69,6 @@ class MyTrialsInfo(Base):
     trial_title             = Column(String(512))
     conditions              = Column(ARRAY(String))
     trial_info              = Column(Text)
-
-    background_scientific   = Column(Text)
-    trial_rationale         = Column(Text)
-    trial_constraints       = Column(Text)
-    target_demographic      = Column(JSONB)  # Age range, gender, etc.
-    
-    # Additional trial metadata
-    primary_indication      = Column(String(255))
-    study_phase             = Column(String(50))  # Phase I, II, III, IV
-    study_type              = Column(String(100))  # Interventional, Observational
-    intervention_model      = Column(String(100))  # Parallel, Crossover, Single Group
-    primary_purpose         = Column(String(255))  # Treatment, Prevention, Diagnostic
-    study_design            = Column(JSONB, default={})  # Study design (e.g., Randomized, Observational)
     
     # Relationships
     my_trials = relationship("MyTrials", back_populates="trial_info", passive_deletes=True)
