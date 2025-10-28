@@ -1,4 +1,4 @@
-from sqlalchemy                             import Column, String,ForeignKey, Boolean, Integer, Numeric, UniqueConstraint, Float, ARRAY, JSON, DateTime, func, BigInteger
+from sqlalchemy                             import Column, String,ForeignKey, Boolean, Integer, Numeric, Text, UniqueConstraint, Float, ARRAY, JSON, DateTime, func, BigInteger
 from sqlalchemy.dialects                    import postgresql
 
 from common.sqlalchemy_models.base_class import Base
@@ -7,13 +7,13 @@ from common.sqlalchemy_models.base_class import Base
 
 class SmartMatch(Base):
     __tablename__ = 'kitsa_smart_match'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'version_id', 'job_id', name='uq_kitsa_smart_match'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'trial_id', 'version_id', 'job_id', name='uq_kitsa_smart_match'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
-    nct_id                          = Column(String, nullable=False)
+    trial_id                        = Column(String, nullable=False)
     version_id                      = Column(Integer, nullable=False)
     job_id                          = Column(Integer, nullable=False)
 
@@ -40,8 +40,6 @@ class SmartMatch(Base):
     current_stage_status_id         = Column(String)
     workflow_initiated              = Column(Boolean)
 
-    last_updated_user_id            = Column(String)
-
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -49,19 +47,19 @@ class SmartMatch(Base):
 
 class SmartMatchDetails(Base):
     __tablename__ = 'kitsa_smart_match_details'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'version_id', 'job_id', 'criteria_type', 'criteria_id', name='uq_kitsa_smart_match_details'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'trial_id', 'version_id', 'job_id', 'criteria_type', 'criteria_id', name='uq_kitsa_smart_match_details'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
-    nct_id                      = Column(String, nullable=False)
+    trial_id                    = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
     job_id                      = Column(Integer, nullable=False)
 
     criteria_type               = Column(String, nullable=False)
     criteria_id                 = Column(Integer, nullable=False)
-    criteria_text               = Column(String)
+    criteria_text               = Column(Text)
 
     match                       = Column(String)
     match_reference             = Column(String)
@@ -69,11 +67,9 @@ class SmartMatchDetails(Base):
 
     exclusion_met               = Column(Boolean)
     verified                    = Column(String)
-    notes                       = Column(String)
+    notes                       = Column(Text)
     rating                      = Column(Integer)
     feedback                    = Column(String)
-
-    last_updated_user_id        = Column(String)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -81,12 +77,12 @@ class SmartMatchDetails(Base):
 
 class SmartMatchJobs(Base):
     __tablename__ = 'kitsa_smart_match_jobs'
-    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'job_id', name='uq_kitsa_smart_match_jobs'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'version_id', 'job_id', name='uq_kitsa_smart_match_jobs'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    nct_id                      = Column(String, nullable=False)
+    trial_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
     job_id                      = Column(Integer, nullable=False)
 
@@ -109,7 +105,6 @@ class SmartMatchJobs(Base):
     job_owner_info              = Column(postgresql.JSONB, server_default='{}')
     created_user_id             = Column(String)
     created_timestamp           = Column(DateTime, server_default=func.now())
-    last_updated_user_id        = Column(String)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -117,7 +112,7 @@ class SmartMatchJobs(Base):
 
 class SmartMatchRelevantInfo(Base):
     __tablename__ = 'kitsa_smart_match_relevant_info'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'version_id', 
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'trial_id', 'version_id', 
                                        'criteria_type', 'criteria_id', 'query_id', 'relevant_info_type', 'relevant_info_display_id', 'relevant_chunk_id', 
                                        name='uq_kitsa_smart_match_relevant_info'), {'schema': 'smart_match'})
 
@@ -125,7 +120,7 @@ class SmartMatchRelevantInfo(Base):
 
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
-    nct_id                      = Column(String, nullable=False)
+    trial_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
 
     criteria_type               = Column(String, nullable=False)
@@ -139,20 +134,18 @@ class SmartMatchRelevantInfo(Base):
     knn_rank                    = Column(Integer)
     knn_score                   = Column(Float)
 
-    last_updated_user_id        = Column(String)
-
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
 
 class SmartMatchStatus(Base):
     __tablename__ = 'kitsa_smart_match_status'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'nct_id', 'version_id', 'job_id', 'stage_id', 'stage_status_id', name='uq_kitsa_smart_match_status'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'trial_id', 'version_id', 'job_id', 'stage_id', 'stage_status_id', name='uq_kitsa_smart_match_status'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
-    nct_id                      = Column(String, nullable=False)
+    trial_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
     job_id                      = Column(Integer, nullable=False)
 
@@ -169,7 +162,6 @@ class SmartMatchStatus(Base):
     exit_stage_status           = Column(Boolean)
     current_stage               = Column(Boolean)
 
-    last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
     def as_dict(self):
@@ -178,12 +170,12 @@ class SmartMatchStatus(Base):
 
 class SmartMatchFacility(Base):
     __tablename__ = 'kitsa_smart_match_facility'
-    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'volunteer_id', 'kitsa_facility_id', name='uq_kitsa_smart_match_facility'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'version_id', 'volunteer_id', 'kitsa_facility_id', name='uq_kitsa_smart_match_facility'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    nct_id                      = Column(String, nullable=False)
+    trial_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     kitsa_facility_id           = Column(String, nullable=False)
@@ -196,14 +188,14 @@ class SmartMatchFacility(Base):
 
 class LlmResults(Base):
     __tablename__ = 'kitsa_smart_match_llm_results'
-    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'job_id', 'volunteer_id', 
+    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'version_id', 'job_id', 'volunteer_id', 
                                        'group_id', 'subgroup_id', 'embedding_model_name', 'llm_model_name', 
                                        'criteria_type', 'criteria_id', 'query_id', 'criterion_text', name='uq_kitsa_smart_match_llm_results'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    nct_id                      = Column(String, nullable=False)
+    trial_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
     job_id                      = Column(Integer, nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
@@ -215,14 +207,13 @@ class LlmResults(Base):
 
     criteria_type               = Column(String, nullable=False)
     criteria_id                 = Column(Integer, nullable=False)
-    criterion_text              = Column(String, nullable=False)
+    criterion_text              = Column(Text, nullable=False)
     query_id                    = Column(Integer, nullable=False)
 
-    rationale                   = Column(String)
+    rationale                   = Column(Text)
     is_met                      = Column(String)
     details                     = Column(postgresql.JSONB, server_default='{}')
 
-    last_updated_user_id        = Column(String)
     last_updated_timestamp      = Column(DateTime, server_default=func.now(), onupdate=func.now())
     
 
@@ -232,67 +223,63 @@ class LlmResults(Base):
 
 class SmartMatchInterimLocalCode(Base):
     __tablename__ = 'kitsa_smart_match_interim_local_code'
-    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'execution_type', 'criteria_id', 'criteria_type', name='uq_kitsa_smart_match_interim_local_code'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'version_id', 'execution_type', 'criteria_id', 'criteria_type', name='uq_kitsa_smart_match_interim_local_code'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    nct_id                      = Column(String, nullable=False)
+    trial_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)    
     execution_type              = Column(String, nullable=False)
 
     criteria_id                 = Column(Integer, nullable=False)
     criteria_type               = Column(String, nullable=False)
     criteria_heading            = Column(String)
-    criteria_text               = Column(String)
+    criteria_text               = Column(Text)
     criteria_code               = Column(postgresql.JSONB, server_default='{}')
 
     tags                        = Column(ARRAY(String), server_default='{}')
-    notes                       = Column(String)
+    notes                       = Column(Text)
     additional_info             = Column(postgresql.JSONB, server_default='{}')
 
-    last_updated_user_id        = Column(String)
 
 
 
 class SmartMatchInterimGlobalCode(Base):
     __tablename__ = 'kitsa_smart_match_interim_global_code'
-    __table_args__ = (UniqueConstraint('nct_id', 'version_id', 'execution_type', 'criteria_id', 'criteria_type', name='uq_kitsa_smart_match_interim_global_code'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('trial_id', 'version_id', 'execution_type', 'criteria_id', 'criteria_type', name='uq_kitsa_smart_match_interim_global_code'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    nct_id                      = Column(String, nullable=False)
+    trial_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)    
     execution_type              = Column(String, nullable=False)
 
     criteria_id                 = Column(Integer, nullable=False)
     criteria_type               = Column(String, nullable=False)
     criteria_heading            = Column(String)
-    criteria_text               = Column(String)
+    criteria_text               = Column(Text)
     criteria_code               = Column(postgresql.JSONB, server_default='{}')
 
     tags                        = Column(ARRAY(String), server_default='{}')
-    notes                       = Column(String)
+    notes                       = Column(Text)
     additional_info             = Column(postgresql.JSONB, server_default='{}')
 
-    last_updated_user_id        = Column(String)
 
 
 class SmartMatchTrialVolunteerDetails(Base):
     __tablename__ = 'kitsa_smart_match_trial_volunteer_details'
-    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', 'volunteer_id', name='uq_kitsa_smart_match_trial_volunteer_details'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'version_id', 'volunteer_id', name='uq_kitsa_smart_match_trial_volunteer_details'), {'schema': 'smart_match'})
 
     id                              = Column(BigInteger, primary_key=True, autoincrement=True)    
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
-    nct_id                          = Column(String, nullable=False)
+    trial_id                          = Column(String, nullable=False)
     version_id                      = Column(Integer, nullable=False)
     volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
-    notes                           = Column(String)
+    notes                           = Column(Text)
     tags                            = Column(ARRAY(String), server_default='{}')
 
     current_stage_id                = Column(String)
     current_stage_status_id         = Column(String)
     workflow_initiated              = Column(Boolean)
-
-    last_updated_user_id            = Column(String)

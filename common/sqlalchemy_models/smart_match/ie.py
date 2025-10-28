@@ -1,4 +1,4 @@
-from sqlalchemy             import Column, ForeignKey, String, Index, Boolean, Integer, Numeric, UniqueConstraint, ARRAY, JSON, DateTime, func, Float, BigInteger
+from sqlalchemy             import Column, ForeignKey, String, Index, Boolean, Integer, Numeric, Text, UniqueConstraint, ARRAY, JSON, DateTime, func, Float, BigInteger
 from sqlalchemy.dialects    import postgresql
 from common.sqlalchemy_models.base_class import Base
 
@@ -7,11 +7,11 @@ from common.sqlalchemy_models.base_class import Base
 
 class IESource(Base):
     __tablename__ = 'kitsa_ie_source'
-    __table_args__ = (UniqueConstraint('nct_id', 'version_id', name='uq_kitsa_ie_source'), {'schema': 'kitsa'})
+    __table_args__ = (UniqueConstraint('trial_id', 'version_id', name='uq_kitsa_ie_source'), {'schema': 'kitsa'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    nct_id                      = Column(String, nullable=False)
+    trial_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
     version_name                = Column(String)
     source                      = Column(String)
@@ -23,7 +23,7 @@ class IESource(Base):
     interim_yn                  = Column(Boolean)
     status                      = Column(postgresql.JSONB, server_default='{}')
 
-    criteria                    = Column(String)
+    criteria                    = Column(Text)
     gender                      = Column(String)
     minimum_age                 = Column(String)
     maximum_age                 = Column(String)
@@ -35,9 +35,8 @@ class IESource(Base):
     child                       = Column(String)
     older_adult                 = Column(String)
 
-    notes                       = Column(String)
+    notes                       = Column(Text)
     tags                        = Column(ARRAY(String), server_default='{}')
-    last_updated_user_id        = Column(String)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -47,23 +46,21 @@ class IESource(Base):
 
 class KitsaIESplit(Base):
     __tablename__ = 'kitsa_ie_split'
-    __table_args__ = (UniqueConstraint('nct_id', 'version_id', 'criteria_type', 'criteria_id', name='uq_kitsa_ie_split'), {'schema': 'kitsa'})
+    __table_args__ = (UniqueConstraint('trial_id', 'version_id', 'criteria_type', 'criteria_id', name='uq_kitsa_ie_split'), {'schema': 'kitsa'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
 
-    nct_id                      = Column(String, nullable=False)
+    trial_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
     criteria_type               = Column(String, nullable=False)
     criteria_id                 = Column(Integer, nullable=False)
 
-    criteria_text               = Column(String)
+    criteria_text               = Column(Text)
     criteria_weight             = Column(Float)
     query_mapping_relation      = Column(String)
-    query_mapping_description   = Column(String)
+    query_mapping_description   = Column(Text)
     criteria_info               = Column(postgresql.JSONB, server_default='{}')
     criteria_run_mechanism      = Column(postgresql.JSONB, server_default='{}')
-
-    last_updated_user_id        = Column(String)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -72,20 +69,18 @@ class KitsaIESplit(Base):
 
 class IEQueryMapping(Base):
     __tablename__ = 'kitsa_ie_query_mapping'
-    __table_args__ = (UniqueConstraint('criteria_type', 'criteria_id', 'criteria_text', 'query_id', 'query_heading', 'query_text', 'nct_id', 'version_id', name='uq_kitsa_ie_query_mapping'), {'schema': 'kitsa'})
+    __table_args__ = (UniqueConstraint('criteria_type', 'criteria_id', 'criteria_text', 'query_id', 'query_heading', 'query_text', 'trial_id', 'version_id', name='uq_kitsa_ie_query_mapping'), {'schema': 'kitsa'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     criteria_type                   = Column(String, nullable=False)
     criteria_id                     = Column(Integer, nullable=False)
-    criteria_text                   = Column(String, nullable=False)
+    criteria_text                   = Column(Text, nullable=False)
     query_id                        = Column(Integer, nullable=False)
     query_heading                   = Column(String, nullable=False)
-    query_text                      = Column(String, nullable=False)
-    nct_id                          = Column(String, nullable=False)
+    query_text                      = Column(Text, nullable=False)
+    trial_id                          = Column(String, nullable=False)
     version_id                      = Column(Integer, nullable=False)
-
-    last_updated_user_id            = Column(String)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -101,12 +96,10 @@ class QueryRegistry(Base):
     query_id                        = Column(Integer, nullable=False)
 
     query_heading                   = Column(String)
-    query_text                      = Column(String)
+    query_text                      = Column(Text)
     query_text_hash                 = Column(String)
     query_info                      = Column(postgresql.JSONB, server_default='{}')
     query_run_mechanism             = Column(postgresql.JSONB, server_default='{}')
-
-    last_updated_user_id            = Column(String)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -114,23 +107,21 @@ class QueryRegistry(Base):
 
 class IEInterimGlobalCode(Base):
     __tablename__ = 'kitsa_ie_interim_global_code'
-    __table_args__ = (UniqueConstraint('nct_id', 'version_id', name='uq_kitsa_ie_interim_global_code'), {'schema': 'kitsa'})
+    __table_args__ = (UniqueConstraint('trial_id', 'version_id', name='uq_kitsa_ie_interim_global_code'), {'schema': 'kitsa'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    nct_id                      = Column(String, nullable=False)
+    trial_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
 
     query_title                 = Column(String)
     query                       = Column(postgresql.JSONB, server_default='{}')
-    query_display               = Column(String)
+    query_display               = Column(Text)
 
-    notes                       = Column(String)
+    notes                       = Column(Text)
     tags                        = Column(ARRAY(String), server_default='{}')
     additional_info             = Column(postgresql.JSONB, server_default='{}')
 
-    # Metadata
-    last_updated_user_id        = Column(String)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -138,24 +129,21 @@ class IEInterimGlobalCode(Base):
 
 class IEInterimLocalCode(Base):
     __tablename__ = 'kitsa_ie_interim_local_code'
-    __table_args__ = (UniqueConstraint('org_id', 'nct_id', 'version_id', name='uq_kitsa_ie_interim_local_code'), {'schema': 'kitsa'})
+    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'version_id', name='uq_kitsa_ie_interim_local_code'), {'schema': 'kitsa'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    nct_id                      = Column(String, nullable=False)
+    trial_id                      = Column(String, nullable=False)
     version_id                  = Column(Integer, nullable=False)
 
     query_title                 = Column(String)
     query                       = Column(postgresql.JSONB, server_default='{}')
-    query_display               = Column(String)
+    query_display               = Column(Text)
 
-    notes                       = Column(String)
+    notes                       = Column(Text)
     tags                        = Column(ARRAY(String), server_default='{}')
     additional_info             = Column(postgresql.JSONB, server_default='{}')
-
-    # Metadata
-    last_updated_user_id        = Column(String)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
