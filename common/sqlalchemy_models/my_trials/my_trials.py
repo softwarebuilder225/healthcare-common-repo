@@ -30,8 +30,8 @@ class MyTrialsStatus(enum.Enum):
 class MyTrials(Base):
     __tablename__ = "my_trials"
     __table_args__ = (
-        UniqueConstraint('my_trials_uq_id', name='uq_kitsa_my_trials'),
-        {'schema': 'kitsa'}
+        UniqueConstraint('my_trials_uq_id', name='uq_my_trials_my_trials'),
+        {'schema': 'my_trials'}
     )
 
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
@@ -39,7 +39,7 @@ class MyTrials(Base):
     org_id                  = Column(BigInteger, nullable=False)
     trial_id                = Column(String(255), nullable=False)
     my_trials_version_name   = Column(String(100), nullable=False)
-    status                  = Column(Enum(MyTrialsStatus, values_callable=lambda x: [e.value for e in x], schema='kitsa'), nullable=False, default="draft")
+    status                  = Column(Enum(MyTrialsStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, default="draft")
 
     tags                    = Column(ARRAY(String), server_default='{}')
     notes                   = Column(Text)
@@ -59,11 +59,11 @@ class MyTrialsInfo(Base):
     __tablename__ = "my_trials_trial_info"
     __table_args__ = (
         UniqueConstraint('my_trials_id', name='uq_my_trials_trial_info'),
-        {'schema': 'kitsa'}
+        {'schema': 'my_trials'}
     )
 
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    my_trials_id             = Column(BigInteger, ForeignKey('kitsa.my_trials.id', ondelete="CASCADE"), nullable=False, unique=True)
+    my_trials_id             = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False, unique=True)
 
     # Trial information
     trial_title             = Column(String(512))
@@ -79,11 +79,11 @@ class MyTrialsDocuments(Base):
     __tablename__ = "my_trials_documents"
     __table_args__ = (
         UniqueConstraint('my_trials_id', 'file_name', name='uq_my_trials_document'),
-        {'schema': 'kitsa'}
+        {'schema': 'my_trials'}
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
-    my_trials_id = Column(BigInteger, ForeignKey('kitsa.my_trials.id', ondelete="CASCADE"), nullable=False)
+    my_trials_id = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
     document_type = Column(String(20), nullable=False)
     file_name = Column(String(255), nullable=False)
     file_path = Column(String(512), nullable=False)  # S3 path or similar
@@ -108,11 +108,11 @@ class MyTrialsTeamMember(Base):
     __tablename__ = "my_trials_team_members"
     __table_args__ = (
         UniqueConstraint('my_trials_id', 'user_id', name='uq_my_trials_team_member'),
-        {'schema': 'kitsa'}
+        {'schema': 'my_trials'}
     )
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    my_trials_id         = Column(BigInteger, ForeignKey('kitsa.my_trials.id', ondelete="CASCADE"), nullable=False)
+    my_trials_id         = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
     user_id             = Column(BigInteger, ForeignKey('users.users.id', ondelete="CASCADE"), nullable=False)
     role                = Column(String(100), nullable=False)
     # Permissions
