@@ -233,7 +233,7 @@ async def get_fresh_async_session():
         yield session
     except Exception as ex:
         raise ex
-    finally:
+    else:
         await session.close()
 
 
