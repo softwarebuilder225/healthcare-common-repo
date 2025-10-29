@@ -6,26 +6,26 @@ based on the environment (local vs server).
 
 Quick Start:
     # In your main file (app.py, handler.py, etc.)
-    from common.utils.logging_utils import setup_logging
+    from common.utils.utils_logging import setup_logging
     setup_logging()
     
     # In any module - no need to define logger manually!
-    from common.utils.logging_utils import logger
+    from common.utils.utils_logging import logger
     
     logger.debug("This only shows locally")
     logger.info("This shows everywhere")
 
 Usage Patterns:
     # Pattern 1: Use the global logger (most common)
-    from common.utils.logging_utils import logger
+    from common.utils.utils_logging import logger
     logger.debug("Debug info")
     
     # Pattern 2: Get a named logger for specific modules
-    from common.utils.logging_utils import get_logger
+    from common.utils.utils_logging import get_logger
     logger = get_logger(__name__)
     
     # Pattern 3: Structured request tracing
-    from common.utils.logging_utils import logger, trace_request
+    from common.utils.utils_logging import logger, trace_request
     trace_request(logger, "API Call", user_id=123, endpoint="/send-message")
 
 Environment Variables:
@@ -68,13 +68,13 @@ def setup_logging(
     
     Example:
         # In your main application file
-        from common.utils.logging_utils import setup_logging, logger
+        from common.utils.utils_logging import setup_logging, logger
         
         setup_logging()
         logger.info("Application started")
         
         # In any other module
-        from common.utils.logging_utils import logger
+        from common.utils.utils_logging import logger
         logger.debug("Processing request...")
     """
     global logger
@@ -159,7 +159,7 @@ def get_logger(name: str) -> logging.Logger:
         Configured logger instance
     
     Example:
-        from common.utils.logging_utils import get_logger
+        from common.utils.utils_logging import get_logger
         
         logger = get_logger(__name__)
         logger.debug("Module-specific debug info")
@@ -184,7 +184,7 @@ def trace_request(
         **kwargs: Additional context to log as key=value pairs
     
     Example:
-        from common.utils.logging_utils import logger, trace_request
+        from common.utils.utils_logging import logger, trace_request
         
         trace_request(logger, "Handler Entry",
                      conversation_id=41,
@@ -225,7 +225,7 @@ def trace_function_call(
         **kwargs: Function parameters to log
     
     Example:
-        from common.utils.logging_utils import logger, trace_function_call
+        from common.utils.utils_logging import logger, trace_function_call
         
         def send_message(conversation_id: int, message: str):
             trace_function_call(logger, "send_message",
@@ -260,7 +260,7 @@ def debug_var(
         truncate: Maximum length of value to log (None = no truncation)
     
     Example:
-        from common.utils.logging_utils import logger, debug_var
+        from common.utils.utils_logging import logger, debug_var
         
         response = await agent.run(message)
         debug_var(logger, "response", response)
@@ -286,7 +286,7 @@ def is_debug_enabled() -> bool:
         True if DEBUG level is enabled
     
     Example:
-        from common.utils.logging_utils import logger, is_debug_enabled
+        from common.utils.utils_logging import logger, is_debug_enabled
         
         if is_debug_enabled():
             # Only compute expensive debug info if needed
@@ -321,7 +321,7 @@ def log_agent_result(
         include_full_trace: Log complete message trace including prompts (DEBUG only)
     
     Example:
-        from common.utils.logging_utils import logger, log_agent_result
+        from common.utils.utils_logging import logger, log_agent_result
         
         result = await agent.run(message, deps=deps)
         log_agent_result(logger, result, conversation_id=41)
@@ -414,7 +414,7 @@ def log_agent_usage(
         Dictionary with usage metrics
     
     Example:
-        from common.utils.logging_utils import logger, log_agent_usage
+        from common.utils.utils_logging import logger, log_agent_usage
         import time
         
         start = time.time()
