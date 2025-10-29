@@ -1,8 +1,7 @@
-from sqlalchemy                             import Column, String,ForeignKey, Boolean, Integer, Numeric, Text, UniqueConstraint, Float, ARRAY, JSON, DateTime, func, BigInteger
+from sqlalchemy                             import Column, String,ForeignKey, Boolean, Integer, Text, UniqueConstraint, Float, ARRAY, DateTime, func, BigInteger
 from sqlalchemy.dialects                    import postgresql
-
+from sqlalchemy.orm import relationship
 from common.sqlalchemy_models.base_class import Base
-
 
 
 class SmartMatch(Base):
@@ -13,7 +12,7 @@ class SmartMatch(Base):
 
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
-    trial_id                        = Column(String(50), nullable=False)
+    trial_id                        = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
     version_id                      = Column(Integer, nullable=False)
     job_id                          = Column(Integer, nullable=False)
 
@@ -40,6 +39,8 @@ class SmartMatch(Base):
     current_stage_status_id         = Column(String(100))
     workflow_initiated              = Column(Boolean)
 
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="smart_matches", passive_deletes=True)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -53,9 +54,9 @@ class SmartMatchDetails(Base):
 
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
-    trial_id                    = Column(String(50), nullable=False)
-    version_id                  = Column(Integer, nullable=False)
-    job_id                      = Column(Integer, nullable=False)
+    trial_id                        = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
+    version_id                      = Column(Integer, nullable=False)
+    job_id                          = Column(Integer, nullable=False)
 
     criteria_type               = Column(String(50), nullable=False)
     criteria_id                 = Column(Integer, nullable=False)
@@ -71,6 +72,9 @@ class SmartMatchDetails(Base):
     rating                      = Column(Integer)
     feedback                    = Column(Text)
 
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="smart_match_details", passive_deletes=True)
+
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
@@ -82,7 +86,7 @@ class SmartMatchJobs(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    trial_id                      = Column(String(50), nullable=False)
+    trial_id                        = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
     version_id                  = Column(Integer, nullable=False)
     job_id                      = Column(Integer, nullable=False)
 
@@ -106,6 +110,9 @@ class SmartMatchJobs(Base):
     created_user_id             = Column(String(100))
     created_timestamp           = Column(DateTime, server_default=func.now())
 
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="smart_match_jobs", passive_deletes=True)
+
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
@@ -120,8 +127,8 @@ class SmartMatchRelevantInfo(Base):
 
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
-    trial_id                      = Column(String(50), nullable=False)
-    version_id                  = Column(Integer, nullable=False)
+    trial_id                        = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
+    version_id                      = Column(Integer, nullable=False)
 
     criteria_type               = Column(String(50), nullable=False)
     criteria_id                 = Column(Integer, nullable=False)
@@ -134,6 +141,9 @@ class SmartMatchRelevantInfo(Base):
     knn_rank                    = Column(Integer)
     knn_score                   = Column(Float)
 
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="smart_match_relevant_info", passive_deletes=True)
+
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
@@ -145,9 +155,9 @@ class SmartMatchStatus(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
-    trial_id                      = Column(String(50), nullable=False)
-    version_id                  = Column(Integer, nullable=False)
-    job_id                      = Column(Integer, nullable=False)
+    trial_id                        = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
+    version_id                      = Column(Integer, nullable=False)
+    job_id                          = Column(Integer, nullable=False)
 
     stage_id                    = Column(String(100), nullable=False)
     stage_status_id             = Column(String(100), nullable=False)
@@ -162,6 +172,8 @@ class SmartMatchStatus(Base):
     exit_stage_status           = Column(Boolean)
     current_stage               = Column(Boolean)
 
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="smart_match_status", passive_deletes=True)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -174,12 +186,15 @@ class SmartMatchFacility(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    trial_id                      = Column(String(50), nullable=False)
-    version_id                  = Column(Integer, nullable=False)
-    volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
+    trial_id                        = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
+    version_id                      = Column(Integer, nullable=False)
+    volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     kitsa_facility_id           = Column(String(100), nullable=False)
     eligible                    = Column(Boolean)
     enrolled                    = Column(Boolean)
+
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="smart_match_facility", passive_deletes=True)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -194,10 +209,10 @@ class LlmResults(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    trial_id                      = Column(String(50), nullable=False)
-    version_id                  = Column(Integer, nullable=False)
-    job_id                      = Column(Integer, nullable=False)
-    volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
+    trial_id                        = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
+    version_id                      = Column(Integer, nullable=False)
+    job_id                          = Column(Integer, nullable=False)
+    volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     group_id                    = Column(Integer, nullable=False)
     subgroup_id                 = Column(Integer, nullable=False)
@@ -213,6 +228,8 @@ class LlmResults(Base):
     is_met                      = Column(String(50))
     details                     = Column(postgresql.JSONB, server_default='{}')
     
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="llm_results", passive_deletes=True)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -225,7 +242,7 @@ class SmartMatchInterimLocalCode(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    trial_id                      = Column(String(50), nullable=False)
+    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
     version_id                  = Column(Integer, nullable=False)    
     execution_type              = Column(String(100), nullable=False)
 
@@ -239,7 +256,8 @@ class SmartMatchInterimLocalCode(Base):
     notes                       = Column(Text)
     additional_info             = Column(postgresql.JSONB, server_default='{}')
 
-
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="interim_local_code", passive_deletes=True)
 
 
 class SmartMatchInterimGlobalCode(Base):
@@ -248,7 +266,7 @@ class SmartMatchInterimGlobalCode(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    trial_id                      = Column(String(50), nullable=False)
+    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
     version_id                  = Column(Integer, nullable=False)    
     execution_type              = Column(String(100), nullable=False)
 
@@ -262,6 +280,8 @@ class SmartMatchInterimGlobalCode(Base):
     notes                       = Column(Text)
     additional_info             = Column(postgresql.JSONB, server_default='{}')
 
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="interim_global_code", passive_deletes=True)
 
 
 class SmartMatchTrialVolunteerDetails(Base):
@@ -270,7 +290,7 @@ class SmartMatchTrialVolunteerDetails(Base):
 
     id                              = Column(BigInteger, primary_key=True, autoincrement=True)    
     org_id                          = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)
-    trial_id                          = Column(String(50), nullable=False)
+    trial_id                        = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
     version_id                      = Column(Integer, nullable=False)
     volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
@@ -280,3 +300,6 @@ class SmartMatchTrialVolunteerDetails(Base):
     current_stage_id                = Column(String(100))
     current_stage_status_id         = Column(String(100))
     workflow_initiated              = Column(Boolean)
+
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="trial_volunteer_details", passive_deletes=True)
