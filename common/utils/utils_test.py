@@ -7,11 +7,32 @@ from typing import AsyncGenerator, Any, Callable, Optional, Literal
 
 from common.db.direct_async_db_connect import get_db_session
 from common.cache.redis_session import get_redis_session
+from common.utils.utils_logging import setup_logging, logger
 
-logger = logging.getLogger(__name__)
 
-
-def setup_test_environment(stage: str = 'dev', run_local: bool = True):
+def setup_test_environment(
+    stage: str = 'dev', 
+    run_local: bool = True,
+    enable_logging: bool = True,
+    log_level: Optional[str] = None
+):
+    """
+    Set up test environment with proper configuration and logging.
+    
+    Args:
+        stage: Stage to test against (dev/stg/prd)
+        run_local: Whether running locally (enables SSH tunnel, DEBUG logging)
+        enable_logging: Whether to set up centralized logging (default: True)
+        log_level: Optional log level override (DEBUG, INFO, WARNING, ERROR)
+    
+    Example:
+        # In your test file's __main__ block:
+        if __name__ == "__main__":
+            setup_test_environment(stage='dev')  # Automatically enables logging
+            
+            # Run your tests...
+            result = test_handler(handler_send_message, request, stage='dev')
+    """
     
     # Validate stage
     if stage not in ("dev", "stg", "prd"):
@@ -24,6 +45,11 @@ def setup_test_environment(stage: str = 'dev', run_local: bool = True):
     
     if run_local:
         os.environ["USE_SSH_TUNNEL"] = "True"
+    
+    # Initialize logging FIRST (before other imports that might use logger)
+    if enable_logging:
+        setup_logging(log_level=log_level)
+        logger.info("🧪 Test environment initialized with centralized logging")
     
     try:
         # Remove cached modules that might have used old settings
@@ -127,13 +153,44 @@ async def run_handler_test(handler_func: Callable, request_obj: Any) -> Any:
         logger.error(f"Error in get_test_db: {e}", exc_info=True)
         raise
 
-def test_handler(handler_func: Callable, request_obj: Any, stage: Optional[str] = None) -> Any:
+def test_handler(
+    handler_func: Callable, 
+    request_obj: Any, 
+    stage: Optional[str] = None,
+    enable_logging: bool = True,
+    log_level: Optional[str] = None
+) -> Any:
     """
-    Test utility for handler functions
-    If stage is provided, it will be used to determine the database connection
+    Test utility for handler functions with automatic logging setup.
+    
+    Args:
+        handler_func: The handler function to test
+        request_obj: The request object to pass to the handler
+        stage: Optional stage (dev/stg/prd) for database connection
+        enable_logging: Whether to set up centralized logging (default: True)
+        log_level: Optional log level override (DEBUG, INFO, WARNING, ERROR)
+    
+    Example:
+        # Basic usage - automatically enables DEBUG logging
+        result = test_handler(handler_send_message, request, stage='dev')
+        
+        # Custom log level
+        result = test_handler(handler_send_message, request, stage='dev', log_level='INFO')
+        
+        # Disable logging setup (if already configured)
+        result = test_handler(handler_send_message, request, stage='dev', enable_logging=False)
     """
     if stage:
         # Set environment variable for stage
         os.environ["STAGE"] = stage
+    
+    # Set RUN_LOCAL to enable DEBUG logging by default in tests
+    if enable_logging and 'RUN_LOCAL' not in os.environ:
+        os.environ['RUN_LOCAL'] = 'true'
+    
+    # Initialize centralized logging if requested
+    if enable_logging:
+        setup_logging(log_level=log_level)
+        logger.info(f"🧪 Running test: {handler_func.__name__}")
     
     return asyncio.run(run_handler_test(handler_func, request_obj))

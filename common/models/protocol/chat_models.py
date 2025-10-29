@@ -82,12 +82,14 @@ class GetResearchAgentConversationsForm(BaseModel):
 class ConversationResponse(BaseModel):
     message                     : str = Field(description="Main response content in markdown format")
     # section_data                : Optional[SectionContent] = Field(default=None, description="Structured section data when available")
-    questions_for_user          : List[str] = Field(default_factory=list, description="List of questions the agent has for the user")
-    suggestions                 : List[str] = Field(default_factory=list, description="List of suggestions the agent has for the user")
-    should_finalize             : bool = Field(default=False, description="Whether the conversation should be finalized")
-    finalization_triggered      : bool = Field(default=False, description="Whether finalization has been triggered")
-    completeness_info           : Dict[str, Any] = Field(default_factory=dict, description="Information about the completeness of the conversation")
-    knowledge_items_referenced  : List[str] = Field(default_factory=list, description="List of knowledge items referenced in the conversation")
+    follow_up_questions         : List[str] = Field(
+        default_factory=list, 
+        description="2-3 intelligent, contextually relevant follow-up questions to guide the user"
+    )
+    references_list             : List[str] = Field(
+        default_factory=list, 
+        description="Scientific citations and references (format: Author et al. Title. Journal/Source Year; or FDA/EMA Guidance Title, Year)"
+    )
 
 
 
