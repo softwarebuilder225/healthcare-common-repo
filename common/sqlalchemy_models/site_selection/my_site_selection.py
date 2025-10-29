@@ -128,7 +128,7 @@ class SiteSelectionActivity(Base):
 
     # Activity details
     activity_type               = Column(String(100), nullable=False)
-    activity_detail             = Column(String(512))
+    activity_detail             = Column(Text)
     activity_info               = Column(JSONB, default={})  # Additional structured info about the activity
 
     # Priority and tags

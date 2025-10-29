@@ -75,6 +75,14 @@ class GetResearchAgentConversationsForm(BaseModel):
 
     user_id         : Optional[int] = None
 
+
+class DeleteConversationForm(BaseModel):
+    """Form for deleting a conversation"""
+    
+    user_id: int
+    protocol_id: int
+    conversation_id: int
+
 # ------------------------------------------------
 # Response Models
 # ------------------------------------------------
