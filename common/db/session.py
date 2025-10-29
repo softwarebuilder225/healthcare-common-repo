@@ -188,7 +188,7 @@ async def get_async_db() -> AsyncSession:
 
 
 @asynccontextmanager
-async def get_async_session(force_renew: bool = False):
+async def get_async_session():
     """
     Async context manager to get a database session
     
@@ -198,7 +198,7 @@ async def get_async_session(force_renew: bool = False):
         await session.commit()
     """
     # Initialize database engine if not already initialized
-    if force_renew or _async_engine is None or _async_session_factory is None:
+    if _async_engine is None or _async_session_factory is None:
         init_db_engine()
     
     # Create async database session
@@ -209,6 +209,30 @@ async def get_async_session(force_renew: bool = False):
     except Exception:
         await session.rollback()
         raise
+    finally:
+        await session.close()
+
+
+@asynccontextmanager
+async def get_fresh_async_session():
+    """
+    Async context manager to get a database session
+    
+    Example usage:
+    async with get_fresh_async_session() as session:
+        result = await session.execute(query)
+        await session.commit()
+    """
+    # Initialize database engine if not already initialized
+    if _async_engine is None or _async_session_factory is None:
+        init_db_engine()
+
+    # Create async database session
+    session = _async_session_factory()
+    try:
+        yield session
+    except Exception as ex:
+        raise ex
     finally:
         await session.close()
 
