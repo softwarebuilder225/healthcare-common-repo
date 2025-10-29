@@ -22,6 +22,11 @@ from .ie import (
     IEInterimLocalCode
 )
 
+from .pre_screening import (
+    MyPreScreening,
+    PreScreeningTrialInfo
+)
+
 __all__ = [
     # Smart Match models
     'SmartMatch',
@@ -40,5 +45,8 @@ __all__ = [
     'IEQueryMapping',
     'QueryRegistry',
     'IEInterimGlobalCode',
-    'IEInterimLocalCode'
+    'IEInterimLocalCode',
+    # Pre-Screening models
+    'MyPreScreening',
+    'PreScreeningTrialInfo'  
 ]
