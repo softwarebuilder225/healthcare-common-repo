@@ -4,13 +4,13 @@ from contextlib import asynccontextmanager
 from typing import Callable, Any, TypeVar, Coroutine
 from functools import wraps
 
-from common.db.session import init_db_engine, dispose_engines, close_ssh_tunnel, get_async_session
+from common.db.session import init_db_engine, dispose_engines, close_ssh_tunnel, get_async_session, get_fresh_async_session
 
 # Set up logging
 logger = logging.getLogger(__name__)
 
 @asynccontextmanager
-async def get_db_session(force_renew: bool = False):
+async def get_db_session():
     """
     Get an async session - wrapper around session.get_async_session
     This is the main function that handlers should import and use.
@@ -20,7 +20,22 @@ async def get_db_session(force_renew: bool = False):
         # Use session for database operations
         result = await session.execute(query)
     """
-    async with get_async_session(force_renew=force_renew) as session:
+    async with get_async_session() as session:
+        yield session
+
+
+@asynccontextmanager
+async def get_fresh_db_session():
+    """
+    Get an async session - wrapper around session.get_async_session
+    This is the main function that handlers should import and use.
+    
+    Example usage:
+    async with get_fresh_db_session() as session:
+        # Use session for database operations
+        result = await session.execute(query)
+    """
+    async with get_fresh_async_session() as session:
         yield session
 
 
