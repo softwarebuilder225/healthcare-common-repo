@@ -1,8 +1,7 @@
 from sqlalchemy             import Column, ForeignKey, String, Index, Boolean, Integer, Numeric, Text, UniqueConstraint, ARRAY, JSON, DateTime, func, Float, BigInteger
 from sqlalchemy.dialects    import postgresql
 from common.sqlalchemy_models.base_class import Base
-
-
+from sqlalchemy.orm import relationship
 
 
 class IESource(Base):
@@ -11,7 +10,7 @@ class IESource(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    trial_id                    = Column(String(50), nullable=False)
+    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
     version_id                  = Column(Integer, nullable=False)
     version_name                = Column(String(255))
     source                      = Column(String(255))
@@ -38,6 +37,8 @@ class IESource(Base):
     notes                       = Column(Text)
     tags                        = Column(ARRAY(String), server_default='{}')
 
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="ie_sources", passive_deletes=True)
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
     
@@ -50,7 +51,7 @@ class KitsaIESplit(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
 
-    trial_id                    = Column(String(50), nullable=False)
+    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
     version_id                  = Column(Integer, nullable=False)
     criteria_type               = Column(String(50), nullable=False)
     criteria_id                 = Column(Integer, nullable=False)
@@ -62,6 +63,8 @@ class KitsaIESplit(Base):
     criteria_info               = Column(postgresql.JSONB, server_default='{}')
     criteria_run_mechanism      = Column(postgresql.JSONB, server_default='{}')
 
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="ie_splits", passive_deletes=True)
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
@@ -79,8 +82,11 @@ class IEQueryMapping(Base):
     query_id                        = Column(Integer, nullable=False)
     query_heading                   = Column(String(500), nullable=False)
     query_text                      = Column(Text, nullable=False)
-    trial_id                        = Column(String(50), nullable=False)
+    trial_id                        = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
     version_id                      = Column(Integer, nullable=False)
+
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="ie_query_mappings", passive_deletes=True)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -111,7 +117,7 @@ class IEInterimGlobalCode(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    trial_id                    = Column(String(50), nullable=False)
+    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
     version_id                  = Column(Integer, nullable=False)
 
     query_title                 = Column(String(500))
@@ -122,6 +128,8 @@ class IEInterimGlobalCode(Base):
     tags                        = Column(ARRAY(String), server_default='{}')
     additional_info             = Column(postgresql.JSONB, server_default='{}')
 
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="ie_interim_global_codes", passive_deletes=True)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -134,7 +142,7 @@ class IEInterimLocalCode(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    trial_id                    = Column(String(50), nullable=False)
+    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
     version_id                  = Column(Integer, nullable=False)
 
     query_title                 = Column(String(500))
@@ -144,6 +152,9 @@ class IEInterimLocalCode(Base):
     notes                       = Column(Text)
     tags                        = Column(ARRAY(String), server_default='{}')
     additional_info             = Column(postgresql.JSONB, server_default='{}')
+
+    # Relationships
+    pre_screening = relationship("MyPreScreening", back_populates="ie_interim_local_codes", passive_deletes=True)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}

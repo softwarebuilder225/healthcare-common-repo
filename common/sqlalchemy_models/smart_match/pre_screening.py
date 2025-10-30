@@ -42,6 +42,11 @@ class MyPreScreening(Base):
     interim_local_code          = relationship("SmartMatchInterimLocalCode", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     interim_global_code         = relationship("SmartMatchInterimGlobalCode", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     trial_volunteer_details     = relationship("SmartMatchTrialVolunteerDetails", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
+    ie_sources                  = relationship("IESource", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
+    ie_splits                   = relationship("KitsaIESplit", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
+    ie_query_mappings           = relationship("IEQueryMapping", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
+    ie_interim_global_codes     = relationship("IEInterimGlobalCode", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
+    ie_interim_local_codes      = relationship("IEInterimLocalCode", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
 
     @classmethod
     def generate_pre_screening_id(cls):
