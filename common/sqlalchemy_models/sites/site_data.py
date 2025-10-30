@@ -153,14 +153,14 @@ class SiteDataGoogleMaps(Base):
     """
     __tablename__  = 'site_data_google_maps'
     __table_args__ = (
-        UniqueConstraint('site_id', 'field_name', name='uq_site_data_google_maps'),
+        UniqueConstraint('place_id', 'field_name', name='uq_site_data_google_maps'),
         {'schema': 'sites'}
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     
     # Core relationships
-    site_id           = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+    place_id          = Column(String(256), nullable=False)
     field_name        = Column(String(256), nullable=False)
     field_label       = Column(String(512), nullable=False)  # e.g., 'Google Place ID', 'Formatted Address'
     field_data_type   = Column(Enum(QuestionDataType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False)
@@ -176,9 +176,6 @@ class SiteDataGoogleMaps(Base):
     
     # Timestamps
     source_updated_at = Column(DateTime)                             
-    
-    # Relationships
-    site              = relationship("KitsaSite", back_populates="google_maps_data")
 
 
 # -------------------------------------------------------------------------
