@@ -24,8 +24,8 @@ from .ie import (
 
 from .pre_screening import (
     MyPreScreening,
-    PreScreeningTrialInfo
-)
+    PreScreeningTrialInfo,
+    PreScreeningEligibilitiesWeight)
 
 __all__ = [
     # Smart Match models
@@ -48,5 +48,6 @@ __all__ = [
     'IEInterimLocalCode',
     # Pre-Screening models
     'MyPreScreening',
-    'PreScreeningTrialInfo'  
+    'PreScreeningTrialInfo',
+    'PreScreeningEligibilitiesWeight'
 ]
