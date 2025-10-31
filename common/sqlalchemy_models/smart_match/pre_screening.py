@@ -25,13 +25,14 @@ class MyPreScreening(Base):
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     pre_screening_uq_id         = Column(String(16), nullable=False, unique=True)
-    org_id                      = Column(BigInteger, nullable=False)
-    trial_id                    = Column(String(255), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
+    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
     protocol_version_name       = Column(String(100), nullable=False)
     status                      = Column(Enum(PreScreeningStatus, values_callable=lambda x: [e.value for e in x], schema='smart_match'), nullable=False, default="draft")
 
     # Relationships
-    trial_info                  = relationship("PreScreeningTrialInfo", back_populates="protocol", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
+    trial_info                  = relationship("PreScreeningTrialInfo", back_populates="pre_screening", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
+    eligibilitys_weight        = relationship("PreScreeningEligibilitiesWeight", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     smart_matches               = relationship("SmartMatch", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     smart_match_details         = relationship("SmartMatchDetails", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     smart_match_jobs            = relationship("SmartMatchJobs", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
@@ -52,6 +53,8 @@ class MyPreScreening(Base):
     def generate_pre_screening_id(cls):
         """Generate a unique pre-screening ID"""
         return f"KSM-{uuid.uuid4().hex[:8].upper()}"
+    # Relationships
+
 
     
 class PreScreeningTrialInfo(Base):
@@ -81,4 +84,22 @@ class PreScreeningTrialInfo(Base):
     study_design            = Column(postgresql.JSONB, default={})  # Study design (e.g., Randomized, Observational)
     
     # Relationships
-    protocol                = relationship("MyPreScreening", back_populates="trial_info", passive_deletes=True)
+    pre_screening           = relationship("MyPreScreening", back_populates="trial_info", passive_deletes=True)
+
+
+class PreScreeningEligibilitiesWeight(Base):
+    __tablename__ = 'pre_screening_eligibilities_weight'
+    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'version_id', 'criteria_type', 'criteria_id', name='uq_pre_screening_eligibilities_weight'), {'schema': 'kitsa'})
+
+    id                          = Column(Integer, primary_key=True, autoincrement=True)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
+    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
+    version_id                  = Column(Integer, primary_key=True)
+    criteria_type               = Column(String(50), primary_key=True)
+    criteria_id                 = Column(Integer, primary_key=True)
+    criteria_text               = Column(Text)
+    criteria_weight             = Column(Float)
+
+    # Relationships 
+    pre_screening               = relationship("MyPreScreening", back_populates="eligibilitys_weight", passive_deletes=True)
+    
