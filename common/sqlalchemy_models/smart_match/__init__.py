@@ -19,7 +19,8 @@ from .ie import (
     IEQueryMapping,
     QueryRegistry,
     IEInterimGlobalCode,
-    IEInterimLocalCode
+    IEInterimLocalCode,
+    IEQueryRegistryEmbeddings
 )
 
 from .pre_screening import (
@@ -46,6 +47,7 @@ __all__ = [
     'QueryRegistry',
     'IEInterimGlobalCode',
     'IEInterimLocalCode',
+    'IEQueryRegistryEmbeddings',
     # Pre-Screening models
     'MyPreScreening',
     'PreScreeningTrialInfo',
