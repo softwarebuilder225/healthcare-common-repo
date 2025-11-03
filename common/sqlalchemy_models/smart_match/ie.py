@@ -2,7 +2,7 @@ from sqlalchemy             import Column, ForeignKey, String, Index, Boolean, I
 from sqlalchemy.dialects    import postgresql
 from common.sqlalchemy_models.base_class import Base
 from sqlalchemy.orm import relationship
-
+from pgvector.sqlalchemy import Vector
 
 class IESource(Base):
     __tablename__ = 'kitsa_ie_source'
@@ -158,3 +158,18 @@ class IEInterimLocalCode(Base):
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    
+class IEQueryRegistryEmbeddings(Base):
+    __tablename__ = 'kitsa_ie_query_registry_embeddings'
+    __table_args__ = (UniqueConstraint('query_id', 'embedding_model_name', name='uq_kitsa_ie_query_registry_embeddings'), {'schema': 'kitsa'})
+
+    id                              = Column(BigInteger, primary_key=True, autoincrement=True)
+
+    query_id                        = Column(Integer, nullable=False)
+    embedding_model_name            = Column(String, nullable=False)
+
+    query_token_length              = Column(Integer)
+    query_text_hash                 = Column(String)
+    query_embeddings_1024           = Column(Vector(1024))
+    embedding_model_length          = Column(Integer)
+ 
