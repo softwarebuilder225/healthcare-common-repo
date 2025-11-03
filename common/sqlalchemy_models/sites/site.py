@@ -66,7 +66,6 @@ class KitsaSite(Base):
 
     # Public Sources
     public_source_data      = relationship("SiteDataPublicSource", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
-    google_maps_data        = relationship("SiteDataGoogleMaps", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
     ctgov_data              = relationship("SiteDataCtGovTrials", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
     answer_registry_data    = relationship("SiteDataAnswerRegistry", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
     
