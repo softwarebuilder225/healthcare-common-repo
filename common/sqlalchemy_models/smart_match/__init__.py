@@ -19,13 +19,15 @@ from .ie import (
     IEQueryMapping,
     QueryRegistry,
     IEInterimGlobalCode,
-    IEInterimLocalCode
+    IEInterimLocalCode,
+    IEQueryRegistryEmbeddings
 )
 
 from .pre_screening import (
     MyPreScreening,
-    PreScreeningTrialInfo
-)
+    PreScreeningTrialInfo,
+    PreScreeningEligibilitiesWeight,
+    PreScreeningStudies)
 
 __all__ = [
     # Smart Match models
@@ -46,7 +48,10 @@ __all__ = [
     'QueryRegistry',
     'IEInterimGlobalCode',
     'IEInterimLocalCode',
+    'IEQueryRegistryEmbeddings',
     # Pre-Screening models
     'MyPreScreening',
-    'PreScreeningTrialInfo'  
+    'PreScreeningTrialInfo',
+    'PreScreeningEligibilitiesWeight',
+    'PreScreeningStudies'
 ]
