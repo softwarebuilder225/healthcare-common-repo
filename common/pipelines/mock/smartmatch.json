@@ -1,0 +1,293 @@
+{
+    "pipeline_id": "smartmatch",
+    "pipeline_name": "SmartMatch Pipeline",
+    "pipeline_description": "",
+    "stages": [
+        {
+            "stage_id": "smart_match_basic",
+            "stage_name": "SmartMatch Basic",
+            "stage_description": "",
+            "stage_run_config": {},
+            "resource_config": {
+                "cpu": 1024,
+                "memory": 2048
+            },
+            "parameters": [
+                {
+                    "name": "batch_size",
+                    "param_type": "number",
+                    "default": 1000
+                }
+            ]
+        },
+        {
+            "stage_id": "smart_match_interim",
+            "stage_name": "SmartMatch Interim",
+            "stage_description": "",
+            "stage_run_config": {},
+            "resource_config": {
+                "cpu": 8192,
+                "memory": 16384
+            },
+            "parameters": [
+                {
+                    "name": "batch_size",
+                    "param_type": "number",
+                    "default": 1000
+                },
+                {
+                    "name": "max_concurrent",
+                    "param_type": "number",
+                    "default": 10
+                }
+            ]
+        },
+        {
+            "stage_id": "smart_match_ocr",
+            "stage_name": "SmartMatch OCR",
+            "stage_description": "",
+            "stage_run_config": {},
+            "resource_config": {
+                "cpu": 4096,
+                "memory": 8192
+            },
+            "parameters": [
+                {
+                    "name": "max_workers",
+                    "param_type": "number",
+                    "default": 10
+                },
+                {
+                    "name": "batch_size",
+                    "param_type": "number",
+                    "default": 1000
+                }
+            ]
+        },
+        {
+            "stage_id": "ehr_embed",
+            "stage_name": "EHR Embeded",
+            "stage_description": "",
+            "stage_run_config": {},
+            "resource_config": {
+                "cpu": 2048,
+                "memory": 4096
+            },
+            "parameters": []
+        },
+        {
+            "stage_id": "ehr_relevant_info",
+            "stage_name": "EHR Relevant Info",
+            "stage_description": "",
+            "stage_run_config": {},
+            "resource_config": {
+                "cpu": 4096,
+                "memory": 8192
+            },
+            "parameters": []
+        },
+        {
+            "stage_id": "smart_match_llm_in",
+            "stage_name": "SmartMatch LLM (inclusion)",
+            "stage_description": "",
+            "stage_run_config": {},
+            "resource_config": {
+                "cpu": 2048,
+                "memory": 4096
+            },
+            "parameters": [
+                {
+                    "name": "llm_model_name",
+                    "param_type": "text",
+                    "default": "kitsaai/Kista_2025_14B_3321"
+                },
+                {
+                    "name": "embedding_model_name",
+                    "param_type": "text",
+                    "default": "Marqo/dunzhang-stella_en_400M_v5"
+                },
+                {
+                    "name": "notes_filter",
+                    "param_type": "select",
+                    "default": "false",
+                    "choices": ["true", "false"]
+                },
+                {
+                    "name": "existing_data_processing",
+                    "param_type": "select",
+                    "default": "skip",
+                    "choices": ["delete", "skip", "rerun"]
+                },
+                {
+                    "name": "number_of_volunteers",
+                    "param_type": "number",
+                    "default": 100
+                },
+                {
+                    "name": "knn_rank",
+                    "param_type": "number",
+                    "default": 2
+                },
+                {
+                    "name": "context_window_available",
+                    "param_type": "number",
+                    "default": 15000
+                },
+                {
+                    "name": "n_few_shot_examples",
+                    "param_type": "number",
+                    "default": 2
+                },
+                {
+                    "name": "max_queries_in_group",
+                    "param_type": "number",
+                    "default": 9
+                },
+                {
+                    "name": "concurrent_batches",
+                    "param_type": "number",
+                    "default": 4
+                },
+                {
+                    "name": "commit_size",
+                    "param_type": "number",
+                    "default": 20
+                },
+                {
+                    "name": "ehr_chunk_knn",
+                    "param_type": "number",
+                    "default": 1
+                },
+                {
+                    "name": "ehr_chunk_size",
+                    "param_type": "number",
+                    "default": 5
+                },
+                {
+                    "name": "max_token_count",
+                    "param_type": "number",
+                    "default": 28000
+                },
+                {
+                    "name": "run_for_criteria_type",
+                    "param_type": "text",
+                    "default": "inclusion",
+                    "readonly": true
+                }
+            ]
+        },
+        {
+            "stage_id": "smart_match_llm_ex",
+            "stage_name": "SmartMatch LLM (exclusion)",
+            "stage_description": "",
+            "stage_run_config": {},
+            "resource_config": {
+                "cpu": 2048,
+                "memory": 4096
+            },
+            "parameters": [
+                {
+                    "name": "llm_model_name",
+                    "param_type": "text",
+                    "default": "kitsaai/Kista_2025_14B_3321"
+                },
+                {
+                    "name": "embedding_model_name",
+                    "param_type": "text",
+                    "default": "Marqo/dunzhang-stella_en_400M_v5"
+                },
+                {
+                    "name": "notes_filter",
+                    "param_type": "select",
+                    "default": "false",
+                    "choices": ["true", "false"]
+                },
+                {
+                    "name": "existing_data_processing",
+                    "param_type": "select",
+                    "default": "skip",
+                    "choices": ["delete", "skip", "rerun"]
+                },
+                {
+                    "name": "number_of_volunteers",
+                    "param_type": "number",
+                    "default": 100
+                },
+                {
+                    "name": "knn_rank",
+                    "param_type": "number",
+                    "default": 2
+                },
+                {
+                    "name": "context_window_available",
+                    "param_type": "number",
+                    "default": 15000
+                },
+                {
+                    "name": "n_few_shot_examples",
+                    "param_type": "number",
+                    "default": 2
+                },
+                {
+                    "name": "max_queries_in_group",
+                    "param_type": "number",
+                    "default": 9
+                },
+                {
+                    "name": "concurrent_batches",
+                    "param_type": "number",
+                    "default": 4
+                },
+                {
+                    "name": "commit_size",
+                    "param_type": "number",
+                    "default": 20
+                },
+                {
+                    "name": "ehr_chunk_knn",
+                    "param_type": "number",
+                    "default": 1
+                },
+                {
+                    "name": "ehr_chunk_size",
+                    "param_type": "number",
+                    "default": 5
+                },
+                {
+                    "name": "max_token_count",
+                    "param_type": "number",
+                    "default": 28000
+                },
+                {
+                    "name": "run_for_criteria_type",
+                    "param_type": "text",
+                    "default": "exclusion",
+                    "readonly": true
+                }
+            ]
+        }
+    ],
+    "parameters": [
+        {
+            "name": "ehr",
+            "param_type": "text",
+            "default": "sevocity"
+        },
+        {
+            "name": "org_id",
+            "param_type": "text",
+            "default": "careunitedresearch"
+        },
+        {
+            "name": "trial_id",
+            "param_type": "text",
+            "default": ""
+        },
+        {
+            "name": "version_id",
+            "param_type": "number",
+            "default": 1
+        }
+    ],
+    "ecs_params": "ehr/pipeline/tasks"
+}
