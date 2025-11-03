@@ -1,3 +1,4 @@
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import ARRAY, BigInteger, Boolean, Column, Float, ForeignKey, Integer, String, Text, Date, DateTime, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
@@ -660,4 +661,53 @@ class MyVolunteersDocuments(Base):
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+class MyVolunteersEhrEmbeddings(Base):
+    __tablename__ = 'my_volunteers_ehr_embeddings'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'embedding_model_name', 'ehr_section_name', 'ehr_section_hash', 'chunk_id', name='uq_my_volunteers_ehr_embeddings'), {'schema': 'patschema'})
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
+    ehr                         = Column(String(50), nullable=False)
     
+    embedding_model_name        = Column(String(100), nullable=False)
+    ehr_section_name            = Column(String(100), nullable=False)
+    ehr_section_hash            = Column(String(64), nullable=False)
+    chunk_id                    = Column(Integer, nullable=False)
+
+    chunk_text                  = Column(Text)
+    chunk_start                 = Column(Integer)
+    chunk_token_count           = Column(Integer)
+    chunk_embeddings_1024       = Column(Vector(1024))
+    embedding_model_length      = Column(Integer)
+
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    
+class MyVolunteersNotesEmbeddings(Base):
+    __tablename__ = 'my_volunteers_patient_notes_embeddings'
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'internal_id', 'embedding_model_name', 'chunk_id', name='uq_my_volunteers_notes_embeddings'), {'schema': 'patschema'})
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
+    ehr                         = Column(String(50), nullable=False)
+
+    internal_id                 = Column(Integer, nullable=False)
+    embedding_model_name        = Column(String(100), nullable=False)
+    chunk_id                    = Column(Integer, nullable=False)
+
+    clinical_notes_token_count  = Column(Integer)
+    clinical_notes_text_hash    = Column(String(64))
+    chunk_text                  = Column(Text)
+    chunk_start                 = Column(Integer)
+    chunk_token_count           = Column(Integer)
+    chunk_embeddings_1024       = Column(Vector(1024))
+    embedding_model_length      = Column(Integer)
+
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
