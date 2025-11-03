@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy                             import Column, String,ForeignKey, Boolean, Integer, Numeric, Text, UniqueConstraint, Float, ARRAY, JSON, DateTime, func, BigInteger, Enum
+from sqlalchemy                             import Column, String,ForeignKey, Boolean, Integer, Numeric, Text, UniqueConstraint, Float, ARRAY, JSON, DateTime, func, BigInteger, Enum,Date
 from sqlalchemy.dialects                    import postgresql
 from sqlalchemy.orm import relationship
 from common.sqlalchemy_models.base_class import Base
@@ -105,3 +105,45 @@ class PreScreeningEligibilitiesWeight(Base):
     # Relationships 
     pre_screening               = relationship("MyPreScreening", back_populates="eligibilitys_weight", passive_deletes=True)
     
+class PreScreeningStudies(Base):
+    __tablename__ = "pre_screening_studies"
+    __table_args__ = (UniqueConstraint('trial_id', 'version_id', name='uq_pre_screening_studies'), {'schema': 'schema'})
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+
+    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
+    version_id                  = Column(Integer, nullable=False)
+
+    trial_display_name          = Column(String(255))
+
+    study_first_submitted_date  = Column(Date)
+    start_date                  = Column(Date)
+    completion_date_type        = Column(String(50))
+    completion_date             = Column(Date)
+    target_duration             = Column(String(100))
+    study_type                  = Column(String(100))
+    acronym                     = Column(String(50))
+    brief_title                 = Column(String(512))
+    official_title              = Column(String(1000))
+    overall_status              = Column(String(100))
+    phase                       = Column(String(50))
+    enrollment                  = Column(Integer)
+    enrollment_type             = Column(String(50))
+    source                      = Column(String(255))
+    limitations_and_caveats     = Column(String(1000))
+    number_of_arms              = Column(Integer)
+    number_of_groups            = Column(Integer)
+    why_stopped                 = Column(String(500))
+    has_expanded_access         = Column(Boolean)
+    is_fda_regulated_drug       = Column(Boolean)
+    is_fda_regulated_device     = Column(Boolean)
+    is_unapproved_device        = Column(Boolean)
+    source_class                = Column(String(100))
+    trial_status                = Column(String(100))
+    status                      = Column(String(100))
+
+    notes                       = Column(String(2000))
+    tags                        = Column(ARRAY(String), server_default='{}')
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
