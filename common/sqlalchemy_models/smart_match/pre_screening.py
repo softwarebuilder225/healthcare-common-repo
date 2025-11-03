@@ -29,6 +29,8 @@ class MyPreScreening(Base):
     trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
     protocol_version_name       = Column(String(100), nullable=False)
     status                      = Column(Enum(PreScreeningStatus, values_callable=lambda x: [e.value for e in x], schema='smart_match'), nullable=False, default="draft")
+    tags                        = Column(ARRAY(String), server_default='{}')
+    notes                       = Column(Text) 
 
     # Relationships
     trial_info                  = relationship("PreScreeningTrialInfo", back_populates="pre_screening", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
