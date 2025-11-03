@@ -74,7 +74,10 @@ class KitsaSite(Base):
     site_selection_sites    = relationship("MySiteSelectionSites", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
     
     # Team Members
-    team_members            = relationship("SiteTeamMember", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    team_members                = relationship("SiteTeamMember", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+    site_selection_team_members = relationship("MySiteTeamMember", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
+
+
 
     @classmethod
     def generate_kitsa_id(cls):
