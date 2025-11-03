@@ -26,7 +26,8 @@ from .ie import (
 from .pre_screening import (
     MyPreScreening,
     PreScreeningTrialInfo,
-    PreScreeningEligibilitiesWeight)
+    PreScreeningEligibilitiesWeight,
+    PreScreeningStudies)
 
 __all__ = [
     # Smart Match models
@@ -51,5 +52,6 @@ __all__ = [
     # Pre-Screening models
     'MyPreScreening',
     'PreScreeningTrialInfo',
-    'PreScreeningEligibilitiesWeight'
+    'PreScreeningEligibilitiesWeight',
+    'PreScreeningStudies'
 ]
