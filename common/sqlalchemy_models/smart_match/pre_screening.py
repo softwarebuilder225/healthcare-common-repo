@@ -43,6 +43,9 @@ class MyPreScreening(Base):
     interim_global_code         = relationship("SmartMatchInterimGlobalCode", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     trial_volunteer_details     = relationship("SmartMatchTrialVolunteerDetails", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
 
+    notes                       = Column(String)
+    tags                        = Column(ARRAY(String), server_default='{}')
+
     @classmethod
     def generate_pre_screening_id(cls):
         """Generate a unique pre-screening ID"""
