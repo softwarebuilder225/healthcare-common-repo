@@ -26,7 +26,7 @@ class MyPreScreening(Base):
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     pre_screening_uq_id         = Column(String(16), nullable=False, unique=True)
     org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
+    trial_id                    = Column(String(20), nullable=False)
     protocol_version_name       = Column(String(100), nullable=False)
     status                      = Column(Enum(PreScreeningStatus, values_callable=lambda x: [e.value for e in x], schema='smart_match'), nullable=False, default="draft")
     tags                        = Column(ARRAY(String), server_default='{}')
@@ -72,19 +72,9 @@ class PreScreeningTrialInfo(Base):
     # Trial information
     trial_title             = Column(String(512))
     conditions              = Column(ARRAY(String))
-    background_scientific   = Column(Text)
-    trial_rationale         = Column(Text)
-    trial_constraints       = Column(Text)
-    target_demographic      = Column(postgresql.JSONB, server_default='{}')  # Age range, gender, etc.
+    trial_info              = Column(Text)  # Age range, gender, etc.
     sponsors                = Column(ARRAY(String(100)), server_default='{}')  # List of sponsors
-    # Additional trial metadata
-    primary_indication      = Column(String(255))
-    study_phase             = Column(String(50))  # Phase I, II, III, IV
-    study_type              = Column(String(100))  # Interventional, Observational
-    intervention_model      = Column(String(100))  # Parallel, Crossover, Single Group
-    primary_purpose         = Column(String(255))  # Treatment, Prevention, Diagnostic
-    study_design            = Column(postgresql.JSONB, default={})  # Study design (e.g., Randomized, Observational)
-    
+
     # Relationships
     pre_screening           = relationship("MyPreScreening", back_populates="trial_info", passive_deletes=True)
 
