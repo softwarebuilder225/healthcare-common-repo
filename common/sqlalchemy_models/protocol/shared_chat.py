@@ -38,7 +38,6 @@ class SharedConversation(Base):
     protocol = relationship("MyProtocol", back_populates="shared_conversations", passive_deletes=True)
     agent = relationship("SectionAgentRelation", back_populates="shared_conversations", passive_deletes=True)
     messages = relationship("SharedConversationMessage", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
-    agent_states = relationship("AgentState", back_populates="shared_conversation", cascade="all, delete-orphan", passive_deletes=True)
     summaries = relationship("SharedConversationSummary", back_populates="conversation", foreign_keys="SharedConversationSummary.conversation_id", cascade="all, delete-orphan", passive_deletes=True)
     last_summary = relationship("SharedConversationSummary", foreign_keys=[last_summary_message_id], passive_deletes=True)
 
