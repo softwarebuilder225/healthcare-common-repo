@@ -1,6 +1,7 @@
 # Import all site selection models to ensure they're registered with SQLAlchemy
 from .my_site_selection import (
     MySiteSelection,
+    MySiteTeamMember,
     SiteSelectionTrialInfo,
     SiteSelectionTeamMember,
     MySiteSelectionSites,
@@ -19,6 +20,7 @@ from .enum import (
 __all__ = [
     # Site selection models
     'MySiteSelection',
+    'MySiteTeamMember',
     'SiteSelectionTrialInfo', 
     'SiteSelectionTeamMember',
     'MySiteSelectionSites',
