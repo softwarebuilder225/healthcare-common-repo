@@ -15,6 +15,7 @@ from .sections import SectionList, SectionAgentRelation, SectionInfo
 
 # Import chat models that depend on sections
 from .chat import Conversation, ConversationMessage, ConversationSummary
+from .shared_chat import SharedConversation, SharedConversationMessage, SharedConversationSummary
 
 # Import agent state that depends on both sections and conversations
 from .agent import AgentState
@@ -57,6 +58,7 @@ __all__ = [
     
     # Chat models
     'Conversation', 'ConversationMessage', 'ConversationSummary',
+    'SharedConversation', 'SharedConversationMessage', 'SharedConversationSummary',
     
     # Approval models
     'WorkflowDefinition', 'WorkflowStage', 'WorkflowStageInstance',

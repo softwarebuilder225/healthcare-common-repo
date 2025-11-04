@@ -75,6 +75,7 @@ class SectionAgentRelation(Base):
     section                     = relationship("SectionList", back_populates="section_agent_relations", passive_deletes=True)
     model                       = relationship("AgentModelList", foreign_keys=[model_id], passive_deletes=True)
     conversations               = relationship("Conversation", back_populates="agent", cascade="all, delete-orphan", passive_deletes=True)
+    shared_conversations        = relationship("SharedConversation", back_populates="agent", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class SectionInfo(Base):
