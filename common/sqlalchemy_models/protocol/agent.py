@@ -56,7 +56,8 @@ class AgentState(Base):
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id", ondelete="CASCADE"), nullable=True)
-    conversation_id             = Column(BigInteger, ForeignKey("protocol.conversations.id", ondelete="CASCADE"), nullable=False)
+    conversation_id             = Column(BigInteger, ForeignKey("protocol.conversations.id", ondelete="CASCADE"), nullable=True)
+    shared_conversation_id      = Column(BigInteger, ForeignKey("protocol.shared_conversations.id", ondelete="CASCADE"), nullable=True)
     
     # State tracking
     gathered_information        = Column(postgresql.JSONB, server_default='{}')
@@ -70,6 +71,7 @@ class AgentState(Base):
     # Relationships
     section                     = relationship("SectionList", back_populates="agent_states", passive_deletes=True)
     conversation                = relationship("Conversation", back_populates="agent_states", passive_deletes=True)
+    shared_conversation         = relationship("SharedConversation", back_populates="agent_states", passive_deletes=True)
 
 
 class AgentModelList(Base):
@@ -101,3 +103,4 @@ class AgentModelList(Base):
     agent_masters_default       = relationship("AgentMaster", back_populates="default_model", foreign_keys="AgentMaster.default_model_id")
     section_agent_relations     = relationship("SectionAgentRelation", back_populates="model", foreign_keys="SectionAgentRelation.model_id")
     conversation_messages       = relationship("ConversationMessage", back_populates="model", foreign_keys="ConversationMessage.model_id")
+    shared_conversation_messages = relationship("SharedConversationMessage", back_populates="model", foreign_keys="SharedConversationMessage.model_id")
