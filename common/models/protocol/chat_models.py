@@ -89,16 +89,36 @@ class DeleteConversationForm(BaseModel):
 
 class ConversationResponse(BaseModel):
     message                     : str = Field(description="Main response content in markdown format")
-    # section_data                : Optional[SectionContent] = Field(default=None, description="Structured section data when available")
-    follow_up_questions         : List[str] = Field(
+    
+    follow_up_questions: List[str] = Field(
         default_factory=list, 
-        description="2-3 intelligent, contextually relevant follow-up questions to guide the user"
+        description="""2-3 intelligent questions the USER could ask the AGENT to deepen their understanding. 
+        These should be phrased as questions FROM the user TO the agent, helping users discover blind spots 
+        and explore areas they wouldn't have thought to investigate. 
+        Format examples:
+        - 'Could you explain how [Company X] handled [similar situation] in their trial?'
+        - 'Can you walk me through the implications of [technical choice]?'
+        - 'What would happen if we [alternative approach]?'
+        - 'How does [our approach] compare to [industry standard]?'
+        
+        These questions should:
+        1. Reveal non-obvious insights or alternatives
+        2. Build on the current discussion context  
+        3. Help users learn what experts would ask
+        4. Open doors to deeper technical or strategic discussions
+        
+        NOT questions the agent asks the user about resources, timelines, or logistics."""
     )
-    references_list             : List[str] = Field(
+    
+    references_list: List[str] = Field(
         default_factory=list, 
-        description="Scientific citations and references (format: Author et al. Title. Journal/Source Year; or FDA/EMA Guidance Title, Year)"
+        description="""Scientific citations and references supporting the response.
+        Format: 
+        - Author et al. Title. Journal/Source Year;Volume(Issue):Pages
+        - FDA/EMA Guidance Title, Year
+        - NCT Number, Trial Name, Sponsor, Year
+        Include only verifiable, real references."""
     )
-
 
 
 class ConversationSummaryResponse(BaseModel):
