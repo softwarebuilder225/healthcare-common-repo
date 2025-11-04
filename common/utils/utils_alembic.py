@@ -419,3 +419,45 @@ def create_postgis_location_index(schema, table_name, lon_column='longitude', la
     )
     
     return index_name
+
+
+def create_foreign_key_safely(constraint_name, source_table, referent_table, 
+                              local_cols, remote_cols, ondelete='CASCADE',
+                              source_schema=None, referent_schema=None):
+    """
+    Safely creates a foreign key constraint if it doesn't already exist.
+    This is useful for handling circular foreign key relationships where tables
+    must be created before their cross-referencing foreign keys can be added.
+    
+    Args:
+        constraint_name (str): Name of the foreign key constraint
+        source_table (str): Name of the source table
+        referent_table (str): Name of the referenced table
+        local_cols (list): List of local column names
+        remote_cols (list): List of remote column names
+        ondelete (str): ON DELETE behavior (default: 'CASCADE')
+        source_schema (str, optional): Schema of the source table
+        referent_schema (str, optional): Schema of the referenced table
+    """
+    try:
+        inspector = inspect(op.get_bind())
+        foreign_keys = inspector.get_foreign_keys(source_table, schema=source_schema)
+        fk_exists = any(fk['name'] == constraint_name for fk in foreign_keys)
+        
+        if not fk_exists:
+            op.create_foreign_key(
+                constraint_name,
+                source_table, referent_table,
+                local_cols, remote_cols,
+                ondelete=ondelete,
+                source_schema=source_schema,
+                referent_schema=referent_schema
+            )
+            print(f"Created foreign key constraint {constraint_name} on {source_schema+'.' if source_schema else ''}{source_table}")
+        else:
+            print(f"Foreign key constraint {constraint_name} already exists on {source_schema+'.' if source_schema else ''}{source_table}, skipping")
+    except Exception as e:
+        if 'already exists' in str(e).lower() or 'duplicate' in str(e).lower():
+            print(f"Foreign key constraint {constraint_name} already exists (caught exception), skipping")
+        else:
+            raise
