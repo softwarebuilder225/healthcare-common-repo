@@ -51,6 +51,9 @@ class MyPreScreening(Base):
     ie_interim_global_codes     = relationship("IEInterimGlobalCode", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     ie_interim_local_codes      = relationship("IEInterimLocalCode", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
 
+    notes                       = Column(String)
+    tags                        = Column(ARRAY(String), server_default='{}')
+
     @classmethod
     def generate_pre_screening_id(cls):
         """Generate a unique pre-screening ID"""
