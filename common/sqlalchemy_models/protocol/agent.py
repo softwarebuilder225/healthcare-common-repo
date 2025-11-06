@@ -86,6 +86,7 @@ class AgentModelList(Base):
     
     # Model capabilities
     max_tokens                  = Column(Integer)
+    max_output_tokens           = Column(Integer)
     supports_tools              = Column(Boolean, default=True)
     supports_streaming          = Column(Boolean, default=True)
     
