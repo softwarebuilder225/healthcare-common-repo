@@ -77,7 +77,11 @@ class AgentModelList(Base):
     Available AI models that agents can use.
     """
     __tablename__ = "agent_model_list"
-    __table_args__ = {'schema': 'protocol'}
+    __table_args__ = (
+        UniqueConstraint('model_name', 'model_provider', name='uq_agent_model_name_provider'),
+        {'schema': 'protocol'}
+    )
+
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     model_name                  = Column(String(255), nullable=False)
