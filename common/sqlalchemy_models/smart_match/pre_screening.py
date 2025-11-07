@@ -84,7 +84,7 @@ class PreScreeningTrialInfo(Base):
 
 class PreScreeningEligibilitiesWeight(Base):
     __tablename__ = 'pre_screening_eligibilities_weight'
-    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'version_id', 'criteria_type', 'criteria_id', name='uq_pre_screening_eligibilities_weight'), {'schema': 'kitsa'})
+    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'version_id', 'criteria_type', 'criteria_id', name='uq_pre_screening_eligibilities_weight'), {'schema': 'smart_match'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
     org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
@@ -100,7 +100,7 @@ class PreScreeningEligibilitiesWeight(Base):
     
 class PreScreeningStudies(Base):
     __tablename__ = "pre_screening_studies"
-    __table_args__ = (UniqueConstraint('trial_id', 'version_id', name='uq_pre_screening_studies'), {'schema': 'schema'})
+    __table_args__ = (UniqueConstraint('trial_id', 'version_id', name='uq_pre_screening_studies'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
