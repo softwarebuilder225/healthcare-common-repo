@@ -2,7 +2,6 @@ from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any, Union
 from datetime import datetime
 
-from common.models.protocol.section_models import SectionContent
 # ------------------------------------------------
 # Form Models
 # ------------------------------------------------
