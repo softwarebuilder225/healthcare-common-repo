@@ -10,7 +10,7 @@ class IESource(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
+    trial_id                    = Column(String(20), nullable=False)
     version_id                  = Column(Integer, nullable=False)
     version_name                = Column(String(255))
     source                      = Column(String(255))
@@ -38,7 +38,7 @@ class IESource(Base):
     tags                        = Column(ARRAY(String), server_default='{}')
 
     # Relationships
-    pre_screening = relationship("MyPreScreening", back_populates="ie_sources", passive_deletes=True)
+    pre_screening = relationship("MyPreScreening", back_populates="ie_sources", cascade="all, delete-orphan", passive_deletes=True)
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
     
@@ -161,7 +161,7 @@ class IEInterimLocalCode(Base):
     
 class IEQueryRegistryEmbeddings(Base):
     __tablename__ = 'kitsa_ie_query_registry_embeddings'
-    __table_args__ = (UniqueConstraint('query_id', 'embedding_model_name', name='uq_kitsa_ie_query_registry_embeddings'), {'schema': 'kitsa'})
+    __table_args__ = (UniqueConstraint('query_id', 'embedding_model_name', name='uq_kitsa_ie_query_registry_embeddings'), {'schema': 'smart_match'})
 
     id                              = Column(BigInteger, primary_key=True, autoincrement=True)
 

@@ -26,7 +26,8 @@ class MyPreScreening(Base):
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     pre_screening_uq_id         = Column(String(16), nullable=False, unique=True)
     org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    trial_id                    = Column(String(20), nullable=False)
+    trial_identifier            = Column(String(20), nullable=False)
+    trial_id_ie_source          = Column(Integer, ForeignKey("smart_match.kitsa_ie_source.id", ondelete="CASCADE"), nullable=False)
     protocol_version_name       = Column(String(100), nullable=False)
     status                      = Column(Enum(PreScreeningStatus, values_callable=lambda x: [e.value for e in x], schema='smart_match'), nullable=False, default="draft")
     tags                        = Column(ARRAY(String), server_default='{}')
@@ -45,14 +46,12 @@ class MyPreScreening(Base):
     interim_local_code          = relationship("SmartMatchInterimLocalCode", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     interim_global_code         = relationship("SmartMatchInterimGlobalCode", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     trial_volunteer_details     = relationship("SmartMatchTrialVolunteerDetails", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
-    ie_sources                  = relationship("IESource", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
+    ie_sources                  = relationship("IESource", back_populates="pre_screening", passive_deletes=True)
     ie_splits                   = relationship("KitsaIESplit", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     ie_query_mappings           = relationship("IEQueryMapping", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     ie_interim_global_codes     = relationship("IEInterimGlobalCode", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     ie_interim_local_codes      = relationship("IEInterimLocalCode", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
 
-    notes                       = Column(String)
-    tags                        = Column(ARRAY(String), server_default='{}')
 
     @classmethod
     def generate_pre_screening_id(cls):
