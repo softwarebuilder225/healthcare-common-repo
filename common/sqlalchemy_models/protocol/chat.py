@@ -19,7 +19,7 @@ class Conversation(Base):
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
-    agent_id                    = Column(BigInteger, ForeignKey("protocol.section_agent_relation.id", ondelete="CASCADE"), nullable=True)
+    agent_id                    = Column(BigInteger, ForeignKey("protocol.section_agent_settings.id", ondelete="CASCADE"), nullable=False)
     user_id                     = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False)
 
     title                       = Column(String(255))
@@ -35,7 +35,7 @@ class Conversation(Base):
     
     # Relationships
     protocol = relationship("MyProtocol", back_populates="conversations", passive_deletes=True)
-    agent = relationship("SectionAgentRelation", back_populates="conversations", passive_deletes=True)
+    agent = relationship("SectionAgentSettings", back_populates="conversations", passive_deletes=True)
     messages = relationship("ConversationMessage", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
     agent_states = relationship("AgentState", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
     summaries = relationship("ConversationSummary", back_populates="conversation", foreign_keys="ConversationSummary.conversation_id", cascade="all, delete-orphan", passive_deletes=True)
