@@ -39,7 +39,7 @@ class AgentMaster(Base):
     agent_config                = Column(postgresql.JSONB, server_default='{}')
     
     # Relationships
-    agent_section_relations     = relationship("SectionAgentRelation", back_populates="agent_master", cascade="all, delete-orphan", passive_deletes=True)
+    agent_section_settings      = relationship("SectionAgentSettings", back_populates="agent_master", cascade="all, delete-orphan", passive_deletes=True)
     default_model               = relationship("AgentModelList", foreign_keys=[default_model_id], passive_deletes=True)
 
 
@@ -104,6 +104,6 @@ class AgentModelList(Base):
     
     # Relationships
     agent_masters_default       = relationship("AgentMaster", back_populates="default_model", foreign_keys="AgentMaster.default_model_id")
-    section_agent_relations     = relationship("SectionAgentRelation", back_populates="model", foreign_keys="SectionAgentRelation.model_id")
+    section_agent_settings      = relationship("SectionAgentSettings", back_populates="model", foreign_keys="SectionAgentSettings.model_id")
     conversation_messages       = relationship("ConversationMessage", back_populates="model", foreign_keys="ConversationMessage.model_id")
     shared_conversation_messages = relationship("SharedConversationMessage", back_populates="model", foreign_keys="SharedConversationMessage.model_id")

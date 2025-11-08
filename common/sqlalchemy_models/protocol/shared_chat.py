@@ -19,7 +19,7 @@ class SharedConversation(Base):
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
-    agent_id                    = Column(BigInteger, ForeignKey("protocol.section_agent_relation.id", ondelete="CASCADE"), nullable=True)
+    agent_id                    = Column(BigInteger, ForeignKey("protocol.section_agent_settings.id", ondelete="CASCADE"), nullable=True)
 
     title                       = Column(String(255))
     status                      = Column(Enum(ConversationStatus, values_callable=lambda x: [e.value for e in x], schema="protocol"), default='active')
@@ -36,7 +36,7 @@ class SharedConversation(Base):
     
     # Relationships
     protocol = relationship("MyProtocol", back_populates="shared_conversations", passive_deletes=True)
-    agent = relationship("SectionAgentRelation", back_populates="shared_conversations", passive_deletes=True)
+    agent = relationship("SectionAgentSettings", back_populates="shared_conversations", passive_deletes=True)
     messages = relationship("SharedConversationMessage", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
     summaries = relationship("SharedConversationSummary", back_populates="conversation", foreign_keys="SharedConversationSummary.conversation_id", cascade="all, delete-orphan", passive_deletes=True)
     last_summary = relationship("SharedConversationSummary", foreign_keys=[last_summary_message_id], passive_deletes=True)

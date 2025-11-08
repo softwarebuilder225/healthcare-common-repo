@@ -11,7 +11,7 @@ from .agent import AgentMaster, AgentModelList
 from .my_protocol import MyProtocol, ProtocolTrialInfo, ProtocolDocument, ProtocolTeamMember
 
 # Import sections
-from .sections import SectionList, SectionAgentRelation, SectionInfo
+from .sections import SectionList, SectionAgentSettings, SectionInfo
 
 # Import chat models that depend on sections
 from .chat import Conversation, ConversationMessage, ConversationSummary
@@ -54,7 +54,7 @@ __all__ = [
     'MyProtocol', 'ProtocolTrialInfo', 'ProtocolDocument', 'ProtocolTeamMember',
     
     # Section models
-    'SectionList', 'SectionAgentRelation', 'SectionInfo',
+    'SectionList', 'SectionAgentSettings', 'SectionInfo',
     
     # Chat models
     'Conversation', 'ConversationMessage', 'ConversationSummary',

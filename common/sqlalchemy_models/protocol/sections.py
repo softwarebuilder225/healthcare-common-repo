@@ -33,7 +33,7 @@ class SectionList(Base):
     
     # Relationships
     protocol                    = relationship("MyProtocol", back_populates="sections", passive_deletes=True)
-    section_agent_relations     = relationship("SectionAgentRelation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    agent_settings              = relationship("SectionAgentSettings", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     section_infos               = relationship("SectionInfo", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     content_versions            = relationship("SectionContentVersion", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     workflow_stage_instances    = relationship("WorkflowStageInstance", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
@@ -41,14 +41,20 @@ class SectionList(Base):
     event_logs                  = relationship("SectionEventLog", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
 
 
-class SectionAgentRelation(Base):
+class SectionAgentSettings(Base):
     """
-    Specific instances of agents assigned to sections.
-    Each section can have multiple agent instances for different purposes.
+    Agent configuration for a protocol section.
+    
+    Settings are copied from AgentMaster template on section initialization,
+    then can be customized per section. Self-contained for runtime performance
+    (no JOINs needed to execute agent).
+    
+    Each section has exactly ONE agent assigned (enforced by unique constraint).
+    Multi-agent collaboration happens via tool calling, not multiple DB records.
     """
-    __tablename__ = "section_agent_relation"
+    __tablename__ = "section_agent_settings"
     __table_args__ = (
-        UniqueConstraint('protocol_id', 'section_id', 'agent_master_id', name='uq_section_agent_relation'),
+        UniqueConstraint('protocol_id', 'section_id', name='uq_section_agent_settings'),
         {'schema': 'protocol'}
     )
 
@@ -56,23 +62,23 @@ class SectionAgentRelation(Base):
     protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
     section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id", ondelete="CASCADE"), nullable=False)
     agent_master_id             = Column(BigInteger, ForeignKey("protocol.agent_master.id", ondelete="CASCADE"), nullable=False)
-    is_primary                  = Column(Boolean, default=False)
     
     instance_description        = Column(Text)
     
-    # Override agent settings for this instance
-    system_prompt               = Column(Text)  # Override default system prompt
+    # Agent execution settings (copied from AgentMaster, can be customized)
+    system_prompt               = Column(Text)  # Agent's instructions
     model_id                    = Column(BigInteger, ForeignKey("protocol.agent_model_list.id", ondelete="SET NULL"), nullable=True)
-    max_tokens                  = Column(Integer)  # Override default
-    temperature                 = Column(Float)   # Override default
+    max_tokens                  = Column(Integer)  # Input context window limit
+    max_output_tokens           = Column(Integer)  # Generation output limit
+    temperature                 = Column(Float)    # Sampling temperature (0.0-2.0)
     
     # Instance state
     instance_config             = Column(postgresql.JSONB, server_default='{}')  # Instance-specific configuration
     
     # Relationships
-    agent_master                = relationship("AgentMaster", back_populates="agent_section_relations", passive_deletes=True)
-    protocol                    = relationship("MyProtocol", back_populates="section_agent_relations", passive_deletes=True)
-    section                     = relationship("SectionList", back_populates="section_agent_relations", passive_deletes=True)
+    agent_master                = relationship("AgentMaster", back_populates="agent_section_settings", passive_deletes=True)
+    protocol                    = relationship("MyProtocol", back_populates="section_agent_settings", passive_deletes=True)
+    section                     = relationship("SectionList", back_populates="agent_settings", passive_deletes=True)
     model                       = relationship("AgentModelList", foreign_keys=[model_id], passive_deletes=True)
     conversations               = relationship("Conversation", back_populates="agent", cascade="all, delete-orphan", passive_deletes=True)
     shared_conversations        = relationship("SharedConversation", back_populates="agent", cascade="all, delete-orphan", passive_deletes=True)

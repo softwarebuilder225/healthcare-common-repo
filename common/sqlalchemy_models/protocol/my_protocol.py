@@ -55,7 +55,7 @@ class MyProtocol(Base):
     team_members            = relationship("ProtocolTeamMember", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     conversations           = relationship("Conversation", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     shared_conversations    = relationship("SharedConversation", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
-    section_agent_relations = relationship("SectionAgentRelation", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    section_agent_settings  = relationship("SectionAgentSettings", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     generated_documents     = relationship("GeneratedDocument", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     knowledge_bases         = relationship("KnowledgeBase", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     kb_agent_results        = relationship("KnowledgeBaseAgentResults", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)

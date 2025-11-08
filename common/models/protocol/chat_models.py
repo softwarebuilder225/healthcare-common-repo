@@ -1,24 +1,26 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any, Union
 from datetime import datetime
+from enum import Enum
+
 
 # ------------------------------------------------
 # Form Models
 # ------------------------------------------------
 
-class EnterSectionChatForm(BaseModel):
-    """Form for entering a section chat"""
+class EnterChatForm(BaseModel):
+    """Form for entering any chat (content section, KB, general, etc.)"""
     
     user_id: int
     active_org_id: int
-    protocol_id: int  
+    protocol_id: int
     section_id: int
     message_limit: Optional[int] = 50
     force_new: Optional[bool] = False  # If True, always create a new conversation
     title: Optional[str] = None  # Custom title for new conversations
 
 
-class GetConversationsForSectionForm(BaseModel):
+class GetConversationsForm(BaseModel):
     """Form for getting all conversations for a section"""
     
     user_id: int
@@ -53,24 +55,6 @@ class LoadMoreMessagesForm(BaseModel):
     conversation_id: int
     before_timestamp: str  # ISO format timestamp - get messages before this time
     limit: Optional[int] = 50
-
-    user_id         : Optional[int] = None
-
-
-class EnterResearchAgentChatForm(BaseModel):
-    """Form for entering a research agent chat"""
-    protocol_id: int
-    message_limit: Optional[int] = 50
-    force_new: Optional[bool] = False  # If True, always create a new conversation
-    title: Optional[str] = None  # Custom title for new conversations
-
-    user_id         : Optional[int] = None
-    active_org_id   : Optional[int] = None
-
-class GetResearchAgentConversationsForm(BaseModel):
-    """Form for getting all conversations for a protocol - research agent"""
-
-    protocol_id: int
 
     user_id         : Optional[int] = None
 
