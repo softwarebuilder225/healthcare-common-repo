@@ -39,6 +39,8 @@ class SectionList(Base):
     workflow_stage_instances    = relationship("WorkflowStageInstance", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     agent_states                = relationship("AgentState", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     event_logs                  = relationship("SectionEventLog", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    conversations               = relationship("Conversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    shared_conversations        = relationship("SharedConversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class SectionAgentSettings(Base):

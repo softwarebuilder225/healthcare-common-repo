@@ -19,7 +19,8 @@ class SharedConversation(Base):
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
-    agent_id                    = Column(BigInteger, ForeignKey("protocol.section_agent_settings.id", ondelete="CASCADE"), nullable=True)
+    section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id", ondelete="CASCADE"), nullable=True)
+    agent_settings_id           = Column(BigInteger, ForeignKey("protocol.section_agent_settings.id", ondelete="CASCADE"), nullable=True)
 
     title                       = Column(String(255))
     status                      = Column(Enum(ConversationStatus, values_callable=lambda x: [e.value for e in x], schema="protocol"), default='active')
@@ -36,15 +37,11 @@ class SharedConversation(Base):
     
     # Relationships
     protocol = relationship("MyProtocol", back_populates="shared_conversations", passive_deletes=True)
+    section = relationship("SectionList", back_populates="shared_conversations", passive_deletes=True)
     agent = relationship("SectionAgentSettings", back_populates="shared_conversations", passive_deletes=True)
     messages = relationship("SharedConversationMessage", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
     summaries = relationship("SharedConversationSummary", back_populates="conversation", foreign_keys="SharedConversationSummary.conversation_id", cascade="all, delete-orphan", passive_deletes=True)
     last_summary = relationship("SharedConversationSummary", foreign_keys=[last_summary_message_id], passive_deletes=True)
-
-    @property
-    def section_id(self) -> int:
-        """Get section_id from the agent relationship"""
-        return self.agent.section_id if self.agent else None
 
     @property 
     def agent_master_id(self) -> int:
@@ -53,8 +50,8 @@ class SharedConversation(Base):
 
     @property
     def section_type(self) -> str:
-        """Get section_type from the agent's section relationship"""
-        return self.agent.section.section_type if self.agent and self.agent.section else None
+        """Get section_type from the section relationship"""
+        return self.section.section_type if self.section else None
 
 
 class SharedConversationMessage(Base):
