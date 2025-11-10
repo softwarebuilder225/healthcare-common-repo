@@ -45,6 +45,7 @@ class SectionType(enum.Enum):
 
 class SectionStatus(enum.Enum):
     NOT_STARTED         = "not_started"
+    IN_PROGRESS         = "in_progress"
     DRAFT               = "draft"
     AI_GENERATED        = "ai_generated"
     IN_REVIEW           = "in_review"
