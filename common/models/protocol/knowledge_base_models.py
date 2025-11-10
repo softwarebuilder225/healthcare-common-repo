@@ -44,6 +44,22 @@ class KnowledgeSearchResult(BaseModel):
     source_type: str
     perplexity_results: Optional[List[PerplexitySearchResult]] = None
     message: str = Field(description="Main response content in markdown format")
+    
+    follow_up_questions: List[str] = Field(
+        default_factory=list,
+        description="""2-4 focused research questions the USER could ask the AGENT to explore related topics.
+        These should be phrased as questions FROM the user TO the agent, suggesting valuable follow-up searches.
+        Format examples:
+        - 'Could you search for FDA guidance on [specific regulatory topic]?'
+        - 'Can you find recent trials that used [specific approach]?'
+        - 'What does the literature say about [related clinical question]?'
+        
+        Questions should:
+        1. Be answerable with a Perplexity search
+        2. Build on the current research context
+        3. Explore related but distinct topics
+        4. Balance specificity with practical scope (not too narrow, not too broad)"""
+    )
 
 
 class KnowledgeBaseDeps(BaseModel):
