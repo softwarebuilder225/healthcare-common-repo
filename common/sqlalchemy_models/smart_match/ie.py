@@ -47,12 +47,11 @@ class IESource(Base):
 
 class KitsaIESplit(Base):
     __tablename__ = 'kitsa_ie_split'
-    __table_args__ = (UniqueConstraint('trial_id', 'version_id', 'criteria_type', 'criteria_id', name='uq_smart_match_ie_split'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('trial_id', 'criteria_type', 'criteria_id', name='uq_smart_match_ie_split'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)
 
     trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
-    version_id                  = Column(Integer, nullable=False)
     criteria_type               = Column(String(50), nullable=False)
     criteria_id                 = Column(Integer, nullable=False)
 
@@ -72,7 +71,7 @@ class KitsaIESplit(Base):
 
 class IEQueryMapping(Base):
     __tablename__ = 'kitsa_ie_query_mapping'
-    __table_args__ = (UniqueConstraint('criteria_type', 'criteria_id', 'criteria_text', 'query_id', 'query_heading', 'query_text', 'trial_id', 'version_id', name='uq_smart_match_ie_query_mapping'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('criteria_type', 'criteria_id', 'criteria_text', 'query_id', 'query_heading', 'query_text', 'trial_id', name='uq_smart_match_ie_query_mapping'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
@@ -83,7 +82,6 @@ class IEQueryMapping(Base):
     query_heading                   = Column(String(500), nullable=False)
     query_text                      = Column(Text, nullable=False)
     trial_id                        = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
-    version_id                      = Column(Integer, nullable=False)
 
     # Relationships
     pre_screening = relationship("MyPreScreening", back_populates="ie_query_mappings", passive_deletes=True)
@@ -113,12 +111,11 @@ class QueryRegistry(Base):
 
 class IEInterimGlobalCode(Base):
     __tablename__ = 'kitsa_ie_interim_global_code'
-    __table_args__ = (UniqueConstraint('trial_id', 'version_id', name='uq_smart_match_ie_interim_global_code'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('trial_id', name='uq_smart_match_ie_interim_global_code'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
-    version_id                  = Column(Integer, nullable=False)
 
     query_title                 = Column(String(500))
     query                       = Column(postgresql.JSONB, server_default='{}')
@@ -137,13 +134,12 @@ class IEInterimGlobalCode(Base):
 
 class IEInterimLocalCode(Base):
     __tablename__ = 'kitsa_ie_interim_local_code'
-    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'version_id', name='uq_smart_match_ie_interim_local_code'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'trial_id', name='uq_smart_match_ie_interim_local_code'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
-    version_id                  = Column(Integer, nullable=False)
 
     query_title                 = Column(String(500))
     query                       = Column(postgresql.JSONB, server_default='{}')
