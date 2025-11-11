@@ -58,8 +58,8 @@ class MyProtocol(Base):
     section_agent_settings  = relationship("SectionAgentSettings", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     generated_documents     = relationship("GeneratedDocument", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     knowledge_bases         = relationship("KnowledgeBase", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
-    kb_agent_results        = relationship("KnowledgeBaseAgentResults", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
-    kb_agent_summaries      = relationship("KnowledgeBaseAgentSummaries", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    kb_research_agent_results = relationship("KnowledgeBaseResearchAgentResults", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
+    usage_statistics        = relationship("MyProtocolUsageStatistics", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
     workflow_definition     = relationship("WorkflowDefinition", passive_deletes=True)
     workflow_stage_instances = relationship("WorkflowStageInstance", back_populates="protocol", cascade="all, delete-orphan", passive_deletes=True)
 
@@ -136,3 +136,43 @@ class ProtocolTeamMember(Base):
     # Relationships
     protocol = relationship("MyProtocol", back_populates="team_members", passive_deletes=True)
     user = relationship("User", back_populates="protocol_team_members", passive_deletes=True)
+
+
+# =========================================================================================
+# USAGE STATISTICS AND ANALYTICS
+# =========================================================================================
+
+class MyProtocolUsageStatistics(Base):
+    """
+    Tracks usage statistics for protocols including research queries, token usage, and execution times.
+    Used for billing, analytics, and fair usage monitoring.
+    """
+    __tablename__ = "my_protocol_usage_statistics"
+    __table_args__ = {'schema': 'protocol'}
+
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    
+    # Tracking identifiers
+    user_id                 = Column(BigInteger, nullable=False)
+    org_id                  = Column(BigInteger, nullable=False)
+    protocol_id             = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
+    
+    # Query/Operation details
+    operation_type          = Column(String(100), nullable=False)  # 'research_query', 'embedding_generation', 'summary_generation', etc.
+    source_type             = Column(String(100), nullable=False)  # 'research_agent', 'ctgov', 'private', 'chat', etc.
+    query_text              = Column(Text)  # The actual query or operation description
+    results_count           = Column(Integer)  # Number of results returned
+    
+    # Token usage tracking
+    input_tokens            = Column(Integer)  # Tokens sent to LLM
+    output_tokens           = Column(Integer)  # Tokens received from LLM
+    total_tokens            = Column(Integer)  # Total tokens used
+    
+    # Performance metrics
+    execution_time_ms       = Column(Integer)  # Time taken for the operation
+    
+    # Additional metadata
+    additional_metadata     = Column(JSONB, server_default='{}')  # Model used, API version, etc.
+    
+    # Relationships
+    protocol                = relationship("MyProtocol", back_populates="usage_statistics", passive_deletes=True)
