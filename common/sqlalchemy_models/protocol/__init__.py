@@ -8,7 +8,7 @@ from .enum import *
 from .agent import AgentMaster, AgentModelList
 
 # Import my_protocol (main entity)
-from .my_protocol import MyProtocol, ProtocolTrialInfo, ProtocolDocument, ProtocolTeamMember
+from .my_protocol import MyProtocol, ProtocolTrialInfo, ProtocolDocument, ProtocolTeamMember, MyProtocolUsageStatistics
 
 # Import sections
 from .sections import SectionList, SectionAgentSettings, SectionInfo
@@ -34,11 +34,11 @@ from .approval import (
 # Import knowledge base models
 from .knowledge_base import (
     KnowledgeBase,
-    ResearchQuery,
-    KnowledgeBaseAgentResults,
-    KnowledgeBaseAgentSummaries,
-    KnowledgeBaseContent,
-    KnowledgeBaseEmbeddings
+    KnowledgeBaseResearchAgent,
+    KnowledgeBaseResearchAgentEmbedding,
+    KnowledgeBasePrivateDataSources,
+    KnowledgeBasePrivateDataSourcesEmbedding,
+    KnowledgeBaseResearchAgentResults
 )
 
 # Import generate models
@@ -51,7 +51,7 @@ __all__ = [
     'AgentMaster', 'AgentState', 'AgentModelList',
     
     # Protocol models
-    'MyProtocol', 'ProtocolTrialInfo', 'ProtocolDocument', 'ProtocolTeamMember',
+    'MyProtocol', 'ProtocolTrialInfo', 'ProtocolDocument', 'ProtocolTeamMember', 'MyProtocolUsageStatistics',
     
     # Section models
     'SectionList', 'SectionAgentSettings', 'SectionInfo',
@@ -65,8 +65,12 @@ __all__ = [
     'SectionContentVersion', 'SectionContentComment', 'SectionCommentAnchor', 'SectionEventLog',
 
     # Knowledge base models
-    'KnowledgeBase', 'ResearchQuery', 'KnowledgeBaseAgentResults',
-    'KnowledgeBaseAgentSummaries', 'KnowledgeBaseContent', 'KnowledgeBaseEmbeddings',
+    'KnowledgeBase',
+    'KnowledgeBaseResearchAgent',
+    'KnowledgeBaseResearchAgentEmbedding',
+    'KnowledgeBasePrivateDataSources',
+    'KnowledgeBasePrivateDataSourcesEmbedding',
+    'KnowledgeBaseResearchAgentResults',
 
     # Generate models
     'DocumentTemplate', 'GeneratedDocument'

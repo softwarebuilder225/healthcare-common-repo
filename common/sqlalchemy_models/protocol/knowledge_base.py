@@ -1,6 +1,6 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, func, UUID as SQLAlchemyUUID
 from sqlalchemy.orm import relationship
-from sqlalchemy.dialects    import postgresql
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.dialects.postgresql import ARRAY
 from pgvector.sqlalchemy import Vector
 from datetime import datetime, timezone
@@ -9,122 +9,205 @@ from uuid import uuid4
 
 from common.sqlalchemy_models.base_class import Base
 from common.sqlalchemy_models.protocol.enum import KnowledgeBaseType, KnowledgeBaseScope
+from common.sqlalchemy_models.ctgov import CtgovContent, CtgovContentEmbedding
 
 
-class KnowledgeBase(Base):
-    __tablename__ = "knowledge_base"
+# =========================================================================================
+# PUBLIC CONTENT STORAGE - RESEARCH AGENT (Shared across all protocols/orgs)
+# =========================================================================================
+
+class KnowledgeBaseResearchAgent(Base):
+    """
+    Stores content from Research Agent (Perplexity search results).
+    Content is deduplicated using content hash to avoid redundant storage and embeddings.
+    This table has NO protocol_id or org_id - it's shared across all tenants.
+    """
+    __tablename__ = "kb_research_agent"
     __table_args__ = (
-        UniqueConstraint('source_id', 'source_type', 'scope', 'protocol_id', name='uq_kb_source_scope'),
+        UniqueConstraint('source_content_hash', name='uq_kb_research_agent_hash'),
         {'schema': 'protocol'}
     )
     
-    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     
-    # Scope - determines if this is global or protocol-specific
-    scope               = Column(Enum(KnowledgeBaseScope, schema='protocol',values_callable=lambda obj: [e.value for e in obj]), nullable=False, default=KnowledgeBaseScope.PROTOCOL.value)
-    protocol_id         = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"))  # NULL for global scope
+    # Source identification
+    source_id_hash          = Column(String(255), nullable=False)  # Hash of URL
+    source_url              = Column(Text, nullable=False)  # Original URL
     
-    # Knowledge base metadata
-    type                = Column(Enum(KnowledgeBaseType, schema='protocol',values_callable=lambda obj: [e.value for e in obj]), nullable=False)
-    source_id           = Column(String(255), nullable=False)  # Document ID, CT.gov ID, etc.
-    source_type         = Column(String(100), nullable=False)  # document, clinical_trial, etc.
-    title               = Column(String(512))
-
-    s3_url              = Column(Text)
-    source_url          = Column(Text)
-
-    is_active           = Column(Boolean, default=True)  # Indicates if this KB is currently active
-    research_context    = Column(postgresql.JSONB, server_default='{}')  # What the agent was researching
-
-    tags                = Column(ARRAY(String), nullable=False, server_default='{}')
-    notes               = Column(Text)
-
+    # Content and deduplication
+    source_content_hash     = Column(String(64), nullable=False, unique=True)  # SHA-256 hash of content
+    content                 = Column(Text)  # Scraped/extracted content from the URL
+    summary                 = Column(Text)  # AI-generated summary
+    
+    # Metadata
+    title                   = Column(String(512))
+    additional_metadata     = Column(postgresql.JSONB, server_default='{}')  # Additional metadata (author, date, etc.)
+    
     # Relationships
-    protocol            = relationship("MyProtocol", back_populates="knowledge_bases", passive_deletes=True)
-    embeddings          = relationship("KnowledgeBaseEmbeddings", back_populates="knowledge_base", cascade="all, delete-orphan", passive_deletes=True)
+    embeddings              = relationship("KnowledgeBaseResearchAgentEmbedding", back_populates="research_content", cascade="all, delete-orphan", passive_deletes=True)
+    protocol_references     = relationship("KnowledgeBase", back_populates="research_agent_content", passive_deletes=True)
+    agent_results           = relationship("KnowledgeBaseResearchAgentResults", back_populates="research_content")
 
 
-# Research and Tool Usage Tracking
-class ResearchQuery(Base):
-    __tablename__ = "knowledge_base_research_queries"
-    __table_args__ = {'schema': 'protocol'}
-
-    id                = Column(BigInteger, primary_key=True, autoincrement=True)
-    query_text        = Column(Text, nullable=False)
-    source_type       = Column(String(100), nullable=False)  # Changed from Enum to String(100)
-    results_count     = Column(Integer)
-    execution_time_ms = Column(Integer)
-    research_metadata = Column(postgresql.JSONB, server_default='{}')
-
-
-
-class KnowledgeBaseAgentResults(Base):
-    __tablename__ = "knowledge_base_agent_results"
-    __table_args__ = (
-        UniqueConstraint("protocol_id", "url","conversation_id", name='uq_kb_agent_results'),
-        {'schema': 'protocol'}
-    )
-
-    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id         = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
-    conversation_id     = Column(BigInteger, nullable=True)  # Using UUID for conversation ID
-    title               = Column(String(512), nullable=False)
-    url                 = Column(Text)
-    date                = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-    summary             = Column(Text, nullable=True)
-    in_kb               = Column(Boolean, default=False, nullable=False) #Indicates if this result is already in the knowledge base
-    summary_id          = Column(BigInteger, ForeignKey('protocol.knowledge_base_agent_summaries.id', ondelete="CASCADE"), nullable=True)
-
-    # Relationships
-    protocol            = relationship("MyProtocol", back_populates="kb_agent_results", passive_deletes=True)
-    agent_summary       = relationship("KnowledgeBaseAgentSummaries", back_populates="agent_results", passive_deletes=True)
-
-
-class KnowledgeBaseAgentSummaries(Base):
-    __tablename__ = "knowledge_base_agent_summaries"
-    __table_args__ = (
-        UniqueConstraint("protocol_id", "summary", name='uq_kb_agent_summaries'),
-        {'schema': 'protocol'}
-    )
-
-    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id         = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
-    summary             = Column(Text, nullable=False)
-    agent_output        = Column(postgresql.JSONB, server_default='{}')
-
-    # Relationships
-    protocol            = relationship("MyProtocol", back_populates="kb_agent_summaries", passive_deletes=True)
-    agent_results       = relationship("KnowledgeBaseAgentResults", back_populates="agent_summary", cascade="all, delete-orphan", passive_deletes=True)
-
-
-class KnowledgeBaseContent(Base):
-    __tablename__ = "knowledge_base_content"
-    __table_args__ = ({'schema': 'protocol'})
-
-    id                     = Column(BigInteger, primary_key=True, autoincrement=True)
-    knowledge_base_id      = Column(BigInteger, ForeignKey('protocol.knowledge_base.id', ondelete="CASCADE"), nullable=False)
-
-    content                = Column(Text)
-    summary                = Column(Text)  # AI-generated summary of all research
-    structured_data        = Column(postgresql.JSONB, server_default='{}')  # For structured information
-    embedding_id           = Column(BigInteger, ForeignKey('protocol.knowledge_base_embeddings.id', ondelete="SET NULL"), nullable=True)
-
-    # Relationships
-    # knowledge_base      = relationship("KnowledgeBase", back_populates="embeddings", passive_deletes=True)
-    embedding              = relationship("KnowledgeBaseEmbeddings", back_populates="content", passive_deletes=True)
-
-
-
-class KnowledgeBaseEmbeddings(Base):
-    __tablename__ = "knowledge_base_embeddings"
+class KnowledgeBaseResearchAgentEmbedding(Base):
+    """
+    Stores embeddings for Research Agent content.
+    Can have multiple embeddings per content (full text, summary, chunks).
+    """
+    __tablename__ = "kb_research_agent_embeddings"
     __table_args__ = {'schema': 'protocol'}
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    knowledge_base_id       = Column(BigInteger, ForeignKey('protocol.knowledge_base.id', ondelete="CASCADE"), nullable=False)
+    kb_research_agent_id    = Column(BigInteger, ForeignKey('protocol.kb_research_agent.id', ondelete="CASCADE"), nullable=False)
+    
+    embedding_type          = Column(String(50), nullable=False, default='summary')  # 'summary', 'full_text', 'chunk'
+    chunk_index             = Column(Integer)  # For chunked embeddings
+    
+    text_content            = Column(Text, nullable=False)  # The text that was embedded
     content_token_length    = Column(Integer)
-    embeddings              = Column(Vector(1024))
+    embedding               = Column(Vector(3072), nullable=False)
     
     # Relationships
-    knowledge_base          = relationship("KnowledgeBase", back_populates="embeddings", passive_deletes=True)
-    # agent_results         = relationship("KnowledgeBaseAgentResults", back_populates="embedding", foreign_keys="KnowledgeBaseAgentResults.embedding_id")
-    content                 = relationship("KnowledgeBaseContent", back_populates="embedding", passive_deletes=True)
+    research_content        = relationship("KnowledgeBaseResearchAgent", back_populates="embeddings", passive_deletes=True)
+
+
+# =========================================================================================
+# ORGANIZATION-SPECIFIC CONTENT (Private documents)
+# =========================================================================================
+
+class KnowledgeBasePrivateDataSources(Base):
+    """
+    Stores content for organization-specific private documents (uploaded PDFs, Word docs, etc.).
+    These are NOT shared across organizations. Each org has its own content.
+    Content is deduplicated within the organization using content hash.
+    """
+    __tablename__ = "kb_private_data_sources"
+    __table_args__ = (
+        UniqueConstraint('org_id', 'source_content_hash', name='uq_kb_private_content_hash'),
+        {'schema': 'protocol'}
+    )
+    
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    org_id                  = Column(BigInteger, nullable=False)  # Organization that owns this content
+    
+    # Source identification
+    source_id_hash          = Column(String(255), nullable=False)  # Document ID hash, filename hash, etc.
+    
+    # S3 Storage
+    s3_url                  = Column(Text, nullable=False)  # S3 URL for the document
+    
+    # Content and deduplication
+    source_content_hash     = Column(String(64), nullable=False)  # SHA-256 hash of content
+    content                 = Column(Text)  # Extracted text from document
+    summary                 = Column(Text)  # AI-generated summary
+    
+    # Metadata
+    title                   = Column(String(512))
+    file_name               = Column(String(512))
+    file_type               = Column(String(50))  # 'pdf', 'docx', etc.
+    file_size_bytes         = Column(BigInteger)
+    additional_metadata     = Column(postgresql.JSONB, server_default='{}')
+    
+    # Relationships
+    embeddings              = relationship("KnowledgeBasePrivateDataSourcesEmbedding", back_populates="private_content", cascade="all, delete-orphan", passive_deletes=True)
+    protocol_references     = relationship("KnowledgeBase", back_populates="private_content", passive_deletes=True)
+
+
+class KnowledgeBasePrivateDataSourcesEmbedding(Base):
+    """
+    Embeddings for organization-specific private content.
+    """
+    __tablename__ = "kb_private_data_sources_embeddings"
+    __table_args__ = {'schema': 'protocol'}
+    
+    id                              = Column(BigInteger, primary_key=True, autoincrement=True)
+    kb_private_data_sources_id      = Column(BigInteger, ForeignKey('protocol.kb_private_data_sources.id', ondelete="CASCADE"), nullable=False)
+    
+    embedding_type                  = Column(String(50), nullable=False, default='summary')  # 'summary', 'full_text', 'chunk'
+    chunk_index                     = Column(Integer)  # For chunked embeddings of large documents
+    
+    text_content                    = Column(Text, nullable=False)  # The text that was embedded
+    content_token_length            = Column(Integer)
+    embedding                       = Column(Vector(3072), nullable=False)
+    
+    # Relationships
+    private_content                 = relationship("KnowledgeBasePrivateDataSources", back_populates="embeddings", passive_deletes=True)
+
+
+# =========================================================================================
+# PROTOCOL KNOWLEDGE BASE (References to content)
+# =========================================================================================
+
+class KnowledgeBase(Base):
+    """
+    Protocol-level knowledge base entries. This is what users see when accessing their protocol's KB.
+    This table contains references to the actual content stored in type-specific tables above.
+    Multiple protocols can reference the same public content without duplicating storage/embeddings.
+    """
+    __tablename__ = "knowledge_base"
+    __table_args__ = (
+        # A protocol can reference the same content only once
+        UniqueConstraint('protocol_id', 'kb_research_agent_id', name='uq_kb_protocol_research_agent'),
+        UniqueConstraint('protocol_id', 'ctgov_content_id', name='uq_kb_protocol_ctgov'),
+        UniqueConstraint('protocol_id', 'kb_private_data_sources_id', name='uq_kb_protocol_private'),
+        {'schema': 'protocol'}
+    )
+    
+    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
+    protocol_id                 = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
+    
+    # Knowledge base type and scope
+    type                        = Column(Enum(KnowledgeBaseType, schema='protocol', values_callable=lambda obj: [e.value for e in obj]), nullable=False)
+    scope                       = Column(Enum(KnowledgeBaseScope, schema='protocol', values_callable=lambda obj: [e.value for e in obj]), nullable=False, default=KnowledgeBaseScope.PROTOCOL.value)
+    
+    # Foreign keys to actual content (only one should be non-null based on type)
+    kb_research_agent_id        = Column(BigInteger, ForeignKey('protocol.kb_research_agent.id', ondelete="CASCADE"))
+    ctgov_content_id            = Column(BigInteger, ForeignKey('ctgov.ctgov_content.id', ondelete="CASCADE"))
+    kb_private_data_sources_id  = Column(BigInteger, ForeignKey('protocol.kb_private_data_sources.id', ondelete="CASCADE"))
+    
+    # Protocol-specific metadata
+    is_active                   = Column(Boolean, default=True, nullable=False)
+    tags                        = Column(ARRAY(String), nullable=False, server_default='{}')
+    notes                       = Column(Text)  # User notes about this KB entry
+    
+    # Relationships
+    protocol                    = relationship("MyProtocol", back_populates="knowledge_bases", passive_deletes=True)
+    research_agent_content      = relationship("KnowledgeBaseResearchAgent", back_populates="protocol_references", passive_deletes=True)
+    ctgov_content               = relationship("CtgovContent", back_populates="protocol_references", passive_deletes=True)
+    private_content             = relationship("KnowledgeBasePrivateDataSources", back_populates="protocol_references", passive_deletes=True)
+
+
+# =========================================================================================
+# RESEARCH AGENT TRACKING
+# =========================================================================================
+
+class KnowledgeBaseResearchAgentResults(Base):
+    """
+    Tracks research agent search results per conversation.
+    Users can select which results to add to their protocol's knowledge base.
+    """
+    __tablename__ = "kb_research_agent_results"
+    __table_args__ = (
+        UniqueConstraint("protocol_id", "conversation_id", "url", name='uq_kb_research_agent_results'),
+        {'schema': 'protocol'}
+    )
+
+    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
+    protocol_id                 = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
+    conversation_id             = Column(BigInteger, nullable=False)
+    
+    # Search result details
+    title                       = Column(String(512), nullable=False)
+    url                         = Column(Text, nullable=False)
+    snippet                     = Column(Text)  # Preview/snippet from search
+    
+    # Status
+    in_kb                       = Column(Boolean, default=False, nullable=False)  # Has this been added to KB?
+    kb_research_agent_id        = Column(BigInteger, ForeignKey('protocol.kb_research_agent.id', ondelete="SET NULL"))  # Link to content if added
+    
+    # Metadata
+    search_query                = Column(Text)  # What query generated this result
+
+    # Relationships
+    protocol                    = relationship("MyProtocol", back_populates="kb_research_agent_results", passive_deletes=True)
+    research_content            = relationship("KnowledgeBaseResearchAgent", back_populates="agent_results")
