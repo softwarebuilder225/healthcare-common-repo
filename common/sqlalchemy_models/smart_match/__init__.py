@@ -3,7 +3,6 @@
 from .smart_match import (
     SmartMatch,
     SmartMatchDetails,
-    SmartMatchJobs,
     SmartMatchRelevantInfo,
     SmartMatchStatus,
     SmartMatchFacility,
@@ -33,7 +32,6 @@ __all__ = [
     # Smart Match models
     'SmartMatch',
     'SmartMatchDetails',
-    'SmartMatchJobs',
     'SmartMatchRelevantInfo',
     'SmartMatchStatus',
     'SmartMatchFacility',
