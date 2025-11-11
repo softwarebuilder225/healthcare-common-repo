@@ -19,7 +19,8 @@ class PreScreeningStatus(enum.Enum):
 class MyPreScreening(Base):
     __tablename__ = "my_pre_screening"
     __table_args__ = (
-        UniqueConstraint('pre_screening_uq_id', name='uq_my_pre_screening_uq_id'),
+        UniqueConstraint('pre_screening_uq_id', name='uq_my_pre_screening_uq_id'), 
+        UniqueConstraint('org_id', 'trial_id_ie_source', name='uq_my_pre_screening_org_trial_ie_source'),
         {'schema': 'smart_match'}
     )
 
@@ -35,10 +36,9 @@ class MyPreScreening(Base):
 
     # Relationships
     trial_info                  = relationship("PreScreeningTrialInfo", back_populates="pre_screening", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
-    eligibilitys_weight        = relationship("PreScreeningEligibilitiesWeight", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
+    eligibilitys_weight         = relationship("PreScreeningEligibilitiesWeight", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     smart_matches               = relationship("SmartMatch", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     smart_match_details         = relationship("SmartMatchDetails", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
-    smart_match_jobs            = relationship("SmartMatchJobs", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     smart_match_relevant_info   = relationship("SmartMatchRelevantInfo", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     smart_match_status          = relationship("SmartMatchStatus", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     smart_match_facility        = relationship("SmartMatchFacility", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
@@ -62,7 +62,7 @@ class MyPreScreening(Base):
 
     
 class PreScreeningTrialInfo(Base):
-    __tablename__ = "pre_screening_trial_info"
+    __tablename__ = "my_pre_screening_trial_info"
     __table_args__ = (
         UniqueConstraint('trial_id', name='uq_pre_screening_trial_info'),
         {'schema': 'smart_match'}
@@ -82,13 +82,12 @@ class PreScreeningTrialInfo(Base):
 
 
 class PreScreeningEligibilitiesWeight(Base):
-    __tablename__ = 'pre_screening_eligibilities_weight'
-    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'version_id', 'criteria_type', 'criteria_id', name='uq_pre_screening_eligibilities_weight'), {'schema': 'smart_match'})
+    __tablename__ = 'my_pre_screening_eligibilities_weight'
+    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'criteria_type', 'criteria_id', name='uq_pre_screening_eligibilities_weight'), {'schema': 'smart_match'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
     org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
-    version_id                  = Column(Integer, primary_key=True)
     criteria_type               = Column(String(50), primary_key=True)
     criteria_id                 = Column(Integer, primary_key=True)
     criteria_text               = Column(Text)
@@ -96,46 +95,3 @@ class PreScreeningEligibilitiesWeight(Base):
 
     # Relationships 
     pre_screening               = relationship("MyPreScreening", back_populates="eligibilitys_weight", passive_deletes=True)
-    
-class PreScreeningStudies(Base):
-    __tablename__ = "pre_screening_studies"
-    __table_args__ = (UniqueConstraint('trial_id', 'version_id', name='uq_pre_screening_studies'), {'schema': 'smart_match'})
-
-    id = Column(BigInteger, primary_key=True, autoincrement=True)    
-
-    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
-    version_id                  = Column(Integer, nullable=False)
-
-    trial_display_name          = Column(String(255))
-
-    study_first_submitted_date  = Column(Date)
-    start_date                  = Column(Date)
-    completion_date_type        = Column(String(50))
-    completion_date             = Column(Date)
-    target_duration             = Column(String(100))
-    study_type                  = Column(String(100))
-    acronym                     = Column(String(50))
-    brief_title                 = Column(String(512))
-    official_title              = Column(String(1000))
-    overall_status              = Column(String(100))
-    phase                       = Column(String(50))
-    enrollment                  = Column(Integer)
-    enrollment_type             = Column(String(50))
-    source                      = Column(String(255))
-    limitations_and_caveats     = Column(String(1000))
-    number_of_arms              = Column(Integer)
-    number_of_groups            = Column(Integer)
-    why_stopped                 = Column(String(500))
-    has_expanded_access         = Column(Boolean)
-    is_fda_regulated_drug       = Column(Boolean)
-    is_fda_regulated_device     = Column(Boolean)
-    is_unapproved_device        = Column(Boolean)
-    source_class                = Column(String(100))
-    trial_status                = Column(String(100))
-    status                      = Column(String(100))
-
-    notes                       = Column(String(2000))
-    tags                        = Column(ARRAY(String), server_default='{}')
-
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}

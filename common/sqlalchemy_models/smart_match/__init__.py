@@ -3,7 +3,6 @@
 from .smart_match import (
     SmartMatch,
     SmartMatchDetails,
-    SmartMatchJobs,
     SmartMatchRelevantInfo,
     SmartMatchStatus,
     SmartMatchFacility,
@@ -26,14 +25,13 @@ from .ie import (
 from .pre_screening import (
     MyPreScreening,
     PreScreeningTrialInfo,
-    PreScreeningEligibilitiesWeight,
-    PreScreeningStudies)
+    PreScreeningEligibilitiesWeight
+)
 
 __all__ = [
     # Smart Match models
     'SmartMatch',
     'SmartMatchDetails',
-    'SmartMatchJobs',
     'SmartMatchRelevantInfo',
     'SmartMatchStatus',
     'SmartMatchFacility',
@@ -52,6 +50,5 @@ __all__ = [
     # Pre-Screening models
     'MyPreScreening',
     'PreScreeningTrialInfo',
-    'PreScreeningEligibilitiesWeight',
-    'PreScreeningStudies'
+    'PreScreeningEligibilitiesWeight'
 ]

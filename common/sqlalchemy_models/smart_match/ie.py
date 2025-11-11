@@ -8,7 +8,7 @@ class IESource(Base):
     __tablename__ = 'kitsa_ie_source'
     __table_args__ = (UniqueConstraint('trial_id', 'version_id', name='uq_smart_match_ie_source'), {'schema': 'smart_match'})
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+    id                          = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     trial_id                    = Column(String(20), nullable=False)
     version_id                  = Column(Integer, nullable=False)
@@ -38,21 +38,18 @@ class IESource(Base):
     tags                        = Column(ARRAY(String), server_default='{}')
 
     # Relationships
-    pre_screening = relationship("MyPreScreening", back_populates="ie_sources", cascade="all, delete-orphan", passive_deletes=True)
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    pre_screening               = relationship("MyPreScreening", back_populates="ie_sources", cascade="all, delete-orphan", passive_deletes=True)
     
 
 
 
 class KitsaIESplit(Base):
     __tablename__ = 'kitsa_ie_split'
-    __table_args__ = (UniqueConstraint('trial_id', 'version_id', 'criteria_type', 'criteria_id', name='uq_smart_match_ie_split'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('trial_id', 'criteria_type', 'criteria_id', name='uq_smart_match_ie_split'), {'schema': 'smart_match'})
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
 
     trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
-    version_id                  = Column(Integer, nullable=False)
     criteria_type               = Column(String(50), nullable=False)
     criteria_id                 = Column(Integer, nullable=False)
 
@@ -64,17 +61,14 @@ class KitsaIESplit(Base):
     criteria_run_mechanism      = Column(postgresql.JSONB, server_default='{}')
 
     # Relationships
-    pre_screening = relationship("MyPreScreening", back_populates="ie_splits", passive_deletes=True)
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
-
+    pre_screening               = relationship("MyPreScreening", back_populates="ie_splits", passive_deletes=True)
 
 
 class IEQueryMapping(Base):
     __tablename__ = 'kitsa_ie_query_mapping'
-    __table_args__ = (UniqueConstraint('criteria_type', 'criteria_id', 'criteria_text', 'query_id', 'query_heading', 'query_text', 'trial_id', 'version_id', name='uq_smart_match_ie_query_mapping'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('criteria_type', 'criteria_id', 'criteria_text', 'query_id', 'query_heading', 'query_text', 'trial_id', name='uq_smart_match_ie_query_mapping'), {'schema': 'smart_match'})
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+    id                              = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     criteria_type                   = Column(String(50), nullable=False)
     criteria_id                     = Column(Integer, nullable=False)
@@ -83,13 +77,9 @@ class IEQueryMapping(Base):
     query_heading                   = Column(String(500), nullable=False)
     query_text                      = Column(Text, nullable=False)
     trial_id                        = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
-    version_id                      = Column(Integer, nullable=False)
 
     # Relationships
-    pre_screening = relationship("MyPreScreening", back_populates="ie_query_mappings", passive_deletes=True)
-
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    pre_screening                   = relationship("MyPreScreening", back_populates="ie_query_mappings", passive_deletes=True)
     
 
 
@@ -97,7 +87,7 @@ class QueryRegistry(Base):
     __tablename__ = 'kitsa_ie_query_registry'
     __table_args__ = (UniqueConstraint('query_id', name='uq_smart_match_ie_query_registry'), {'schema': 'smart_match'})
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+    id                              = Column(BigInteger, primary_key=True, autoincrement=True)
 
     query_id                        = Column(Integer, nullable=False)
 
@@ -107,18 +97,14 @@ class QueryRegistry(Base):
     query_info                      = Column(postgresql.JSONB, server_default='{}')
     query_run_mechanism             = Column(postgresql.JSONB, server_default='{}')
 
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
-
 
 class IEInterimGlobalCode(Base):
     __tablename__ = 'kitsa_ie_interim_global_code'
-    __table_args__ = (UniqueConstraint('trial_id', 'version_id', name='uq_smart_match_ie_interim_global_code'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('trial_id', name='uq_smart_match_ie_interim_global_code'), {'schema': 'smart_match'})
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+    id                          = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
-    version_id                  = Column(Integer, nullable=False)
 
     query_title                 = Column(String(500))
     query                       = Column(postgresql.JSONB, server_default='{}')
@@ -129,21 +115,17 @@ class IEInterimGlobalCode(Base):
     additional_info             = Column(postgresql.JSONB, server_default='{}')
 
     # Relationships
-    pre_screening = relationship("MyPreScreening", back_populates="ie_interim_global_codes", passive_deletes=True)
-
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    pre_screening               = relationship("MyPreScreening", back_populates="ie_interim_global_codes", passive_deletes=True)
     
 
 class IEInterimLocalCode(Base):
     __tablename__ = 'kitsa_ie_interim_local_code'
-    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'version_id', name='uq_smart_match_ie_interim_local_code'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'trial_id', name='uq_smart_match_ie_interim_local_code'), {'schema': 'smart_match'})
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)    
+    id                          = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
-    version_id                  = Column(Integer, nullable=False)
 
     query_title                 = Column(String(500))
     query                       = Column(postgresql.JSONB, server_default='{}')
@@ -154,10 +136,7 @@ class IEInterimLocalCode(Base):
     additional_info             = Column(postgresql.JSONB, server_default='{}')
 
     # Relationships
-    pre_screening = relationship("MyPreScreening", back_populates="ie_interim_local_codes", passive_deletes=True)
-
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+    pre_screening               = relationship("MyPreScreening", back_populates="ie_interim_local_codes", passive_deletes=True)
     
 class IEQueryRegistryEmbeddings(Base):
     __tablename__ = 'kitsa_ie_query_registry_embeddings'
