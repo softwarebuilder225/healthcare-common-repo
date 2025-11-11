@@ -46,14 +46,13 @@ class SmartMatch(Base):
 
 class SmartMatchDetails(Base):
     __tablename__ = 'kitsa_smart_match_details'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'trial_id', 'job_id', 'criteria_type', 'criteria_id', name='uq_kitsa_smart_match_details'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'trial_id', 'criteria_type', 'criteria_id', name='uq_kitsa_smart_match_details'), {'schema': 'smart_match'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
     org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
-    job_id                      = Column(Integer, nullable=False)
 
     criteria_type               = Column(String(50), nullable=False)
     criteria_id                 = Column(Integer, nullable=False)
@@ -76,40 +75,6 @@ class SmartMatchDetails(Base):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
 
-class SmartMatchJobs(Base):
-    __tablename__ = 'kitsa_smart_match_jobs'
-    __table_args__ = (UniqueConstraint('org_id', 'trial_id', name='uq_kitsa_smart_match_jobs'), {'schema': 'smart_match'})
-
-    id = Column(BigInteger, primary_key=True, autoincrement=True)    
-
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
-
-    volunteer_list_names        = Column(ARRAY(String), server_default='{}')
-    status                      = Column(String(100))
-    patients_identified         = Column(String(100))
-    total_patients              = Column(String(100))
-
-    status_smart_match_ocr      = Column(postgresql.JSONB, server_default='{}')
-    status_smart_match_basic    = Column(postgresql.JSONB, server_default='{}')
-    status_smart_match_interim  = Column(postgresql.JSONB, server_default='{}')
-    status_ehr_embed            = Column(postgresql.JSONB, server_default='{}')
-    status_ehr_relevant_info    = Column(postgresql.JSONB, server_default='{}')
-    status_smart_match_llm_ex   = Column(postgresql.JSONB, server_default='{}')
-    status_smart_match_llm_in   = Column(postgresql.JSONB, server_default='{}')
-    status_smart_match_post     = Column(postgresql.JSONB, server_default='{}')
-    status_smart_match_final    = Column(postgresql.JSONB, server_default='{}')
-    resource_config             = Column(postgresql.JSONB, server_default='{}')
-
-    job_owner_info              = Column(postgresql.JSONB, server_default='{}')
-    created_user_id             = Column(String(100))
-    created_timestamp           = Column(DateTime, server_default=func.now())
-
-    # Relationships
-    pre_screening = relationship("MyPreScreening", back_populates="smart_match_jobs", passive_deletes=True)
-
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
 
 class SmartMatchRelevantInfo(Base):
@@ -138,8 +103,6 @@ class SmartMatchRelevantInfo(Base):
     # Relationships
     pre_screening = relationship("MyPreScreening", back_populates="smart_match_relevant_info", passive_deletes=True)
 
-    def as_dict(self):
-        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
 
 class SmartMatchStatus(Base):
