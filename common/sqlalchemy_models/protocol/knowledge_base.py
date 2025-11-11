@@ -65,7 +65,7 @@ class KnowledgeBaseResearchAgentEmbedding(Base):
     
     text_content            = Column(Text, nullable=False)  # The text that was embedded
     content_token_length    = Column(Integer)
-    embedding               = Column(Vector(3072), nullable=False)
+    embedding               = Column(Vector(1536), nullable=False)  # text-embedding-3-large @ 1536 dimensions
     
     # Relationships
     research_content        = relationship("KnowledgeBaseResearchAgent", back_populates="embeddings", passive_deletes=True)
@@ -128,7 +128,7 @@ class KnowledgeBasePrivateDataSourcesEmbedding(Base):
     
     text_content                    = Column(Text, nullable=False)  # The text that was embedded
     content_token_length            = Column(Integer)
-    embedding                       = Column(Vector(3072), nullable=False)
+    embedding                       = Column(Vector(1536), nullable=False)  # text-embedding-3-large @ 1536 dimensions
     
     # Relationships
     private_content                 = relationship("KnowledgeBasePrivateDataSources", back_populates="embeddings", passive_deletes=True)
