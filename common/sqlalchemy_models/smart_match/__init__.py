@@ -24,8 +24,8 @@ from .ie import (
 
 from .pre_screening import (
     MyPreScreening,
-    PreScreeningTrialInfo,
-    PreScreeningEligibilitiesWeight
+    MyPreScreeningTrialInfo,
+    MyPreScreeningEligibilitiesWeight
 )
 
 __all__ = [
@@ -49,6 +49,6 @@ __all__ = [
     'IEQueryRegistryEmbeddings',
     # Pre-Screening models
     'MyPreScreening',
-    'PreScreeningTrialInfo',
-    'PreScreeningEligibilitiesWeight'
+    'MyPreScreeningTrialInfo',
+    'MyPreScreeningEligibilitiesWeight'
 ]
