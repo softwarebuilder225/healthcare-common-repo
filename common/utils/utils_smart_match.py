@@ -3,8 +3,6 @@ def calculate_smart_match_score(sm_detail_dic: dict):
         'org_id'                    : sm_detail_dic.get('org_id'),
         'volunteer_id'              : sm_detail_dic.get('volunteer_id'),
         'trial_id'                    : sm_detail_dic.get('trial_id'),
-        'version_id'                : sm_detail_dic.get('version_id'),
-        'job_id'                    : sm_detail_dic.get('job_id')
     }
 
     missing_keys = [key for key, value in sm_info.items() if value is None]
