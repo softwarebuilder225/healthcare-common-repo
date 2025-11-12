@@ -60,7 +60,7 @@ class CtgovContentEmbedding(Base):
     
     text_content            = Column(Text, nullable=False)  # The text that was embedded
     content_token_length    = Column(Integer)
-    embedding               = Column(Vector(3072), nullable=False)
+    embedding               = Column(Vector(1536), nullable=False)  # text-embedding-3-large @ 1536 dimensions
     
     # Relationships
     ctgov_content           = relationship("CtgovContent", back_populates="embeddings", passive_deletes=True)
