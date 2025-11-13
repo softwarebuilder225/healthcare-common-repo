@@ -112,6 +112,7 @@ async def run_handler_test(handler_func: Callable, request_obj: Any) -> Any:
     Run a handler function with request object and database session
     Now with Redis support
     """
+    import inspect
     try:
         # Get database session
         async with get_db_session() as db_session:
@@ -119,7 +120,6 @@ async def run_handler_test(handler_func: Callable, request_obj: Any) -> Any:
             try:
                 async with get_redis_session() as redis_session:
                     # Check the handler's signature to see if it needs Redis
-                    import inspect
                     sig = inspect.signature(handler_func)
                     
                     # If handler expects Redis parameter, provide it
