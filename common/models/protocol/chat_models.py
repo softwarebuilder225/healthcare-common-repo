@@ -104,6 +104,29 @@ class ConversationResponse(BaseModel):
     )
 
 
+class FormalSectionDraftResponse(BaseModel):
+    """Response model for formal FDA-compliant protocol section drafts"""
+    
+    formal_section_text: str = Field(
+        description="""Complete, formally written protocol section text ready for FDA submission.
+        Written in the formal style and language required for clinical trial protocols.
+        Follows FDA, EMA, and ICH guidelines for protocol writing.
+        Uses precise medical and regulatory terminology.
+        Structured according to standard protocol section organization.
+        Should be publication-ready and regulatory-compliant."""
+    )
+    
+    references_list: List[str] = Field(
+        default_factory=list,
+        description="""Complete list of all references cited in the formal section.
+        Format:
+        - Author et al. Title. Journal/Source Year;Volume(Issue):Pages
+        - FDA/EMA Guidance Title, Year
+        - NCT Number, Trial Name, Sponsor, Year
+        All references must be verifiable and real."""
+    )
+
+
 class ConversationSummaryResponse(BaseModel):
     summary_type: str
     content: str
