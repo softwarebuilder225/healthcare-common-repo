@@ -163,7 +163,7 @@ class SiteDataGoogleMaps(Base):
     place_id          = Column(String(256), nullable=False)
     field_name        = Column(String(256), nullable=False)
     field_label       = Column(String(512), nullable=False)  # e.g., 'Google Place ID', 'Formatted Address'
-    field_data_type   = Column(Enum(QuestionDataType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False)
+    field_data_type   = Column(Enum(QuestionDataType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False, default=QuestionDataType.STRING)
     field_value       = Column(JSONB)
     
     # Source information
@@ -198,7 +198,7 @@ class SiteDataPublicSource(Base):
     site_id           = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     field_name        = Column(String(256), nullable=False)
     field_label       = Column(String(512), nullable=False)  # e.g., 'Google Place ID', 'Formatted Address'
-    field_data_type   = Column(Enum(QuestionDataType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False)
+    field_data_type   = Column(Enum(QuestionDataType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False, default=QuestionDataType.STRING)
     field_value       = Column(JSONB)
     
     # Source information
