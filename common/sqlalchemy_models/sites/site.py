@@ -12,7 +12,7 @@ from common.sqlalchemy_models.sites.enums   import OrganizationType, MediaType
 # -------------------------------------------------------------------------
 # Imports for FKs and relationships
 # -------------------------------------------------------------------------
-from common.sqlalchemy_models.user.org                      import Organization
+
 from common.sqlalchemy_models.sites.metrics                 import SiteStatistics
 from common.sqlalchemy_models.sites.helpers                 import SiteConditions, SiteSponsors, FeaturedSite
 from common.sqlalchemy_models.sites.site_data               import SiteDataPublicSource, SiteDataGoogleMaps, SiteDataCtGovTrials, SiteDataAnswerRegistry
