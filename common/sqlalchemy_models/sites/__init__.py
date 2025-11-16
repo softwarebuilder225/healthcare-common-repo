@@ -1,4 +1,13 @@
 # Import all site-related models to ensure they're registered with SQLAlchemy
+# Import enums FIRST to avoid circular import issues
+from .enums import (
+    OrganizationType,
+    MediaType,
+    SiteStatus,
+    QuestionFormFieldType,
+    QuestionDataType
+    )
+
 from .site import (
     KitsaSite, 
     KitsaSiteNameLocation, 
@@ -16,14 +25,6 @@ from .helpers import (
     SiteSponsors,
     FeaturedSite
 )
-
-from .enums import (
-    OrganizationType,
-    MediaType,
-    SiteStatus,
-    QuestionFormFieldType,
-    QuestionDataType
-    )
 
 from .site_data import (
     SiteDataQuestionGroups,
