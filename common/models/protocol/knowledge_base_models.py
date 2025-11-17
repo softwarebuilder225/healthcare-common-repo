@@ -40,10 +40,20 @@ class PerplexitySearchResult(BaseModel):
 
 
 class KnowledgeSearchResult(BaseModel):
-    query: str
-    source_type: str
-    perplexity_results: Optional[List[PerplexitySearchResult]] = None
-    message: str = Field(description="Main response content in markdown format")
+    query: str = Field(description="The user's search query")
+    source_type: str = Field(description="Type of source searched (e.g., 'academic_literature')")
+    perplexity_results: List[PerplexitySearchResult] = Field(
+        default_factory=list,
+        description="""CRITICAL: List of ALL PerplexitySearchResult objects returned from search_biomedical_literature tool calls.
+        
+        When you call search_biomedical_literature, it returns a PerplexitySearchResult object.
+        You MUST collect ALL of these results and include them in this list.
+        
+        Example: If you call search_biomedical_literature twice, this list should contain 2 PerplexitySearchResult objects.
+        
+        This field is used to save the search results to the database for the user's reference."""
+    )
+    message: str = Field(description="Main response content in markdown format synthesizing findings from all searches")
     
     follow_up_questions: List[str] = Field(
         default_factory=list,
