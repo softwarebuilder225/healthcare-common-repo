@@ -200,6 +200,7 @@ class KnowledgeBaseResearchAgentResults(Base):
     title                       = Column(String(512), nullable=False)
     url                         = Column(Text, nullable=False)
     snippet                     = Column(Text)  # Preview/snippet from search
+    date                        = Column(String(50))  # Publication date from Perplexity (format varies)
     
     # Status
     in_kb                       = Column(Boolean, default=False, nullable=False)  # Has this been added to KB?
