@@ -107,7 +107,7 @@ class ConversationResponse(BaseModel):
 class FormalSectionDraftResponse(BaseModel):
     """Response model for formal FDA-compliant protocol section drafts"""
     
-    formal_section_text: str = Field(
+    message: str = Field(
         description="""Complete, formally written protocol section text ready for FDA submission.
         Written in the formal style and language required for clinical trial protocols.
         Follows FDA, EMA, and ICH guidelines for protocol writing.
@@ -124,6 +124,11 @@ class FormalSectionDraftResponse(BaseModel):
         - FDA/EMA Guidance Title, Year
         - NCT Number, Trial Name, Sponsor, Year
         All references must be verifiable and real."""
+    )
+    
+    follow_up_questions: List[str] = Field(
+        default_factory=list,
+        description="Should always be empty list [] after formal section is delivered"
     )
 
 
