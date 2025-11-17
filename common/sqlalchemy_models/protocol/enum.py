@@ -6,7 +6,9 @@ import enum
 # ----------------------------------------------------------------------------------------
 
 class ConversationStatus(enum.Enum):
-    ACTIVE = "active"
+    INITIALIZING = "initializing"           # Agent is being set up for first message
+    IN_PROGRESS = "in_progress"             # Agent is processing a message
+    ACTIVE = "active"                        # Ready for new messages
     DRAFT_READY = "draft_ready"
     PENDING_APPROVAL = "pending_approval"
     APPROVED = "approved"
