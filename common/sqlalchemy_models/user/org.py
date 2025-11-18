@@ -62,6 +62,8 @@ class Organization(Base):
     state       = Column(String(100))
     postal_code = Column(String(20))
     country     = Column(String(100))
+    latitude    = Column(Numeric(10, 6))
+    longitude   = Column(Numeric(10, 6))
     
     # Relationships
     members             = relationship("OrganizationMember", back_populates="organization")
