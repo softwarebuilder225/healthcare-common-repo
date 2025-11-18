@@ -176,3 +176,8 @@ def get_user_profile_prefix(user_id: int) -> str:
 def get_site_profile_prefix(kitsa_id: str) -> str:
     """Get S3 prefix for site profile photos"""
     return settings.get_public_s3_key(f"site_profile/{kitsa_id}/")
+
+
+def get_org_profile_prefix(profile_id: str) -> str:
+    """Get S3 prefix for organization profile photos"""
+    return settings.get_public_s3_key(f"org_profile/{profile_id}/")
