@@ -775,7 +775,6 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
             select(
                 Sponsors.name.label('sponsor_name'),
                 func.lower(Sponsors.name).label('normalized_name'),
-                func.string_agg(func.distinct(Sponsors.agency_class), ', ').label('agency_classes'),
                 func.count(Sponsors.nct_id).label('trial_count')
             )
             .select_from(KitsaCtGovSiteMapping)
@@ -796,7 +795,6 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
                 site_id=site_id,
                 sponsor_name=sponsor_row.sponsor_name,
                 normalized_name=sponsor_row.normalized_name,
-                agency_class=sponsor_row.agency_classes,  # Fixed: use agency_classes (plural)
                 trial_count=sponsor_row.trial_count
             )
             db.add(new_sponsor)
