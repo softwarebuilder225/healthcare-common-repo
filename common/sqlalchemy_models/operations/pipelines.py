@@ -52,7 +52,7 @@ class ParameterType(enum.Enum):
     SELECT = "select"
 
 
-class KitsaOperationsPipelineDefinition(Base):
+class PipelineDefinition(Base):
     __tablename__ = 'pipeline_definition'
     __table_args__ = (
         UniqueConstraint('pipeline_id', name='uq_pipeline_definition'), 
@@ -66,13 +66,13 @@ class KitsaOperationsPipelineDefinition(Base):
 
     resource_config     = Column(JSONB      , nullable=False, server_default='{}')
 
-    stage_definitions   = relationship("KitsaOperationsPipelineStageDefinition", back_populates="pipeline_definition", cascade="all, delete-orphan")
-    parameters          = relationship("KitsaPipelineParameter", back_populates="pipeline_definition", cascade="all, delete-orphan")
-    pipeline_runs       = relationship("KitsaOperationsPipelineRun", back_populates="pipeline", cascade="all, delete-orphan")
-    recurring_runs      = relationship("KitsaOperationsPipelineRecurringRun", back_populates="pipeline", cascade="all, delete-orphan")
+    stage_definitions   = relationship("PipelineStageDefinition", back_populates="pipeline_definition", cascade="all, delete-orphan")
+    parameters          = relationship("PipelineParameter", back_populates="pipeline_definition", cascade="all, delete-orphan")
+    pipeline_runs       = relationship("PipelineRun", back_populates="pipeline", cascade="all, delete-orphan")
+    recurring_runs      = relationship("PipelineRecurringRun", back_populates="pipeline", cascade="all, delete-orphan")
 
 
-class KitsaOperationsPipelineStageDefinition(Base):
+class PipelineStageDefinition(Base):
     __tablename__ = 'pipeline_stage_definition'
     __table_args__ = (
         UniqueConstraint('pipeline_id', 'stage_id', name='uq_pipeline_stage_definition'), 
@@ -93,11 +93,11 @@ class KitsaOperationsPipelineStageDefinition(Base):
     tags                = Column(ARRAY(String), nullable=False, server_default='{}')
     notes               = Column(String     , nullable=True)
 
-    pipeline_definition = relationship("KitsaOperationsPipelineDefinition", back_populates="stage_definitions")
-    parameters          = relationship("KitsaStageParameterAssociation", backref="stage", cascade="all, delete-orphan")
+    pipeline_definition = relationship("PipelineDefinition", back_populates="stage_definitions")
+    parameters          = relationship("PipelineStageParameterAssociation", backref="stage", cascade="all, delete-orphan")
 
 
-class KitsaOperationsPipelineRun(Base):
+class PipelineRun(Base):
     __tablename__ = 'pipeline_run'
     __table_args__ = (
         {'schema': 'pipelines'}
@@ -132,12 +132,12 @@ class KitsaOperationsPipelineRun(Base):
     notes           = Column(String                 , nullable=True)
 
     # Relationships
-    run_details     = relationship("KitsaOperationsPipelineRunDetail", back_populates="pipeline_run", cascade="all, delete-orphan")
-    recurring_run   = relationship("KitsaOperationsPipelineRecurringRun", back_populates="triggered_runs")
-    pipeline        = relationship("KitsaOperationsPipelineDefinition", back_populates="pipeline_runs")
+    run_details     = relationship("PipelineRunDetail", back_populates="pipeline_run", cascade="all, delete-orphan")
+    recurring_run   = relationship("PipelineRecurringRun", back_populates="triggered_runs")
+    pipeline        = relationship("PipelineDefinition", back_populates="pipeline_runs")
 
 
-class KitsaOperationsPipelineRunDetail(Base):
+class PipelineRunDetail(Base):
     __tablename__ = 'pipeline_run_detail'
     __table_args__ = (
         UniqueConstraint('run_id', 'pipeline_stage_id', name='uq_pipeline_run_detail'), 
@@ -163,10 +163,10 @@ class KitsaOperationsPipelineRunDetail(Base):
     notes               = Column(String                 , nullable=True)
 
     # Relationships
-    pipeline_run        = relationship("KitsaOperationsPipelineRun", back_populates="run_details")
+    pipeline_run        = relationship("PipelineRun", back_populates="run_details")
 
 
-class KitsaOperationsPipelineRecurringRun(Base):
+class PipelineRecurringRun(Base):
     __tablename__ = 'pipeline_recurring_run'
     __table_args__ = (
         {'schema': 'pipelines'}
@@ -211,16 +211,16 @@ class KitsaOperationsPipelineRecurringRun(Base):
 
     scheduler_arn       = Column(String                 , nullable=True)
 
-    pipeline            = relationship("KitsaOperationsPipelineDefinition", back_populates="recurring_runs")
-    triggered_runs      = relationship("KitsaOperationsPipelineRun", back_populates="recurring_run")
+    pipeline            = relationship("PipelineDefinition", back_populates="recurring_runs")
+    triggered_runs      = relationship("PipelineRun", back_populates="recurring_run")
 
     @property
     def scheduler_name(self) -> str:
         return f"{self.pipeline_id}-scheduler-{self.id}"
 
 
-class KitsaPipelineParameter(Base):
-    __tablename__ = 'pipelines_pipeline_parameter'
+class PipelineParameter(Base):
+    __tablename__ = 'pipeline_parameter'
     __table_args__ = ({'schema': 'pipelines'},)
 
     id          = Column(BigInteger, primary_key=True, autoincrement=True)
@@ -232,12 +232,12 @@ class KitsaPipelineParameter(Base):
     default     = Column(String, nullable=True)
     choices     = Column(ARRAY(String), nullable=True)
 
-    pipeline_definition = relationship("KitsaOperationsPipelineDefinition", back_populates="parameters")
-    associations        = relationship("KitsaStageParameterAssociation", back_populates="parameter")
+    pipeline_definition = relationship("PipelineDefinition", back_populates="parameters")
+    associations        = relationship("PipelineStageParameterAssociation", back_populates="parameter")
 
 
-class KitsaStageParameterAssociation(Base):
-    __tablename__ = 'pipelines_stage_parameter_association'
+class PipelineStageParameterAssociation(Base):
+    __tablename__ = 'pipeline_stage_parameter_association'
     __table_args__ = (
         UniqueConstraint('stage_id', 'parameter_id', name='uq_stage_parameter'),
         {'schema': 'pipelines'}
@@ -245,6 +245,6 @@ class KitsaStageParameterAssociation(Base):
 
     id           = Column(BigInteger, primary_key=True, autoincrement=True)
     stage_id     = Column(BigInteger, ForeignKey('pipelines.pipeline_stage_definition.id', ondelete='CASCADE'), nullable=False)
-    parameter_id = Column(BigInteger, ForeignKey('pipelines.pipelines_pipeline_parameter.id', ondelete='CASCADE'), nullable=False)
+    parameter_id = Column(BigInteger, ForeignKey('pipelines.pipeline_parameter.id', ondelete='CASCADE'), nullable=False)
 
-    parameter = relationship("KitsaPipelineParameter", back_populates='associations')
+    parameter = relationship("PipelineParameter", back_populates='associations')
