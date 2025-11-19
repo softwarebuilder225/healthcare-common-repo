@@ -35,7 +35,6 @@ class SiteSponsors(Base):
     site_id         = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     sponsor_name    = Column(String(255), nullable=False)
     normalized_name = Column(String(255), nullable=False)
-    agency_class    = Column(String(50))  # Industry, NIH, etc.
     trial_count     = Column(Integer)  # How many trials at this site with this sponsor
     
     # Relationship
