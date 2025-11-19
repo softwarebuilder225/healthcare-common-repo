@@ -49,6 +49,7 @@ class QuestionFormFieldType(enum.Enum):
     ADDRESS                 = "address"
     BOOLEAN                 = "boolean"
     JSON                    = "json"
+    RICHTEXT                = "richtext"
 
 class QuestionDataType(enum.Enum):
     ARRAY       = "array"           # List of values
