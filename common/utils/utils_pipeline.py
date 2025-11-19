@@ -302,9 +302,49 @@ class PipeLineBase:
             await self.handle_sucess(result)
             return True, None
         except Exception as ex:
-            await session.rollback()
+            # Session rollback is handled by run_all_operations
+            # Don't rollback here to avoid "rollback on inactive transaction" error
             await self.handle_exception(ex)
             return False, ex
+    
+    async def run_self_managed(self) -> Tuple[bool, Optional[Exception]]:
+        """
+        For handlers that manage their own sessions internally (e.g., parallel processing).
+        Does NOT receive a wrapper session. Handler creates all sessions it needs.
+        Use this when your handler:
+        - Has long-running operations (hours)
+        - Uses parallel processing with its own connection pool
+        - Needs fine-grained transaction control
+        """
+        await self.update_status(
+            current_status=PipelineStageStatus.RUNNING.value,
+            others={
+                'started_at': datetime.now(timezone.utc)
+            },
+            increase_run_count=True)
+
+        try:
+            # Call process_self_managed instead of process(session)
+            result = await self.process_self_managed()
+            await self.handle_sucess(result)
+            return True, None
+        except Exception as ex:
+            await self.handle_exception(ex)
+            return False, ex
+    
+    async def process_self_managed(self) -> Dict[str, Any]:
+        """
+        Override this method if your handler manages its own sessions.
+        This method does NOT receive a session parameter - create your own!
+        
+        Example:
+            async def process_self_managed(self):
+                async with get_fresh_db_session() as session:
+                    # Do work with your own session
+                    await session.commit()
+                return {"success": True}
+        """
+        raise NotImplementedError('You should implement either process() or process_self_managed().')
         
     @classmethod
     def send_notification_email(cls, body_text: str, body_html: str):
