@@ -4,7 +4,8 @@ from typing     import List, Dict, Any, Optional, Tuple
 from sqlalchemy import select, func, or_, and_, cast, String, Boolean, exists
 
 from common.db.dependencies                     import DBSession
-from common.sqlalchemy_models.sites.site        import KitsaSite, KitsaSiteNameLocation, KitsaCtGovSiteMapping, OrganizationSiteAssociation
+from common.sqlalchemy_models.sites.site        import KitsaSite, KitsaSiteNameLocation, KitsaCtGovSiteMapping, OrganizationSiteAssociation, SiteMedia
+from common.sqlalchemy_models.sites.enums       import MediaType
 from common.sqlalchemy_models.sites.metrics     import SiteStatistics
 from common.sqlalchemy_models.user.saved_sites  import UserSavedSite
 from common.sqlalchemy_models.sites.helpers     import SiteConditions, SiteSponsors
@@ -88,6 +89,8 @@ class SiteFilterProcessor:
                 SiteStatistics.total_trials_count,
                 SiteStatistics.all_conditions,
                 SiteStatistics.all_sponsors,
+                # Primary photo URL from LEFT JOIN
+                SiteMedia.url.label('primary_photo_url'),
                 # Always True for saved sites
                 func.cast(True, Boolean).label("is_saved")
             ]
@@ -98,6 +101,15 @@ class SiteFilterProcessor:
                 .join(KitsaSite, UserSavedSite.site_id == KitsaSite.id)
                 .join(KitsaSiteNameLocation, KitsaSite.id == KitsaSiteNameLocation.site_id)
                 .outerjoin(SiteStatistics, KitsaSite.id == SiteStatistics.site_id)
+                # LEFT JOIN for primary photo - uses partial index for maximum speed
+                .outerjoin(
+                    SiteMedia,
+                    and_(
+                        SiteMedia.site_id == KitsaSite.id,
+                        SiteMedia.is_primary == True,
+                        SiteMedia.media_type == MediaType.PHOTO
+                    )
+                )
                 .where(UserSavedSite.user_id == user_id)
             )
         else:
@@ -123,6 +135,8 @@ class SiteFilterProcessor:
                 SiteStatistics.total_trials_count,
                 SiteStatistics.all_conditions,
                 SiteStatistics.all_sponsors,
+                # Primary photo URL from LEFT JOIN
+                SiteMedia.url.label('primary_photo_url'),
             ]
             
             # If user_id is present, add information about saved sites (UserSavedSite)
@@ -137,6 +151,15 @@ class SiteFilterProcessor:
                     select(*user_fields)
                     .join(KitsaSiteNameLocation, KitsaSite.id == KitsaSiteNameLocation.site_id)
                     .outerjoin(SiteStatistics, KitsaSite.id == SiteStatistics.site_id)
+                    # LEFT JOIN for primary photo - uses partial index for maximum speed
+                    .outerjoin(
+                        SiteMedia,
+                        and_(
+                            SiteMedia.site_id == KitsaSite.id,
+                            SiteMedia.is_primary == True,
+                            SiteMedia.media_type == MediaType.PHOTO
+                        )
+                    )
                     # Left join with UserSavedSite to check if the site is saved by this user
                     .outerjoin(
                         UserSavedSite, 
@@ -159,6 +182,15 @@ class SiteFilterProcessor:
                     .join(KitsaSiteNameLocation, KitsaSite.id == KitsaSiteNameLocation.site_id)
                     # Left join with SiteStatistics to ensure we get all sites even if they don't have statistics
                     .outerjoin(SiteStatistics, KitsaSite.id == SiteStatistics.site_id)
+                    # LEFT JOIN for primary photo - uses partial index for maximum speed
+                    .outerjoin(
+                        SiteMedia,
+                        and_(
+                            SiteMedia.site_id == KitsaSite.id,
+                            SiteMedia.is_primary == True,
+                            SiteMedia.media_type == MediaType.PHOTO
+                        )
+                    )
                 )
         
         return base_query
