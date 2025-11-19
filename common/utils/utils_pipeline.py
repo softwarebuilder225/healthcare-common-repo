@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Tuple, List
 
+from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -14,12 +15,108 @@ from common.utils.utils_email import send_email
 from common.utils.config_settings import get_settings
 from common.db.direct_async_db_connect import get_fresh_db_session
 from common.sqlalchemy_models.operations.pipelines import (
-    PipelineRunStatus, PipelineStageStatus, KitsaPipelineParameter,
-    KitsaOperationsPipelineDefinition, KitsaOperationsPipelineStageDefinition, KitsaOperationsPipelineRun, KitsaOperationsPipelineRunDetail
+    PipelineRunStatus, PipelineStageStatus, PipelineParameter,
+    PipelineDefinition, PipelineStageDefinition, PipelineRun, PipelineRunDetail
 )
 
 
 logger = logging.getLogger(__name__)
+
+
+def validate_schedule_expression(schedule_type: str, schedule_expression: str):
+    """
+    Validate schedule expression format based on schedule type
+    
+    Raises:
+        HTTPException if validation fails
+    """
+    try:
+        if schedule_type == 'interval':
+            # Format: "30 minutes", "1 hour", "2 days"
+            parts = schedule_expression.split()
+            if len(parts) != 2:
+                raise ValueError("Interval format should be '<number> <unit>' (e.g., '30 minutes')")
+            
+            value = int(parts[0])
+            unit = parts[1].lower()
+            
+            valid_units = ['minute', 'minutes', 'hour', 'hours', 'day', 'days']
+            if unit not in valid_units:
+                raise ValueError(f"Unit must be one of: {', '.join(valid_units)}")
+            
+            if value <= 0:
+                raise ValueError("Interval value must be positive")
+                
+        elif schedule_type == 'cron':
+            # Basic cron validation (EventBridge will do full validation)
+            # Format: "0 12 * * ? *" or "cron(0 12 * * ? *)"
+            expr = schedule_expression.replace('cron(', '').replace(')', '')
+            parts = expr.split()
+            if len(parts) != 6:
+                raise ValueError("Cron expression must have 6 fields: minute hour day-of-month month day-of-week year")
+                
+        elif schedule_type == 'daily':
+            # Format: "14:30" (HH:MM in UTC)
+            parts = schedule_expression.split(':')
+            if len(parts) != 2:
+                raise ValueError("Daily format should be 'HH:MM' (e.g., '14:30')")
+            
+            hour, minute = int(parts[0]), int(parts[1])
+            if not (0 <= hour <= 23) or not (0 <= minute <= 59):
+                raise ValueError("Invalid time format. Hour: 0-23, Minute: 0-59")
+                
+        elif schedule_type == 'weekly':
+            # Format: "MON,WED,FRI:14:30"
+            if ':' not in schedule_expression:
+                raise ValueError("Weekly format should be 'DAYS:HH:MM' (e.g., 'MON,WED:14:30')")
+            
+            days_part, time_part = schedule_expression.split(':', 1)
+            days = days_part.split(',')
+            
+            valid_days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
+            for day in days:
+                if day.upper() not in valid_days:
+                    raise ValueError(f"Invalid day: {day}. Must be one of: {', '.join(valid_days)}")
+            
+            # Validate time part
+            time_parts = time_part.split(':')
+            if len(time_parts) != 2:
+                raise ValueError("Time format should be 'HH:MM'")
+            hour, minute = int(time_parts[0]), int(time_parts[1])
+            if not (0 <= hour <= 23) or not (0 <= minute <= 59):
+                raise ValueError("Invalid time format. Hour: 0-23, Minute: 0-59")
+                
+        elif schedule_type == 'monthly':
+            # Format: "1,15:14:30" (days of month:time)
+            if ':' not in schedule_expression:
+                raise ValueError("Monthly format should be 'DAYS:HH:MM' (e.g., '1,15:14:30')")
+            
+            days_part, time_part = schedule_expression.split(':', 1)
+            days = days_part.split(',')
+            
+            for day in days:
+                day_num = int(day)
+                if not (1 <= day_num <= 31):
+                    raise ValueError(f"Invalid day of month: {day}. Must be 1-31")
+            
+            # Validate time part
+            time_parts = time_part.split(':')
+            if len(time_parts) != 2:
+                raise ValueError("Time format should be 'HH:MM'")
+            hour, minute = int(time_parts[0]), int(time_parts[1])
+            if not (0 <= hour <= 23) or not (0 <= minute <= 59):
+                raise ValueError("Invalid time format. Hour: 0-23, Minute: 0-59")
+        
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid schedule expression for {schedule_type}: {str(e)}"
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Error validating schedule expression: {str(e)}"
+        )
 
 
 class PipeLineBase:
@@ -105,9 +202,9 @@ class PipeLineBase:
     async def validate(self, session: AsyncSession) -> bool:
         """This method validates the pipeline name and stage name based inside the database.
         """
-        stmt = select(KitsaOperationsPipelineStageDefinition).where(
-            KitsaOperationsPipelineStageDefinition.pipeline_id == self.pipeline_name,
-            KitsaOperationsPipelineStageDefinition.stage_id == self.stage_name
+        stmt = select(PipelineStageDefinition).where(
+            PipelineStageDefinition.pipeline_id == self.pipeline_name,
+            PipelineStageDefinition.stage_id == self.stage_name
         ).first()
         result = await session.execute(stmt)
         return result.scalar() is not None
@@ -146,7 +243,7 @@ class PipeLineBase:
             auto_commit (bool): Whether to commit the changes automatically.
         """
         async with get_fresh_db_session() as session:
-            record = await session.get(KitsaOperationsPipelineRunDetail, self.run_detail_id)
+            record = await session.get(PipelineRunDetail, self.run_detail_id)
             if record is None:
                 raise Exception(f"Pipeline run detail with ID {self.run_detail_id} not found.")
 
@@ -225,13 +322,13 @@ class PipeLineBase:
             return send_email(recipients, subject, body_text=body_text, body_html=body_html)
 
     @staticmethod
-    async def get_pipeline_definition(session: AsyncSession, pipeline_id: str) -> Optional[KitsaOperationsPipelineDefinition]:
+    async def get_pipeline_definition(session: AsyncSession, pipeline_id: str) -> Optional[PipelineDefinition]:
         """Fetch the pipeline definition by name, including its stage definitions."""
         stmt = (
-            select(KitsaOperationsPipelineDefinition)
-            .options(selectinload(KitsaOperationsPipelineDefinition.stage_definitions))
-            .options(selectinload(KitsaOperationsPipelineDefinition.parameters).selectinload(KitsaPipelineParameter.associations))
-            .where(KitsaOperationsPipelineDefinition.pipeline_id == pipeline_id)
+            select(PipelineDefinition)
+            .options(selectinload(PipelineDefinition.stage_definitions))
+            .options(selectinload(PipelineDefinition.parameters).selectinload(PipelineParameter.associations))
+            .where(PipelineDefinition.pipeline_id == pipeline_id)
         )
         result = await session.execute(stmt)
         return result.scalar_one_or_none()
@@ -239,7 +336,7 @@ class PipeLineBase:
     @classmethod
     async def initialize_pipeline(
         cls, session: AsyncSession, pipeline_id: str, operations: List[str], event: dict
-    ) -> Tuple[KitsaOperationsPipelineRun, List[KitsaOperationsPipelineRunDetail]]:
+    ) -> Tuple[PipelineRun, List[PipelineRunDetail]]:
         """Validate the pipeline parameters and return the pipeline definition and stage definitions."""
 
         pipeline_definition = await cls.get_pipeline_definition(session, pipeline_id)
@@ -252,7 +349,7 @@ class PipeLineBase:
             logger.error(f"Pipeline definition for {pipeline_id} not found.")
             return None, None
 
-        stage_definitions: List[KitsaOperationsPipelineStageDefinition] = pipeline_definition.stage_definitions
+        stage_definitions: List[PipelineStageDefinition] = pipeline_definition.stage_definitions
 
         if 'all' in operations:
             operations = [stage.stage_id for stage in stage_definitions]
@@ -281,7 +378,7 @@ class PipeLineBase:
                     run_payload['common'][parameter.name] = parameter.default
 
             # Create a new pipeline run entry
-            pipeline_run = KitsaOperationsPipelineRun(
+            pipeline_run = PipelineRun(
                 pipeline_id=pipeline_id,
                 pipeline_name=pipeline_id,
                 status=PipelineRunStatus.INITIATED.value,
@@ -298,7 +395,7 @@ class PipeLineBase:
             pipeline_run_id = pipeline_run.id
 
             for stage in stage_definitions:
-                stage_run_detail = KitsaOperationsPipelineRunDetail(
+                stage_run_detail = PipelineRunDetail(
                     run_id=pipeline_run.id,
                     pipeline_stage_id=stage.id,
                     pipeline_stage_key=stage.stage_id,
@@ -315,7 +412,7 @@ class PipeLineBase:
             await session.commit()
         else:
             pipeline_run_id = int(pipeline_run_id)
-            pipeline_run = await session.get(KitsaOperationsPipelineRun, pipeline_run_id)
+            pipeline_run = await session.get(PipelineRun, pipeline_run_id)
 
             if pipeline_run is None:
                 body_text = f"Pipeline run with ID {pipeline_run_id} not found."
@@ -326,8 +423,8 @@ class PipeLineBase:
 
             run_payload = pipeline_run.run_config.get('payload', {})
             existing_run_details = await session.execute(
-                select(KitsaOperationsPipelineRunDetail)
-                .where(KitsaOperationsPipelineRunDetail.run_id == pipeline_run.id)
+                select(PipelineRunDetail)
+                .where(PipelineRunDetail.run_id == pipeline_run.id)
             )
             existing_run_details = existing_run_details.scalars().all()
             existing_run_details_dictionary = {detail.pipeline_stage_key: detail for detail in existing_run_details}
@@ -335,7 +432,7 @@ class PipeLineBase:
             new_operations = set(operations) - {detail.pipeline_stage_key for detail in existing_run_details}
             for order, stage in enumerate(stage_definitions, start=1):
                 if stage.stage_id in new_operations:
-                    stage_run_detail = KitsaOperationsPipelineRunDetail(
+                    stage_run_detail = PipelineRunDetail(
                         run_id=pipeline_run.id,
                         pipeline_stage_id=stage.id,
                         pipeline_stage_key=stage.stage_id,
