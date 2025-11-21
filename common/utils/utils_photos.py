@@ -170,7 +170,7 @@ def generate_random_key() -> str:
 
 def get_user_profile_prefix(user_id: int) -> str:
     """Get S3 prefix for user profile photos"""
-    return settings.get_authenticated_s3_key(f"user_profile/{user_id}/")
+    return settings.get_public_s3_key(f"user_profile/{user_id}/")
 
 
 def get_site_profile_prefix(kitsa_id: str) -> str:
@@ -178,6 +178,11 @@ def get_site_profile_prefix(kitsa_id: str) -> str:
     return settings.get_public_s3_key(f"site_profile/{kitsa_id}/")
 
 
-def get_org_profile_prefix(profile_id: str) -> str:
-    """Get S3 prefix for organization profile photos"""
-    return settings.get_public_s3_key(f"org_profile/{profile_id}/")
+def get_org_profile_prefix(org_id: int) -> str:
+    """Get S3 prefix for organization profile photo (logo)"""
+    return settings.get_public_s3_key(f"org_profile/{org_id}/")
+
+
+def get_org_photos_prefix(org_id: int) -> str:
+    """Get S3 prefix for organization gallery photos"""
+    return settings.get_public_s3_key(f"org_photos/{org_id}/")
