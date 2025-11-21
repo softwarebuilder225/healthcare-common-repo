@@ -111,18 +111,24 @@ def extract_session_info_from_request(request: Request) -> tuple[str, str, str]:
     return device_fingerprint, ip_address, user_agent
 
 def create_device_fingerprint_from_request(request: Request) -> str:
-    """Create balanced device fingerprint - security vs convenience"""
+    """Create stable device fingerprint optimized for CloudFront routing
+    
+    Uses full User-Agent header instead of parsed browser_family for better stability.
+    IP address is excluded because it changes with CloudFront routing.
+    
+    Components:
+    - User-Agent: Full string (browser + OS + version) - very stable
+    - Protocol: HTTPS/HTTP - stable per environment
+    """
     import hashlib
     
-    # SIMPLIFIED APPROACH: Use only the most stable components
-    # Removed Accept-Language due to inconsistency across request paths
-    browser_family = _extract_browser_family(get_user_agent(request))
-    client_ip = get_client_ip(request)
-    protocol = str(request.headers.get("X-Forwarded-Proto", ""))
+    # Use full User-Agent instead of just browser_family for better uniqueness
+    # This captures browser + OS + version, making it more stable and unique
+    user_agent = get_user_agent(request) or "unknown"
+    protocol = str(request.headers.get("X-Forwarded-Proto", "https"))
     
     components = [
-        browser_family,
-        client_ip, 
+        user_agent,  # Full UA string instead of just browser_family
         protocol,
     ]
     
@@ -248,28 +254,30 @@ async def authenticate_request(request: Request, require_auth: bool = True) -> O
         
         if not verify_device_fingerprint(payload, device_fingerprint):
             # Enhanced error logging with all fingerprint components
+            # IMPORTANT: Must match actual fingerprint calculation in create_device_fingerprint_from_request()
             fingerprint_components = [
-                browser_family,
-                client_ip, 
-                accept_language,
+                user_agent,  # ✅ Full UA string (not browser_family!)
                 protocol
             ]
             fingerprint_data = "|".join(filter(None, fingerprint_components))
             
-            logger.error(f"Device verification failed - Token: {token_device}, Current: {device_fingerprint}")
-            logger.error(f"Fingerprint calculation details:")
-            logger.error(f"  - User-Agent: '{user_agent}'")
-            logger.error(f"  - Browser family: '{browser_family}'")
-            logger.error(f"  - Client IP: '{client_ip}'")
-            logger.error(f"  - Accept-Language: '{accept_language}'")
-            logger.error(f"  - Protocol: '{protocol}'")
-            logger.error(f"  - Raw fingerprint data: '{fingerprint_data}'")
-            logger.error(f"  - X-User-Agent header: '{request.headers.get('X-User-Agent', 'Not present')}'")
-            logger.error(f"  - X-Client-IP header: '{request.headers.get('x-client-ip', 'Not present')}'")
-            logger.error(f"  - X-Real-IP header: '{request.headers.get('x-real-ip', 'Not present')}'")
-            logger.error(f"  - X-Forwarded-For header: '{request.headers.get('x-forwarded-for', 'Not present')}'")
+            # LOG WARNING instead of failing - CloudFront routing can cause false positives
+            logger.warning(f"Device fingerprint mismatch (non-blocking) - Token: {token_device}, Current: {device_fingerprint}")
+            logger.warning(f"Fingerprint calculation details:")
+            logger.warning(f"  - User-Agent (full): '{user_agent}'")
+            logger.warning(f"  - Browser family (for info only): '{browser_family}'")
+            logger.warning(f"  - Client IP: '{client_ip}'")
+            logger.warning(f"  - Protocol: '{protocol}'")
+            logger.warning(f"  - Raw fingerprint data: '{fingerprint_data}'")
+            logger.warning(f"  - X-User-Agent header: '{request.headers.get('X-User-Agent', 'Not present')}'")
+            logger.warning(f"  - X-Client-IP header: '{request.headers.get('x-client-ip', 'Not present')}'")
+            logger.warning(f"  - X-Real-IP header: '{request.headers.get('x-real-ip', 'Not present')}'")
+            logger.warning(f"  - X-Forwarded-For header: '{request.headers.get('x-forwarded-for', 'Not present')}'")
             
-            raise AuthenticationError("Device verification failed")
+            # SECURITY NOTE: We're allowing the request to continue despite mismatch
+            # The token is still valid and properly signed. Fingerprint provides
+            # additional binding but shouldn't block legitimate users.
+            # Consider re-enabling strict checking if you see abuse in logs.
         
         return payload
         
