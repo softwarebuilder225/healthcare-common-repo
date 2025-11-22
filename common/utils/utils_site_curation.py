@@ -712,10 +712,10 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
         status_result = await db.execute(status_query)
         
         # Process statuses and count trials
-        # CRITICAL: Track unique trials per status, not facility counts
+        # Build mapping of trials to their statuses across all facilities
         site_statuses = []
         site_nct_ids = set()
-        status_to_trials = defaultdict(set)  # status -> set of nct_ids
+        trial_to_statuses = defaultdict(set)  # nct_id -> set of statuses
         
         for row in status_result:
             status = row.status.upper() if row.status else "UNKNOWN"
@@ -725,11 +725,25 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
             
             if nct_id:
                 site_nct_ids.add(nct_id)
-                # Track which trials have which status
+                # Track all statuses for each trial
                 if row.status:
-                    status_to_trials[status].add(nct_id)
+                    trial_to_statuses[nct_id].add(status)
         
-        # Count unique trials per status (not facilities!)
+        # PRIORITY-BASED FIX: Assign each trial to ONE status based on priority
+        # This prevents double-counting when a trial has mixed statuses across facilities
+        trial_to_primary_status = {}
+        for nct_id, statuses in trial_to_statuses.items():
+            # Get highest priority status for this trial
+            primary_status = SiteStatusManager.get_highest_priority_status(list(statuses))
+            if primary_status:
+                trial_to_primary_status[nct_id] = primary_status
+        
+        # Now count trials by their primary status (no double-counting)
+        status_to_trials = defaultdict(set)
+        for nct_id, primary_status in trial_to_primary_status.items():
+            status_to_trials[primary_status].add(nct_id)
+        
+        # Count unique trials per status
         status_counts = {status: len(trials) for status, trials in status_to_trials.items()}
         
         # Calculate trial counts
