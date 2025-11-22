@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import logging
 from typing import List, Dict, Any, Optional, Union
 from decimal import Decimal
+from collections import defaultdict
 
 from common.sqlalchemy_models.sites.site import KitsaSite, KitsaSiteNameLocation, KitsaCtGovSiteMapping
 from common.sqlalchemy_models.sites.helpers import SiteConditions, SiteSponsors
@@ -711,9 +712,10 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
         status_result = await db.execute(status_query)
         
         # Process statuses and count trials
+        # CRITICAL: Track unique trials per status, not facility counts
         site_statuses = []
         site_nct_ids = set()
-        status_counts = {}
+        status_to_trials = defaultdict(set)  # status -> set of nct_ids
         
         for row in status_result:
             status = row.status.upper() if row.status else "UNKNOWN"
@@ -723,9 +725,12 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
             
             if nct_id:
                 site_nct_ids.add(nct_id)
-                
-            if row.status:
-                status_counts[status] = status_counts.get(status, 0) + 1
+                # Track which trials have which status
+                if row.status:
+                    status_to_trials[status].add(nct_id)
+        
+        # Count unique trials per status (not facilities!)
+        status_counts = {status: len(trials) for status, trials in status_to_trials.items()}
         
         # Calculate trial counts
         total_trials_count = len(site_nct_ids)
