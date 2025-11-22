@@ -24,6 +24,49 @@ from common.models.site_models import SiteStatusManager
 logger = logging.getLogger(__name__)
 
 
+def rank_entities_by_trial_count(
+    entities: List[Dict], 
+    name_key: str,
+    trial_count_key: str = "trial_count"
+) -> List[str]:
+    """
+    Sort entities by trial count (descending) and return sorted names.
+    
+    Deduplicates entities by name, keeping the highest trial count.
+    Used by both batch processing and individual site recalculation.
+    
+    Args:
+        entities: List of entity dicts with name and trial_count
+        name_key: Key to extract entity name from dict
+        trial_count_key: Key to extract trial count from dict
+        
+    Returns:
+        List of entity names sorted by trial count (highest first)
+        
+    Example:
+        >>> entities = [
+        ...     {"name": "Cancer", "trial_count": 25},
+        ...     {"name": "Diabetes", "trial_count": 15},
+        ...     {"name": "Cancer", "trial_count": 20},  # duplicate, lower count
+        ... ]
+        >>> rank_entities_by_trial_count(entities, "name")
+        ["Cancer", "Diabetes"]  # Cancer kept with count 25, sorted by count
+    """
+    entity_dict = {}
+    for entity in entities:
+        name = entity.get(name_key)
+        if not name:  # Skip entities with missing names
+            continue
+        trial_count = entity.get(trial_count_key, 0)
+        # Keep highest trial count for each name
+        if name not in entity_dict or trial_count > entity_dict[name]:
+            entity_dict[name] = trial_count
+    
+    # Sort by trial count (descending) and extract names
+    sorted_entities = sorted(entity_dict.items(), key=lambda x: x[1], reverse=True)
+    return [name for name, _ in sorted_entities]
+
+
 async def delete_sites_without_approval(db: Session, site_ids: List[int], reason: str, deleted_by: int) -> Dict[str, Any]:
     """
     Delete multiple sites immediately without approval workflow (for admin/legacy use)
@@ -751,7 +794,8 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
         conditions_data = conditions_result.fetchall()
         
         # Insert new conditions into helper table AND collect for statistics
-        all_conditions = []
+        # Build list with trial counts for ranking
+        conditions_list = []
         for condition_row in conditions_data:
             # Add to helper table
             new_condition = SiteConditions(
@@ -762,8 +806,14 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
             )
             db.add(new_condition)
             
-            # Collect for statistics
-            all_conditions.append(condition_row.condition_name)
+            # Collect for ranking
+            conditions_list.append({
+                "name": condition_row.condition_name,
+                "trial_count": condition_row.trial_count
+            })
+        
+        # Sort by trial count (descending) using shared utility
+        all_conditions = rank_entities_by_trial_count(conditions_list, "name")
         
         # === CONSOLIDATE SPONSORS WORK ===
         # Delete existing sponsors and rebuild
@@ -788,7 +838,8 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
         sponsors_data = sponsors_result.fetchall()
         
         # Insert new sponsors into helper table AND collect for statistics
-        all_sponsors = []
+        # Build list with trial counts for ranking
+        sponsors_list = []
         for sponsor_row in sponsors_data:
             # Add to helper table
             new_sponsor = SiteSponsors(
@@ -799,37 +850,48 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
             )
             db.add(new_sponsor)
             
-            # Collect for statistics
-            all_sponsors.append(sponsor_row.sponsor_name)
+            # Collect for ranking
+            sponsors_list.append({
+                "name": sponsor_row.sponsor_name,
+                "trial_count": sponsor_row.trial_count
+            })
+        
+        # Sort by trial count (descending) using shared utility
+        all_sponsors = rank_entities_by_trial_count(sponsors_list, "name")
         
         # === SIMPLIFIED STATISTICS UPDATE ===
-        # Delete existing statistics and rebuild (consistent with conditions/sponsors approach)
-        delete_stats_stmt = delete(SiteStatistics).where(SiteStatistics.site_id == site_id)
-        await db.execute(delete_stats_stmt)
-        
-        # Create new statistics record
+        # Use UPSERT instead of DELETE+INSERT for better atomicity and performance
+        # This handles race conditions better and is more efficient
         current_time = datetime.now(timezone.utc)
         
-        new_stats = SiteStatistics(
-            site_id=site_id,
-            active_trials_count=active_trials_count,
-            recruiting_trials_count=recruiting_trials_count,
-            completed_trials_count=completed_trials_count,
-            total_trials_count=total_trials_count,
-            unique_sponsors_count=len(all_sponsors),
-            all_sponsors=all_sponsors,
-            unique_conditions_count=len(all_conditions),
-            all_conditions=all_conditions,
-            recruitment_status_summary={
+        # Prepare statistics data
+        stats_data = {
+            "site_id": site_id,
+            "active_trials_count": active_trials_count,
+            "recruiting_trials_count": recruiting_trials_count,
+            "completed_trials_count": completed_trials_count,
+            "total_trials_count": total_trials_count,
+            "unique_sponsors_count": len(all_sponsors),
+            "all_sponsors": all_sponsors,
+            "unique_conditions_count": len(all_conditions),
+            "all_conditions": all_conditions,
+            "recruitment_status_summary": {
                 "is_active": SiteStatusManager.is_active_status(site_status),
                 "status_counts": status_counts
             },
-            first_trial_date=first_trial_date,
-            last_trial_date=last_trial_date,
-            created_at=current_time,
-            updated_at=current_time
+            "first_trial_date": first_trial_date,
+            "last_trial_date": last_trial_date,
+            "created_at": current_time,
+            "updated_at": current_time
+        }
+        
+        # UPSERT: Insert or update on conflict
+        from sqlalchemy.dialects.postgresql import insert
+        stmt = insert(SiteStatistics).values(**stats_data).on_conflict_do_update(
+            index_elements=['site_id'],
+            set_={k: v for k, v in stats_data.items() if k != 'site_id'}
         )
-        db.add(new_stats)
+        await db.execute(stmt)
         
         logger.info(f"Recalculated {len(all_conditions)} conditions, {len(all_sponsors)} sponsors, and statistics for site {site_id}")
         
