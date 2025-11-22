@@ -1,6 +1,7 @@
 import os
 import logging
 import traceback
+import asyncio
 
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -242,33 +243,42 @@ class PipeLineBase:
             others (Dict[str, Any]): Additional fields to update in the pipeline run.
             auto_commit (bool): Whether to commit the changes automatically.
         """
-        async with get_fresh_db_session() as session:
-            record = await session.get(PipelineRunDetail, self.run_detail_id)
-            if record is None:
-                raise Exception(f"Pipeline run detail with ID {self.run_detail_id} not found.")
+        for attempt in range(3):  # Retry up to 3 times
+            try:
+                async with get_fresh_db_session() as session:
+                    record = await session.get(PipelineRunDetail, self.run_detail_id)
+                    if record is None:
+                        raise Exception(f"Pipeline run detail with ID {self.run_detail_id} not found.")
 
-            now = datetime.now(tz=None)
+                    now = datetime.now(tz=None)
 
-            # Prepare base values for insert/update
-            base_values = {
-                'updated_by'    : None,
-                'updated_at'    : now
-            }
+                    # Prepare base values for insert/update
+                    base_values = {
+                        'updated_by'    : None,
+                        'updated_at'    : now
+                    }
 
-            if current_status:
-                base_values['stage_status'] = current_status
+                    if current_status:
+                        base_values['stage_status'] = current_status
 
-            if others:
-                base_values.update(others)
+                    if others:
+                        base_values.update(others)
 
-            for key, value in base_values.items():
-                setattr(record, key, value)
+                    for key, value in base_values.items():
+                        setattr(record, key, value)
 
-            if increase_run_count:
-                record.run_count += 1
+                    if increase_run_count:
+                        record.run_count += 1
 
-            if auto_commit:
-                await session.commit()
+                    if auto_commit:
+                        await session.commit()
+                return  # Success, exit retry loop
+            except Exception as e:
+                if attempt < 2 and ('connection' in str(e).lower() or 'closed' in str(e).lower()):
+                    logger.warning(f"Connection error updating status (attempt {attempt + 1}/3), retrying: {e}")
+                    await asyncio.sleep(2 ** attempt)  # Exponential backoff: 1s, 2s
+                else:
+                    raise  # Re-raise if not a connection error or out of retries
 
     async def handle_exception(self, ex: Exception):
         logger.error(f"Failed to process with exception: {ex}")
