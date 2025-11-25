@@ -1,7 +1,7 @@
 import logging
 import os
 from typing     import List, Dict, Any, Optional, Tuple
-from sqlalchemy import select, func, or_, and_, cast, String, Boolean, exists
+from sqlalchemy import select, func, or_, and_, cast, String, Boolean
 
 from common.db.dependencies                     import DBSession
 from common.sqlalchemy_models.sites.site        import KitsaSite, KitsaSiteNameLocation, KitsaCtGovSiteMapping, OrganizationSiteAssociation, SiteMedia
@@ -9,7 +9,7 @@ from common.sqlalchemy_models.sites.enums       import MediaType
 from common.sqlalchemy_models.sites.metrics     import SiteStatistics
 from common.sqlalchemy_models.user.saved_sites  import UserSavedSite
 from common.sqlalchemy_models.sites.helpers     import SiteConditions, SiteSponsors
-from common.sqlalchemy_models.ctgov_clone       import Facilities, Studies, Conditions, Sponsors, BrowseConditions
+from common.sqlalchemy_models.ctgov_clone       import Facilities, Studies
 
 from common.nlq.entity_extraction               import extract_nlq_entities, get_or_create_nlq_result
 from common.models.site_models                  import SiteStatusManager
@@ -267,7 +267,12 @@ class SiteFilterProcessor:
 
     def _build_trial_centric_subquery(self, processed_filters: Dict[str, Any]) -> Optional[select]:
         """
-        Build an OPTIMIZED trial-centric subquery using LEFT JOINs instead of EXISTS
+        Build an OPTIMIZED trial-centric subquery using helper tables (SiteConditions/SiteSponsors).
+        
+        OPTIMIZED for real production data:
+        - 724K sites, median 1 condition per site, 710K total condition rows
+        - Use INNER JOIN with helper tables (most efficient for this distribution)
+        - Helper tables are essentially 1:1 with sites, making joins very fast
         """
         # Extract trial-related filters
         conditions = processed_filters.get("conditions", [])
@@ -279,97 +284,85 @@ class SiteFilterProcessor:
         if not any([conditions, sponsors, recruit_status, nct_id]):
             return None
         
-        # Start with the base trial query using LEFT JOINs
-        trial_query = (
-            select(KitsaCtGovSiteMapping.site_id)
-            .select_from(KitsaCtGovSiteMapping)
-            .join(Facilities, KitsaCtGovSiteMapping.ctgov_facility_id == Facilities.id)
-            .join(Studies, Facilities.nct_id == Studies.nct_id)
-        )
+        # Start with base site_id selection
+        base_query = select(KitsaSite.id.label('site_id')).select_from(KitsaSite)
         
-        # Apply NCT ID filter (most selective, apply first)
-        if nct_id:
-            trial_query = trial_query.where(
-                Studies.nct_id.ilike(f"%{nct_id}%")
-            )
-
-        # Apply recruitment status filter (also very selective)
-        if recruit_status and SiteStatusManager.is_valid_status(recruit_status.upper()):
-            trial_query = trial_query.where(
-                func.upper(Facilities.status) == recruit_status.upper()
-            )
-        
-        # Apply conditions filter using optimized LEFT JOIN approach
+        # FAST PATH: Join helper tables for conditions (710K rows total, very fast)
         if conditions:
-            condition_filters = []
-            
+            # For multiple conditions, use separate JOINs (PostgreSQL optimizes this well)
             for i, condition in enumerate(conditions):
-                # Create aliases for each condition to avoid conflicts
-                conditions_alias = Conditions.__table__.alias(f"c_{i}")
-                browse_conditions_alias = BrowseConditions.__table__.alias(f"bc_{i}")
-                
-                # Add LEFT JOINs for both direct conditions and browse conditions
-                trial_query = trial_query.outerjoin(
-                    conditions_alias,
+                alias = SiteConditions.__table__.alias(f'cond_{i}')
+                base_query = base_query.join(
+                    alias,
                     and_(
-                        conditions_alias.c.nct_id == Studies.nct_id,
-                        conditions_alias.c.downcase_name.ilike(f"%{condition.lower()}%")
-                    )
-                ).outerjoin(
-                    browse_conditions_alias,
-                    and_(
-                        browse_conditions_alias.c.nct_id == Studies.nct_id,
-                        browse_conditions_alias.c.downcase_mesh_term.ilike(f"%{condition.lower()}%")
+                        alias.c.site_id == KitsaSite.id,
+                        alias.c.normalized_name.ilike(f"%{condition.lower()}%")
                     )
                 )
-                
-                # Add condition: at least one of the condition tables must have a match
-                condition_filters.append(
-                    or_(
-                        conditions_alias.c.id.isnot(None),
-                        browse_conditions_alias.c.id.isnot(None)
-                    )
-                )
-            
-            # All conditions must be present (AND logic)
-            if condition_filters:
-                trial_query = trial_query.where(and_(*condition_filters))
         
-        # Apply sponsors filter using optimized LEFT JOIN approach
+        # FAST PATH: Join helper tables for sponsors (710K rows total, very fast)
         if sponsors:
-            sponsor_filters = []
-            
+            # For multiple sponsors, use separate JOINs
             for i, sponsor in enumerate(sponsors):
-                # Create alias for each sponsor to avoid conflicts
-                sponsors_alias = Sponsors.__table__.alias(f"s_{i}")
-                
-                # Add LEFT JOIN for this sponsor
-                trial_query = trial_query.outerjoin(
-                    sponsors_alias,
+                alias = SiteSponsors.__table__.alias(f'spons_{i}')
+                base_query = base_query.join(
+                    alias,
                     and_(
-                        sponsors_alias.c.nct_id == Studies.nct_id,
-                        sponsors_alias.c.name.ilike(f"%{sponsor}%")
+                        alias.c.site_id == KitsaSite.id,
+                        alias.c.normalized_name.ilike(f"%{sponsor}%")
                     )
                 )
-                
-                # Add condition: this sponsor must have a match
-                sponsor_filters.append(sponsors_alias.c.id.isnot(None))
+        
+        # SLOW PATH: For NCT ID and recruitment status, add CTGov joins
+        if nct_id or recruit_status:
+            # Join through the mapping table to facilities
+            base_query = base_query.join(
+                KitsaCtGovSiteMapping,
+                KitsaCtGovSiteMapping.site_id == KitsaSite.id
+            ).join(
+                Facilities,
+                KitsaCtGovSiteMapping.ctgov_facility_id == Facilities.id
+            )
             
-            # All sponsors must be present (AND logic)
-            if sponsor_filters:
-                trial_query = trial_query.where(and_(*sponsor_filters))
+            # Apply NCT ID filter (requires Studies join)
+            if nct_id:
+                base_query = base_query.join(
+                    Studies,
+                    Facilities.nct_id == Studies.nct_id
+                ).where(Studies.nct_id.ilike(f"%{nct_id}%"))
+            
+            # Apply recruitment status filter
+            if recruit_status and SiteStatusManager.is_valid_status(recruit_status.upper()):
+                base_query = base_query.where(
+                    func.upper(Facilities.status) == recruit_status.upper()
+                )
         
-        # Group by site_id to eliminate duplicates
-        trial_query = trial_query.group_by(KitsaCtGovSiteMapping.site_id)
-        
-        return trial_query
+        # Return distinct site_ids
+        return base_query.distinct()
+
         
     async def apply_filters(self, query, processed_filters: Optional[Dict[str, Any]] = None):
         """Apply filters to query including location, facility name, and trial-centric filters"""
         if not processed_filters:
             return query
         
-        # Apply location filters - make them case insensitive
+        # OPTIMIZATION: Apply most selective filters first to reduce dataset size early
+        
+        # Apply org_id filter FIRST - often very selective
+        if org_id := processed_filters.get("org_id"):
+            # Use EXISTS subquery for efficient filtering
+            org_subquery = (
+                select(OrganizationSiteAssociation.site_id)
+                .where(OrganizationSiteAssociation.org_id == org_id)
+            )
+            query = query.filter(KitsaSite.id.in_(org_subquery.scalar_subquery()))
+        
+        # Apply trial-centric filters EARLY - typically very selective for 750K sites
+        trial_subquery = self._build_trial_centric_subquery(processed_filters)
+        if trial_subquery is not None:
+            query = query.filter(KitsaSite.id.in_(trial_subquery.scalar_subquery()))
+        
+        # Apply location filters - moderately selective, use indexed columns
         if state := processed_filters.get("state"):
             query = query.filter(func.lower(KitsaSiteNameLocation.state) == func.lower(state))
         
@@ -382,7 +375,7 @@ class SiteFilterProcessor:
         if country := processed_filters.get("country"):
             query = query.filter(func.lower(KitsaSiteNameLocation.country) == func.lower(country))
         
-        # Apply facility name filter (ilike for partial matching)
+        # Apply facility name filter (ilike for partial matching) - less selective
         if facility_name := processed_filters.get("facility_name"):
             query = query.filter(KitsaSiteNameLocation.name.ilike(f"%{facility_name}%"))
         
@@ -395,20 +388,6 @@ class SiteFilterProcessor:
                 
                 # Use PostgreSQL array overlap operator for efficient matching
                 query = query.filter(KitsaSite.site_tags.overlap(site_tags_lower))
-        
-        # Apply org_id filter - filter sites by organization
-        if org_id := processed_filters.get("org_id"):
-            # Use EXISTS subquery for efficient filtering
-            org_subquery = (
-                select(OrganizationSiteAssociation.site_id)
-                .where(OrganizationSiteAssociation.org_id == org_id)
-            )
-            query = query.filter(KitsaSite.id.in_(org_subquery.scalar_subquery()))
-        
-        # Apply trial-centric filters using the optimized subquery
-        trial_subquery = self._build_trial_centric_subquery(processed_filters)
-        if trial_subquery is not None:
-            query = query.filter(KitsaSite.id.in_(trial_subquery.scalar_subquery()))
             
         return query
 
