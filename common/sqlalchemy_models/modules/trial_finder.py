@@ -19,6 +19,7 @@ class TrialFinderDashboard(Base):
     conditions          = Column(ARRAY(String), server_default='{}')
     trial_identifier    = Column(ARRAY(String), server_default='{}')
     facility_dashboard  = Column(ARRAY(String), server_default='{}')
+    facility_countries  = Column(ARRAY(String), server_default='{}')
     sponsors            = Column(ARRAY(String), server_default='{}')
     facilities          = Column(ARRAY(String), server_default='{}')
     interventions       = Column(ARRAY(String), server_default='{}')
