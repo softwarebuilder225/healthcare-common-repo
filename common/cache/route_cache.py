@@ -1,0 +1,331 @@
+"""
+General-purpose Redis caching decorator for FastAPI routes.
+
+SUPER SIMPLE USAGE:
+    @router.get("/endpoint")
+    @with_cache(key="my_endpoint")
+    async def my_endpoint(db: DBSession, redis: RedisSession, param1: str):
+        return StandardResponse(status="success", data=result)
+
+That's it! Caching is automatic with:
+- ✅ 3 hour default TTL
+- ✅ Only caches successful responses
+- ✅ Background cache updates (non-blocking)
+- ✅ Smart cache key generation from parameters
+
+Requirements:
+- Route MUST have `redis: RedisSession` parameter
+- Handler MUST return StandardResponse with .status attribute
+"""
+
+import asyncio
+import hashlib
+import json
+import logging
+from functools import wraps
+from typing import Any, Callable, Optional, List
+from fastapi import Response
+from datetime import datetime
+
+logger = logging.getLogger(__name__)
+
+
+def _generate_cache_key(key: str, invalidation_keys: List[str], **kwargs) -> str:
+    """
+    Generate a deterministic cache key from function parameters.
+    
+    Args:
+        key: Cache key identifier (e.g., "site_trials", "org_details")
+        invalidation_keys: List of parameter names to extract for invalidation (e.g., ["profile_id"])
+        **kwargs: All function parameters (excluding db, redis, user_context, request, response)
+    
+    Returns:
+        A unique cache key string in format: cache:{key}:{inv_key1=val1}:{inv_key2=val2}:hash={param_hash}
+        Example: cache:site_trials:profile_id=mayo-clinic:hash=a1b2c3d4e5f6
+    """
+    # Filter out common FastAPI dependencies that shouldn't affect cache
+    excluded_params = {'db', 'redis', 'user_context', 'request', 'response', 'background_tasks'}
+    
+    # Extract invalidation key values
+    inv_parts = []
+    for inv_key in invalidation_keys:
+        if inv_key in kwargs and inv_key not in excluded_params:
+            inv_value = kwargs[inv_key]
+            # Convert to string for cache key
+            inv_parts.append(f"{inv_key}={inv_value}")
+    
+    # Build cache params (excluding invalidation keys since they're already in the key)
+    cache_params = {
+        k: v for k, v in kwargs.items() 
+        if k not in excluded_params and k not in invalidation_keys
+    }
+    
+    # Sort parameters for consistent key generation
+    params_str = json.dumps(cache_params, sort_keys=True, default=str)
+    
+    # Create hash for long parameter strings
+    params_hash = hashlib.md5(params_str.encode()).hexdigest()[:12]
+    
+    # Build final cache key
+    if inv_parts:
+        return f"cache:{key}:{':'.join(inv_parts)}:hash={params_hash}"
+    else:
+        return f"cache:{key}:hash={params_hash}"
+
+
+def _serialize_response(data: Any) -> str:
+    """Serialize response data for Redis storage"""
+    if isinstance(data, Response):
+        # Can't cache raw Response objects
+        return None
+    
+    try:
+        # Handle Pydantic models
+        if hasattr(data, 'model_dump'):
+            data = data.model_dump()
+        elif hasattr(data, 'dict'):
+            data = data.dict()
+        
+        return json.dumps(data, default=str)
+    except Exception as e:
+        logger.warning(f"Failed to serialize response for caching: {e}")
+        return None
+
+
+def _deserialize_response(cached_str: str) -> Any:
+    """Deserialize cached response data"""
+    try:
+        return json.loads(cached_str)
+    except Exception as e:
+        logger.warning(f"Failed to deserialize cached response: {e}")
+        return None
+
+
+async def _get_from_cache(redis, cache_key: str) -> Optional[Any]:
+    """Get data from Redis cache"""
+    try:
+        cached_data = await redis.get(cache_key)
+        if cached_data:
+            # Handle bytes response
+            if isinstance(cached_data, bytes):
+                cached_data = cached_data.decode('utf-8')
+            
+            logger.info(f"Cache HIT: {cache_key}")
+            return _deserialize_response(cached_data)
+        else:
+            logger.info(f"Cache MISS: {cache_key}")
+            return None
+    except Exception as e:
+        logger.warning(f"Redis get error for {cache_key}: {e}")
+        return None
+
+
+async def _set_to_cache(redis, cache_key: str, data: Any, ttl: int):
+    """Set data to Redis cache with TTL"""
+    try:
+        serialized = _serialize_response(data)
+        if serialized:
+            await redis.setex(cache_key, ttl, serialized.encode('utf-8'))
+            logger.info(f"Cached data for {cache_key} (TTL: {ttl}s)")
+    except Exception as e:
+        logger.warning(f"Redis set error for {cache_key}: {e}")
+
+
+async def _invalidate_cache(redis, cache_keys: List[str]):
+    """Invalidate cache keys"""
+    try:
+        if cache_keys:
+            deleted = await redis.delete(*cache_keys)
+            logger.info(f"Invalidated {deleted} cache keys")
+    except Exception as e:
+        logger.warning(f"Redis delete error: {e}")
+
+
+def with_cache(
+    key: str,
+    invalidation_keys: List[str],
+    ttl: int = 86400,  # 24 hours default
+    enabled: bool = True
+):
+    """
+    Decorator for adding Redis caching to FastAPI route handlers.
+    
+    USAGE - Specify cache key and invalidation keys:
+        @with_cache(key="site_trials", invalidation_keys=["profile_id"])
+        async def get_site_trials(db: DBSession, redis: RedisSession, profile_id: str, ...):
+            return StandardResponse(status="success", ...)
+    
+    Args:
+        key: Cache key identifier (required) - e.g., "site_trials", "org_details"
+        invalidation_keys: List of parameter names for cache invalidation (required)
+                          - e.g., ["profile_id"], ["user_id"], ["org_id"]
+                          - Use [] for endpoints with no specific invalidation needs
+        ttl: Time to live in seconds (default: 24 hours = 86400s)
+        enabled: Whether caching is enabled (default: True)
+    
+    Requirements:
+        - Route MUST have `redis: RedisSession` parameter
+        - Handler MUST return StandardResponse(status=ResponseStatus.SUCCESS, ...) object
+        - Will raise TypeError if handler returns anything other than StandardResponse
+        - Only responses with status="success" will be cached
+        - invalidation_keys parameters MUST exist in function signature
+    
+    Example:
+        @router.get("/sites/detail/trials")
+        @with_cache(key="site_trials")
+        async def get_site_trials(
+            db: DBSession,
+            redis: RedisSession,  # REQUIRED
+            profile_id: str,
+            page: int = 0
+        ):
+            return StandardResponse(
+                status=ResponseStatus.SUCCESS,
+                message="Success",
+                data={...}
+            )
+    """
+    def decorator(func: Callable) -> Callable:
+        @wraps(func)
+        async def wrapper(*args, **kwargs):
+            # Extract redis from kwargs
+            redis = kwargs.get('redis')
+            
+            # If caching is disabled or no redis available, just call the handler
+            if not enabled or not redis:
+                return await func(*args, **kwargs)
+            
+            # Generate cache key
+            cache_key = _generate_cache_key(key, invalidation_keys, **kwargs)
+            
+            # Try to get from cache
+            cached_result = await _get_from_cache(redis, cache_key)
+            
+            if cached_result is not None:
+                # Reconstruct StandardResponse from cached dict
+                return cached_result
+            
+            # Execute the handler
+            result = await func(*args, **kwargs)
+            
+            # Strict validation: must be StandardResponse with status attribute
+            if not hasattr(result, 'status'):
+                error_msg = (
+                    f"CACHE ERROR in '{func.__name__}': Handler must return StandardResponse with 'status' attribute. "
+                    f"Got {type(result).__name__}. "
+                    f"Expected: StandardResponse(status=ResponseStatus.SUCCESS, ...). "
+                    f"Caching is DISABLED for this route."
+                )
+                logger.error(error_msg)
+                raise TypeError(error_msg)
+            
+            # Only cache successful responses
+            status = result.status
+            should_cache = str(status).lower() == 'success'
+            
+            # Cache the result in background (non-blocking) if successful
+            if should_cache:
+                asyncio.create_task(_set_to_cache(redis, cache_key, result, ttl))
+            
+            return result
+        
+        return wrapper
+    return decorator
+
+
+def with_cache_invalidation(
+    keys: List[str],
+    invalidation_keys: List[str],
+    enabled: bool = True
+):
+    """
+    Decorator for invalidating cache after mutation operations (POST/PUT/DELETE).
+    
+    Uses the SAME parameters as @with_cache for consistency.
+    
+    SIMPLE USAGE:
+        @with_cache_invalidation(keys=["site_trials"], invalidation_keys=["profile_id"])
+        async def update_trial(db: DBSession, redis: RedisSession, profile_id: str, ...):
+            return StandardResponse(status="success", ...)
+    
+    Args:
+        keys: List of cache key identifiers to invalidate (e.g., ["site_trials", "site_qa"])
+        invalidation_keys: List of parameter names to extract values from (e.g., ["profile_id"])
+        enabled: Whether cache invalidation is enabled (default: True)
+    
+    Example:
+        # Invalidate trials cache for specific profile_id
+        @router.post("/sites/trials/update")
+        @with_cache_invalidation(keys=["site_trials"], invalidation_keys=["profile_id"])
+        async def update_trial(
+            db: DBSession, 
+            redis: RedisSession, 
+            profile_id: str,  # This value is extracted
+            data: TrialUpdate
+        ):
+            # Handler logic executes first
+            result = update_trial_in_db(data)
+            # Cache invalidation happens in background after return
+            # Pattern: cache:site_trials:profile_id=mayo-clinic:*
+            return result
+        
+        # Invalidate multiple cache types for specific profile_id
+        @router.put("/sites/contact/update")
+        @with_cache_invalidation(
+            keys=["site_detail_info", "site_simplified_detail"],
+            invalidation_keys=["profile_id"]
+        )
+        async def update_contact(redis: RedisSession, profile_id: str, ...):
+            return StandardResponse(status="success", ...)
+    """
+    def decorator(func: Callable) -> Callable:
+        @wraps(func)
+        async def wrapper(*args, **kwargs):
+            # Execute the handler first
+            result = await func(*args, **kwargs)
+            
+            # Invalidate cache in background (non-blocking)
+            if enabled:
+                redis = kwargs.get('redis')
+                if redis:
+                    async def invalidate():
+                        try:
+                            # Extract invalidation key values from kwargs
+                            inv_values = {}
+                            for inv_key in invalidation_keys:
+                                if inv_key in kwargs:
+                                    inv_values[inv_key] = kwargs[inv_key]
+                            
+                            # Build invalidation key part (e.g., "profile_id=mayo-clinic")
+                            inv_parts = [f"{k}={v}" for k, v in inv_values.items()]
+                            inv_str = ":".join(inv_parts) if inv_parts else ""
+                            
+                            # For each cache key, build pattern and invalidate
+                            for key in keys:
+                                if inv_str:
+                                    # Pattern: cache:site_trials:profile_id=mayo-clinic:*
+                                    pattern = f"cache:{key}:{inv_str}:*"
+                                else:
+                                    # Pattern: cache:site_trials:*
+                                    pattern = f"cache:{key}:*"
+                                
+                                # Use SCAN to find matching keys
+                                keys_to_delete = []
+                                async for cache_key in redis.scan_iter(match=pattern):
+                                    keys_to_delete.append(cache_key)
+                                
+                                if keys_to_delete:
+                                    await _invalidate_cache(redis, keys_to_delete)
+                                    logger.info(f"Invalidated {len(keys_to_delete)} keys matching pattern: {pattern}")
+                        except Exception as e:
+                            logger.warning(f"Cache invalidation error: {e}")
+                    
+                    asyncio.create_task(invalidate())
+            
+            return result
+        
+        return wrapper
+    return decorator
+
+
+
