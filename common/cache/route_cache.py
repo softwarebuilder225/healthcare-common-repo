@@ -4,18 +4,18 @@ General-purpose Redis caching decorator for FastAPI routes.
 SUPER SIMPLE USAGE:
     @router.get("/endpoint")
     @with_cache(key="my_endpoint")
-    async def my_endpoint(db: DBSession, redis: RedisSession, param1: str):
+    async def my_endpoint(db: DBSession, param1: str):
         return StandardResponse(status="success", data=result)
 
 That's it! Caching is automatic with:
-- ✅ 3 hour default TTL
+- ✅ 24 hour default TTL
 - ✅ Only caches successful responses
 - ✅ Background cache updates (non-blocking)
 - ✅ Smart cache key generation from parameters
 
 Requirements:
-- Route MUST have `redis: RedisSession` parameter
 - Handler MUST return StandardResponse with .status attribute
+- No redis parameter needed - decorator handles it automatically
 """
 
 import asyncio
@@ -26,6 +26,9 @@ from functools import wraps
 from typing import Any, Callable, Optional, List
 from fastapi import Response
 from datetime import datetime
+
+from common.cache.redis_config import get_redis_client
+from common.models.api_models import ResponseStatus
 
 logger = logging.getLogger(__name__)
 
@@ -150,9 +153,7 @@ def with_cache(
     """
     Decorator for adding Redis caching to FastAPI route handlers.
     
-    USAGE - Specify cache key and invalidation keys:
-        @with_cache(key="site_trials", invalidation_keys=["profile_id"])
-        async def get_site_trials(db: DBSession, redis: RedisSession, profile_id: str, ...):
+    USAGE - Specify cache key and invalidation keprofile_id: str, ...):
             return StandardResponse(status="success", ...)
     
     Args:
@@ -164,7 +165,6 @@ def with_cache(
         enabled: Whether caching is enabled (default: True)
     
     Requirements:
-        - Route MUST have `redis: RedisSession` parameter
         - Handler MUST return StandardResponse(status=ResponseStatus.SUCCESS, ...) object
         - Will raise TypeError if handler returns anything other than StandardResponse
         - Only responses with status="success" will be cached
@@ -172,10 +172,9 @@ def with_cache(
     
     Example:
         @router.get("/sites/detail/trials")
-        @with_cache(key="site_trials")
+        @with_cache(key="site_trials", invalidation_keys=["profile_id"])
         async def get_site_trials(
             db: DBSession,
-            redis: RedisSession,  # REQUIRED
             profile_id: str,
             page: int = 0
         ):
@@ -188,8 +187,12 @@ def with_cache(
     def decorator(func: Callable) -> Callable:
         @wraps(func)
         async def wrapper(*args, **kwargs):
-            # Extract redis from kwargs
-            redis = kwargs.get('redis')
+            # Get Redis client directly
+            try:
+                redis = await get_redis_client()
+            except Exception as e:
+                logger.warning(f"Failed to get Redis client: {e}. Caching disabled for this request.")
+                redis = None
             
             # If caching is disabled or no redis available, just call the handler
             if not enabled or not redis:
@@ -221,7 +224,7 @@ def with_cache(
             
             # Only cache successful responses
             status = result.status
-            should_cache = str(status).lower() == 'success'
+            should_cache = status == ResponseStatus.SUCCESS
             
             # Cache the result in background (non-blocking) if successful
             if should_cache:
@@ -241,11 +244,7 @@ def with_cache_invalidation(
     """
     Decorator for invalidating cache after mutation operations (POST/PUT/DELETE).
     
-    Uses the SAME parameters as @with_cache for consistency.
-    
-    SIMPLE USAGE:
-        @with_cache_invalidation(keys=["site_trials"], invalidation_keys=["profile_id"])
-        async def update_trial(db: DBSession, redis: RedisSession, profile_id: str, ...):
+    Uses the SAME parameters as @with_cache foprofile_id: str, ...):
             return StandardResponse(status="success", ...)
     
     Args:
@@ -258,8 +257,7 @@ def with_cache_invalidation(
         @router.post("/sites/trials/update")
         @with_cache_invalidation(keys=["site_trials"], invalidation_keys=["profile_id"])
         async def update_trial(
-            db: DBSession, 
-            redis: RedisSession, 
+            db: DBSession,
             profile_id: str,  # This value is extracted
             data: TrialUpdate
         ):
@@ -275,7 +273,7 @@ def with_cache_invalidation(
             keys=["site_detail_info", "site_simplified_detail"],
             invalidation_keys=["profile_id"]
         )
-        async def update_contact(redis: RedisSession, profile_id: str, ...):
+        async def update_contact(db: DBSession, profile_id: str, ...):
             return StandardResponse(status="success", ...)
     """
     def decorator(func: Callable) -> Callable:
@@ -286,7 +284,12 @@ def with_cache_invalidation(
             
             # Invalidate cache in background (non-blocking)
             if enabled:
-                redis = kwargs.get('redis')
+                try:
+                    redis = await get_redis_client()
+                except Exception as e:
+                    logger.warning(f"Failed to get Redis client for cache invalidation: {e}")
+                    redis = None
+                
                 if redis:
                     async def invalidate():
                         try:
