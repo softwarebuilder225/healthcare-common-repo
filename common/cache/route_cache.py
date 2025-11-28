@@ -43,8 +43,8 @@ def _generate_cache_key(key: str, invalidation_keys: List[str], **kwargs) -> str
         **kwargs: All function parameters (excluding db, redis, user_context, request, response)
     
     Returns:
-        A unique cache key string in format: cache:{key}:{inv_key1=val1}:{inv_key2=val2}:hash={param_hash}
-        Example: cache:site_trials:profile_id=mayo-clinic:hash=a1b2c3d4e5f6
+        A unique cache key string in format: {key}:{inv_key1=val1}:{inv_key2=val2}:hash={param_hash}
+        Example: site_detail/trials:profile_id=mayo-clinic:hash=a1b2c3d4e5f6
     """
     # Filter out common FastAPI dependencies that shouldn't affect cache
     excluded_params = {'db', 'redis', 'user_context', 'request', 'response', 'background_tasks'}
@@ -69,11 +69,11 @@ def _generate_cache_key(key: str, invalidation_keys: List[str], **kwargs) -> str
     # Create hash for long parameter strings
     params_hash = hashlib.md5(params_str.encode()).hexdigest()[:12]
     
-    # Build final cache key
+    # Build final cache key (without "cache:" prefix for easier Redis browsing)
     if inv_parts:
-        return f"cache:{key}:{':'.join(inv_parts)}:hash={params_hash}"
+        return f"{key}:{':'.join(inv_parts)}:hash={params_hash}"
     else:
-        return f"cache:{key}:hash={params_hash}"
+        return f"{key}:hash={params_hash}"
 
 
 def _serialize_response(data: Any) -> str:
@@ -306,11 +306,11 @@ def with_cache_invalidation(
                             # For each cache key, build pattern and invalidate
                             for key in keys:
                                 if inv_str:
-                                    # Pattern: cache:site_trials:profile_id=mayo-clinic:*
-                                    pattern = f"cache:{key}:{inv_str}:*"
+                                    # Pattern: site_detail/trials:profile_id=mayo-clinic:*
+                                    pattern = f"{key}:{inv_str}:*"
                                 else:
-                                    # Pattern: cache:site_trials:*
-                                    pattern = f"cache:{key}:*"
+                                    # Pattern: site_detail/trials:*
+                                    pattern = f"{key}:*"
                                 
                                 # Use SCAN to find matching keys
                                 keys_to_delete = []
