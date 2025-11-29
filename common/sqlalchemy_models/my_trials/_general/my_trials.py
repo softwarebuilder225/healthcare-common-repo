@@ -7,20 +7,7 @@ import enum
 import uuid
 
 from common.sqlalchemy_models.base_class import Base
-
-
-# -------------------------------------------------------------------------
-# Enums
-# -------------------------------------------------------------------------
-
-class MyTrialsStatus(enum.Enum):
-    DRAFT       = "draft"
-    IN_PROGRESS = "in_progress"
-    IN_REVIEW   = "in_review"
-    APPROVED    = "approved"
-    FINALIZED   = "finalized"
-    ARCHIVED    = "archived"
-
+from .enum import DeliverableType, MyTrialsStatus
 
 
 # -------------------------------------------------------------------------
@@ -48,6 +35,7 @@ class MyTrials(Base):
     trial_info              = relationship("MyTrialsInfo", back_populates="my_trials", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
     documents               = relationship("MyTrialsDocuments", back_populates="my_trials", cascade="all, delete-orphan", passive_deletes=True)
     team_members            = relationship("MyTrialsTeamMember", back_populates="my_trials", cascade="all, delete-orphan", passive_deletes=True)
+    deliverables            = relationship("MyTrialsDeliverables", back_populates="my_trials", cascade="all, delete-orphan", passive_deletes=True)
     
     @classmethod
     def generate_my_trials_id(cls):
@@ -68,7 +56,6 @@ class MyTrialsInfo(Base):
     # Trial information
     trial_title             = Column(String(512))
     conditions              = Column(ARRAY(String))
-    trial_info              = Column(Text)
     
     # Relationships
     my_trials = relationship("MyTrials", back_populates="trial_info", passive_deletes=True)
@@ -122,3 +109,81 @@ class MyTrialsTeamMember(Base):
     # Relationships
     my_trials = relationship("MyTrials", back_populates="team_members", passive_deletes=True)
     user = relationship("User", back_populates="my_trials_team_members", passive_deletes=True)
+
+
+
+class RefDeliverables(Base):
+    __tablename__ = "ref_deliverables"
+    __table_args__ = (
+        UniqueConstraint('deliverable_uq_id', name='uq_ref_deliverables_deliverable_uq_id'),
+        {'schema': 'my_trials'}
+    )
+
+    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
+    deliverable_uq_id   = Column(Enum(DeliverableType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, unique=True)
+    name                = Column(String(255), nullable=False)
+    description         = Column(Text)
+    stage               = Column(String(100))
+    category            = Column(String(100))
+    notes               = Column(Text)
+    tags                = Column(ARRAY(String), server_default='{}')
+
+
+
+class MyTrialsDeliverables(Base):
+    __tablename__ = "my_trials_deliverables"
+    __table_args__ = (
+        UniqueConstraint('my_trials_id', 'deliverable_uq_id', name='uq_my_trials_deliverables'),
+        {'schema': 'my_trials'}
+    )
+
+    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
+    my_trials_id        = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
+    deliverable_uq_id   = Column(Enum(DeliverableType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
+    workflow_definition_id = Column(BigInteger, ForeignKey('my_trials.workflow_definitions.id'), nullable=True)
+    name                = Column(String(255), nullable=False)
+    description         = Column(Text)
+    stage               = Column(String(100))
+    category            = Column(String(100))
+    notes               = Column(Text)
+    tags                = Column(ARRAY(String), server_default='{}')
+
+    # Relationships
+    my_trials = relationship("MyTrials", back_populates="deliverables", passive_deletes=True)
+    workflow_definition = relationship("WorkflowDefinition", passive_deletes=True)
+    trial_contexts = relationship("MyTrialsDeliverablesTrialContext", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    sections = relationship("SectionList", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    conversations = relationship("Conversation", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    shared_conversations = relationship("SharedConversation", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    section_agent_settings = relationship("SectionAgentSettings", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    section_infos = relationship("SectionInfo", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    knowledge_bases = relationship("KnowledgeBase", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    private_data_sources = relationship("KnowledgeBasePrivateDataSources", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    document_templates = relationship("DocumentTemplate", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    generated_documents = relationship("GeneratedDocument", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    workflow_stage_instances = relationship("WorkflowStageInstance", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    kb_research_agent_results = relationship("KnowledgeBaseResearchAgentResults", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+
+
+
+class MyTrialsDeliverablesTrialContext(Base):
+    __tablename__ = "my_trials_deliverables_trial_context"
+    __table_args__ = (
+        {'schema': 'my_trials'}
+    )
+
+    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
+    deliverable_id      = Column(BigInteger, ForeignKey('my_trials.my_trials_deliverables.id', ondelete="CASCADE"), nullable=False)
+    
+    # Context fields
+    context_type        = Column(String(100))  # e.g., "trial_background", "regulatory", "market_data"
+    trial_info          = Column(Text, nullable=False)
+    source              = Column(String(255))  # Optional: where this context came from
+    
+    # Metadata
+    notes               = Column(Text)
+    tags                = Column(ARRAY(String), server_default='{}')
+    
+    # Relationships
+    deliverable = relationship("MyTrialsDeliverables", back_populates="trial_contexts", passive_deletes=True)
+    trial_contexts = relationship("MyTrialsDeliverablesTrialContext", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)

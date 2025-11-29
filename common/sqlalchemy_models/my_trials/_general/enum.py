@@ -2,6 +2,79 @@ import enum
 
 
 # ----------------------------------------------------------------------------------------
+# My Trials Enums
+# ----------------------------------------------------------------------------------------
+
+class MyTrialsStatus(enum.Enum):
+    DRAFT       = "draft"
+    IN_PROGRESS = "in_progress"
+    IN_REVIEW   = "in_review"
+    APPROVED    = "approved"
+    FINALIZED   = "finalized"
+    ARCHIVED    = "archived"
+
+
+# ----------------------------------------------------------------------------------------
+# Deliverable Enums
+# ----------------------------------------------------------------------------------------
+
+class DeliverableType(enum.Enum):
+    """Types of regulatory and clinical trial deliverables"""
+    # Strategy & Planning
+    REG_STRATEGY_MEMO = "reg_strategy_memo"
+    TPP_PROFILE = "tpp_profile"
+    LABEL_GAP_ASSESS = "label_gap_assess"
+    
+    # Protocol Documents
+    PROTOCOL_SYNOPSIS = "protocol_synopsis"
+    FULL_PROTOCOL = "full_protocol"
+    ELIG_CRITERIA_PKG = "elig_criteria_pkg"
+    
+    # Clinical Documents
+    INVESTIGATOR_BROCHURE = "investigator_brochure"
+    INFORMED_CONSENT_FORM = "informed_consent_form"
+    STAT_ANALYSIS_PLAN = "stat_analysis_plan"
+    
+    # Meeting Materials
+    PREIND_SLIDE_DECK = "preind_slide_deck"
+    MEETING_REQUEST_LETTER = "meeting_request_letter"
+    BRIEFING_PACKAGE = "briefing_package"
+    MINUTES_RECON = "minutes_recon"
+    EOP_MEETING_PACKAGE = "eop_meeting_package"
+    
+    # Designations
+    ODD_DESIGNATION = "odd_designation"
+    FASTTRACK_DESIGNATION = "fasttrack_designation"
+    BT_RMAT_PRIME_PKG = "bt_rmat_prime_pkg"
+    
+    # Pediatric Plans
+    IPSP_PLAN = "ipsp_plan"
+    PIP_PLAN = "pip_plan"
+    
+    # Submission Materials
+    IND_READINESS_MAP = "ind_readiness_map"
+    CTA_IMPD_PACKAGE = "cta_impd_package"
+    IND_AMENDMENTS = "ind_amendments"
+    IND_ANNUAL_REPORT = "ind_annual_report"
+    
+    # Study Reports
+    CLINICAL_STUDY_REPORT = "clinical_study_report"
+    
+    # NDA/BLA Module 2
+    CLINICAL_OVERVIEW_25 = "clinical_overview_25"
+    CLINICAL_SUMMARIES_27 = "clinical_summaries_27"
+    NONCLINICAL_OVERVIEW_24 = "nonclinical_overview_24"
+    NONCLINICAL_SUMMARIES_26 = "nonclinical_summaries_26"
+    
+    # Quality & Labeling
+    QUALITY_OVERALL_SUMMARY = "quality_overall_summary"
+    LABELING_PACK = "labeling_pack"
+    
+    # Advisory
+    ADCOM_BRIEFING_BOOK = "adcom_briefing_book"
+
+
+# ----------------------------------------------------------------------------------------
 # Chat Conversation Enums
 # ----------------------------------------------------------------------------------------
 
@@ -55,38 +128,6 @@ class SectionStatus(enum.Enum):
     APPROVED            = "approved"
     LOCKED              = "locked"
 
-
-
-
-    
-# Enums for structured data
-class StudyPhase(enum.Enum):
-    PHASE_I = "Phase I"
-    PHASE_II = "Phase II"
-    PHASE_III = "Phase III"
-    PHASE_IV = "Phase IV"
-    PHASE_I_II = "Phase I/II"
-    PHASE_II_III = "Phase II/III"
-
-class StudyType(enum.Enum):
-    INTERVENTIONAL = "Interventional"
-    OBSERVATIONAL = "Observational"
-    EXPANDED_ACCESS = "Expanded Access"
-
-class BlindingType(enum.Enum):
-    OPEN_LABEL = "Open Label"
-    SINGLE_BLIND = "Single Blind"
-    DOUBLE_BLIND = "Double Blind"
-    TRIPLE_BLIND = "Triple Blind"
-
-class EndpointType(enum.Enum):
-    PRIMARY = "Primary"
-    SECONDARY = "Secondary"
-    EXPLORATORY = "Exploratory"
-
-class AllocationMethod(enum.Enum):
-    RANDOMIZED = "Randomized"
-    NON_RANDOMIZED = "Non-Randomized"
 
 # ----------------------------------------------------------------------------------------
 # Knowledge Base Enums
