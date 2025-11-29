@@ -135,13 +135,20 @@ async def _set_to_cache(redis, cache_key: str, data: Any, ttl: int):
 
 
 async def _invalidate_cache(redis, cache_keys: List[str]):
-    """Invalidate cache keys"""
-    try:
-        if cache_keys:
-            deleted = await redis.delete(*cache_keys)
-            logger.info(f"Invalidated {deleted} cache keys")
-    except Exception as e:
-        logger.warning(f"Redis delete error: {e}")
+    """Invalidate cache keys - deletes one at a time to handle Redis Cluster slot distribution"""
+    if not cache_keys:
+        return
+    
+    deleted_count = 0
+    for key in cache_keys:
+        try:
+            deleted = await redis.delete(key)
+            deleted_count += deleted
+        except Exception as e:
+            logger.warning(f"Redis delete error for key {key}: {e}")
+    
+    if deleted_count > 0:
+        logger.info(f"Invalidated {deleted_count} cache keys")
 
 
 def with_cache(
@@ -294,14 +301,37 @@ def with_cache_invalidation(
                     async def invalidate():
                         try:
                             # Extract invalidation key values from kwargs
+                            excluded_params = {'db', 'redis', 'user_context', 'request', 'response', 'background_tasks'}
                             inv_values = {}
+                            
                             for inv_key in invalidation_keys:
-                                if inv_key in kwargs:
+                                if inv_key in kwargs and inv_key not in excluded_params:
                                     inv_values[inv_key] = kwargs[inv_key]
+                                else:
+                                    # Search for the key inside Pydantic BaseModel objects in kwargs
+                                    for param_name, param_value in kwargs.items():
+                                        if param_name in excluded_params:
+                                            continue
+                                        # Check if it's a Pydantic model (has model_dump or __fields__)
+                                        if hasattr(param_value, 'model_dump') or hasattr(param_value, '__fields__'):
+                                            # Try attribute access for Pydantic models
+                                            if hasattr(param_value, inv_key):
+                                                inv_value = getattr(param_value, inv_key)
+                                                if inv_value is not None:
+                                                    inv_values[inv_key] = inv_value
+                                                    break
                             
                             # Build invalidation key part (e.g., "profile_id=mayo-clinic")
                             inv_parts = [f"{k}={v}" for k, v in inv_values.items()]
                             inv_str = ":".join(inv_parts) if inv_parts else ""
+                            
+                            # Safety check: if invalidation keys were specified but not found, skip invalidation
+                            if invalidation_keys and not inv_values:
+                                logger.warning(
+                                    f"Cache invalidation skipped: Could not extract invalidation keys {invalidation_keys} "
+                                    f"from request parameters. This prevents accidentally clearing all caches."
+                                )
+                                return
                             
                             # For each cache key, build pattern and invalidate
                             for key in keys:
