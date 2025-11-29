@@ -8,7 +8,7 @@ from uuid import uuid4
 
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.protocol.enum import KnowledgeBaseType, KnowledgeBaseScope
+from common.sqlalchemy_models.my_trials.protocol.enum import KnowledgeBaseType, KnowledgeBaseScope
 from common.sqlalchemy_models.ctgov import CtgovContent, CtgovContentEmbedding
 
 
