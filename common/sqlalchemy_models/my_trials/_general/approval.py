@@ -7,19 +7,19 @@ from datetime import datetime, timezone
 
 from common.sqlalchemy_models.base_class import Base
 
-from common.sqlalchemy_models.my_trials.protocol.enum import (ContentVersionStatus, SectionStatus, WorkflowStageType,
+from common.sqlalchemy_models.my_trials._general.enum import (ContentVersionStatus, SectionStatus, WorkflowStageType,
                                                     WorkflowStatus, WorkflowAction, WorkflowType, CommentType)
 
 # Master Workflow Definition Tables
 class WorkflowDefinition(Base):
     """Master table for workflow definitions - reusable templates"""
     __tablename__   = "workflow_definitions"
-    __table_args__  = {'schema': 'protocol'}
+    __table_args__  = {'schema': 'my_trials'}
     
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     name                = Column(String(100), nullable=False)
     description         = Column(Text)
-    workflow_type       = Column(Enum(WorkflowType, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
+    workflow_type       = Column(Enum(WorkflowType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
 
     is_active           = Column(Boolean, default=True)
     is_default          = Column(Boolean, default=False)
@@ -29,19 +29,19 @@ class WorkflowDefinition(Base):
     
     # Relationships
     workflow_stages     = relationship("WorkflowStage", back_populates="workflow_definition", cascade="all, delete-orphan", passive_deletes=True)
-    protocols           = relationship("MyProtocol", back_populates="workflow_definition", passive_deletes=True)
+    deliverables        = relationship("MyTrialsDeliverables", back_populates="workflow_definition", passive_deletes=True)
 
 
 class WorkflowStage(Base):
     """Stages within a workflow definition"""
     __tablename__   = "workflow_stages"
-    __table_args__  = {'schema': 'protocol'}
+    __table_args__  = {'schema': 'my_trials'}
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    workflow_definition_id      = Column(BigInteger, ForeignKey('protocol.workflow_definitions.id', ondelete="CASCADE"), nullable=False)
+    workflow_definition_id      = Column(BigInteger, ForeignKey('my_trials.workflow_definitions.id', ondelete="CASCADE"), nullable=False)
     
     stage_name                  = Column(String(100), nullable=False)
-    stage_type                  = Column(Enum(WorkflowStageType, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
+    stage_type                  = Column(Enum(WorkflowStageType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
     stage_order                 = Column(Integer, nullable=False)  # 1, 2, 3, etc.
     
     description                 = Column(Text)
@@ -64,23 +64,23 @@ class WorkflowStage(Base):
 class WorkflowStageInstance(Base):
     """Protocol section specific workflow stage instances"""
     __tablename__   = "workflow_stage_instances"
-    __table_args__  = {'schema': 'protocol'}
+    __table_args__  = {'schema': 'my_trials'}
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id                 = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
-    section_id                  = Column(BigInteger, ForeignKey('protocol.section_list.id', ondelete="CASCADE"), nullable=False)
-    workflow_stage_id           = Column(BigInteger, ForeignKey('protocol.workflow_stages.id', ondelete="CASCADE"), nullable=False)
+    deliverable_id              = Column(BigInteger, ForeignKey('my_trials.my_trials_deliverables.id', ondelete="CASCADE"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey('my_trials.section_list.id', ondelete="CASCADE"), nullable=False)
+    workflow_stage_id           = Column(BigInteger, ForeignKey('my_trials.workflow_stages.id', ondelete="CASCADE"), nullable=False)
 
     #assignment details
     member_ids                  = Column(ARRAY(BigInteger), nullable=False)
-    status                      = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), default=WorkflowStatus.NOT_STARTED)
+    status                      = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), default=WorkflowStatus.NOT_STARTED)
     is_current                  = Column(Boolean, default=False, nullable=False)
     is_editable                 = Column(Boolean, default=False, nullable=False)
 
     additional_metadata         = Column(postgresql.JSONB, server_default='{}')
     
     # Relationships
-    protocol                    = relationship("MyProtocol", back_populates="workflow_stage_instances", passive_deletes=True)
+    deliverable                 = relationship("MyTrialsDeliverables", back_populates="workflow_stage_instances", passive_deletes=True)
     section                     = relationship("SectionList", back_populates="workflow_stage_instances", passive_deletes=True)
     workflow_stage              = relationship("WorkflowStage", back_populates="workflow_stage_instances", passive_deletes=True)
 
@@ -88,10 +88,10 @@ class WorkflowStageInstance(Base):
 # Content Management with Versioning and Locking
 class SectionContentVersion(Base):
     __tablename__   = "section_content_versions"
-    __table_args__  = {'schema': 'protocol'}
+    __table_args__  = {'schema': 'my_trials'}
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    section_id              = Column(BigInteger, ForeignKey('protocol.section_list.id', ondelete="CASCADE"), nullable=False)
+    section_id              = Column(BigInteger, ForeignKey('my_trials.section_list.id', ondelete="CASCADE"), nullable=False)
     
     version_number          = Column(Float, nullable=False)
     version_name            = Column(String(100))           # "Initial Draft", "Post-Review v1", etc.
@@ -99,7 +99,7 @@ class SectionContentVersion(Base):
     
     # Version status
     is_current              = Column(Boolean, default=False)
-    status                  = Column(Enum(ContentVersionStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
+    status                  = Column(Enum(ContentVersionStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
     
     # Content locking
     is_locked               = Column(Boolean, default=False)
@@ -115,18 +115,18 @@ class SectionContentVersion(Base):
 class SectionContentComment(Base):
     """Threaded comments on section content versions"""
     __tablename__   = "section_content_comments"
-    __table_args__  = {'schema': 'protocol'}
+    __table_args__  = {'schema': 'my_trials'}
     
     # Primary identification
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     
     # Comment hierarchy - KEY FIELDS for threading
-    parent_comment_id       = Column(BigInteger, ForeignKey('protocol.section_content_comments.id', ondelete="CASCADE"), nullable=True)
-    root_comment_id         = Column(BigInteger, ForeignKey('protocol.section_content_comments.id', ondelete="CASCADE"), nullable=True)
+    parent_comment_id       = Column(BigInteger, ForeignKey('my_trials.section_content_comments.id', ondelete="CASCADE"), nullable=True)
+    root_comment_id         = Column(BigInteger, ForeignKey('my_trials.section_content_comments.id', ondelete="CASCADE"), nullable=True)
     depth_level             = Column(Integer, default=0)  # 0 = root comment, 1 = first reply, 2 = reply to reply, etc.
     
     # Comment content
-    comment_type            = Column(Enum(CommentType, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False)
+    comment_type            = Column(Enum(CommentType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
     commenter_id            = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=False)
     comment_text            = Column(Text, nullable=False)
     
@@ -166,12 +166,12 @@ class SectionContentComment(Base):
 class SectionCommentAnchor(Base):
     """Enhanced comment anchors for positioning comments within content"""
     __tablename__   = "section_comment_anchors"
-    __table_args__  = {'schema': 'protocol'}
+    __table_args__  = {'schema': 'my_trials'}
     
     # Primary identification
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    comment_id              = Column(BigInteger, ForeignKey('protocol.section_content_comments.id', ondelete="CASCADE"), nullable=False)
-    content_version_id      = Column(BigInteger, ForeignKey('protocol.section_content_versions.id', ondelete="CASCADE"), nullable=False)
+    comment_id              = Column(BigInteger, ForeignKey('my_trials.section_content_comments.id', ondelete="CASCADE"), nullable=False)
+    content_version_id      = Column(BigInteger, ForeignKey('my_trials.section_content_versions.id', ondelete="CASCADE"), nullable=False)
     
     # Position data for inline comments
     absolute_start          = Column(Integer)
@@ -198,21 +198,21 @@ class SectionCommentAnchor(Base):
 # Section Event Logs
 class SectionEventLog(Base):
     __tablename__   = "section_event_log"
-    __table_args__  = {'schema': 'protocol'}
+    __table_args__  = {'schema': 'my_trials'}
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    section_id                  = Column(BigInteger, ForeignKey('protocol.section_list.id', ondelete="CASCADE"), nullable=False)
-    content_version_id          = Column(BigInteger, ForeignKey('protocol.section_content_versions.id', ondelete="CASCADE"))
+    section_id                  = Column(BigInteger, ForeignKey('my_trials.section_list.id', ondelete="CASCADE"), nullable=False)
+    content_version_id          = Column(BigInteger, ForeignKey('my_trials.section_content_versions.id', ondelete="CASCADE"))
     
     # Action details
     action                      = Column(String(200), nullable=False)
     user_id                     = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=False)
 
     # State changes
-    from_stage_id               = Column(BigInteger, ForeignKey('protocol.workflow_stages.id'))
-    to_stage_id                 = Column(BigInteger, ForeignKey('protocol.workflow_stages.id'))
-    from_status                 = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'))
-    to_status                   = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='protocol'))
+    from_stage_id               = Column(BigInteger, ForeignKey('my_trials.workflow_stages.id'))
+    to_stage_id                 = Column(BigInteger, ForeignKey('my_trials.workflow_stages.id'))
+    from_status                 = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'))
+    to_status                   = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'))
     
     # Action context
     comments                    = Column(Text)

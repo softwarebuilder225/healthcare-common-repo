@@ -8,7 +8,7 @@ from uuid import uuid4
 
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.my_trials.protocol.enum import KnowledgeBaseType, KnowledgeBaseScope
+from common.sqlalchemy_models.my_trials._general.enum import KnowledgeBaseType, KnowledgeBaseScope
 from common.sqlalchemy_models.ctgov import CtgovContent, CtgovContentEmbedding
 
 
@@ -25,7 +25,7 @@ class KnowledgeBaseResearchAgent(Base):
     __tablename__ = "kb_research_agent"
     __table_args__ = (
         UniqueConstraint('source_content_hash', name='uq_kb_research_agent_hash'),
-        {'schema': 'protocol'}
+        {'schema': 'my_trials'}
     )
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
@@ -55,10 +55,10 @@ class KnowledgeBaseResearchAgentEmbedding(Base):
     Can have multiple embeddings per content (full text, summary, chunks).
     """
     __tablename__ = "kb_research_agent_embeddings"
-    __table_args__ = {'schema': 'protocol'}
+    __table_args__ = {'schema': 'my_trials'}
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    kb_research_agent_id    = Column(BigInteger, ForeignKey('protocol.kb_research_agent.id', ondelete="CASCADE"), nullable=False)
+    kb_research_agent_id    = Column(BigInteger, ForeignKey('my_trials.kb_research_agent.id', ondelete="CASCADE"), nullable=False)
     
     embedding_type          = Column(String(50), nullable=False, default='summary')  # 'summary', 'full_text', 'chunk'
     chunk_index             = Column(Integer)  # For chunked embeddings
@@ -84,11 +84,12 @@ class KnowledgeBasePrivateDataSources(Base):
     __tablename__ = "kb_private_data_sources"
     __table_args__ = (
         UniqueConstraint('org_id', 'source_content_hash', name='uq_kb_private_content_hash'),
-        {'schema': 'protocol'}
+        {'schema': 'my_trials'}
     )
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     org_id                  = Column(BigInteger, nullable=False)  # Organization that owns this content
+    deliverable_id          = Column(BigInteger, ForeignKey('my_trials.my_trials_deliverables.id', ondelete="CASCADE"), nullable=True)  # Optional: link to specific deliverable
     
     # Source identification
     source_id_hash          = Column(String(255), nullable=False)  # Document ID hash, filename hash, etc.
@@ -106,9 +107,12 @@ class KnowledgeBasePrivateDataSources(Base):
     file_name               = Column(String(512))
     file_type               = Column(String(50))  # 'pdf', 'docx', etc.
     file_size_bytes         = Column(BigInteger)
+    category                = Column(String(255))  # Category for organization (e.g., 'Regulatory Guidelines', 'Reference Protocols', 'Templates')
+    source                  = Column(String(255))  # Source of the document (e.g., 'FDA', 'EMA', 'Internal', 'Vendor')
     additional_metadata     = Column(postgresql.JSONB, server_default='{}')
     
     # Relationships
+    deliverable             = relationship("MyTrialsDeliverables", back_populates="private_data_sources", passive_deletes=True)
     embeddings              = relationship("KnowledgeBasePrivateDataSourcesEmbedding", back_populates="private_content", cascade="all, delete-orphan", passive_deletes=True)
     protocol_references     = relationship("KnowledgeBase", back_populates="private_content", passive_deletes=True)
 
@@ -118,10 +122,10 @@ class KnowledgeBasePrivateDataSourcesEmbedding(Base):
     Embeddings for organization-specific private content.
     """
     __tablename__ = "kb_private_data_sources_embeddings"
-    __table_args__ = {'schema': 'protocol'}
+    __table_args__ = {'schema': 'my_trials'}
     
     id                              = Column(BigInteger, primary_key=True, autoincrement=True)
-    kb_private_data_sources_id      = Column(BigInteger, ForeignKey('protocol.kb_private_data_sources.id', ondelete="CASCADE"), nullable=False)
+    kb_private_data_sources_id      = Column(BigInteger, ForeignKey('my_trials.kb_private_data_sources.id', ondelete="CASCADE"), nullable=False)
     
     embedding_type                  = Column(String(50), nullable=False, default='summary')  # 'summary', 'full_text', 'chunk'
     chunk_index                     = Column(Integer)  # For chunked embeddings of large documents
@@ -147,23 +151,23 @@ class KnowledgeBase(Base):
     __tablename__ = "knowledge_base"
     __table_args__ = (
         # A protocol can reference the same content only once
-        UniqueConstraint('protocol_id', 'kb_research_agent_id', name='uq_kb_protocol_research_agent'),
-        UniqueConstraint('protocol_id', 'ctgov_content_id', name='uq_kb_protocol_ctgov'),
-        UniqueConstraint('protocol_id', 'kb_private_data_sources_id', name='uq_kb_protocol_private'),
-        {'schema': 'protocol'}
+        UniqueConstraint('deliverable_id', 'kb_research_agent_id', name='uq_kb_protocol_research_agent'),
+        UniqueConstraint('deliverable_id', 'ctgov_content_id', name='uq_kb_protocol_ctgov'),
+        UniqueConstraint('deliverable_id', 'kb_private_data_sources_id', name='uq_kb_protocol_private'),
+        {'schema': 'my_trials'}
     )
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id                 = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
+    deliverable_id              = Column(BigInteger, ForeignKey('my_trials.my_trials_deliverables.id', ondelete="CASCADE"), nullable=False)
     
     # Knowledge base type and scope
-    type                        = Column(Enum(KnowledgeBaseType, schema='protocol', values_callable=lambda obj: [e.value for e in obj]), nullable=False)
-    scope                       = Column(Enum(KnowledgeBaseScope, schema='protocol', values_callable=lambda obj: [e.value for e in obj]), nullable=False, default=KnowledgeBaseScope.PROTOCOL.value)
+    type                        = Column(Enum(KnowledgeBaseType, schema='my_trials', values_callable=lambda obj: [e.value for e in obj]), nullable=False)
+    scope                       = Column(Enum(KnowledgeBaseScope, schema='my_trials', values_callable=lambda obj: [e.value for e in obj]), nullable=False, default=KnowledgeBaseScope.PROTOCOL.value)
     
     # Foreign keys to actual content (only one should be non-null based on type)
-    kb_research_agent_id        = Column(BigInteger, ForeignKey('protocol.kb_research_agent.id', ondelete="CASCADE"))
+    kb_research_agent_id        = Column(BigInteger, ForeignKey('my_trials.kb_research_agent.id', ondelete="CASCADE"))
     ctgov_content_id            = Column(BigInteger, ForeignKey('ctgov.ctgov_content.id', ondelete="CASCADE"))
-    kb_private_data_sources_id  = Column(BigInteger, ForeignKey('protocol.kb_private_data_sources.id', ondelete="CASCADE"))
+    kb_private_data_sources_id  = Column(BigInteger, ForeignKey('my_trials.kb_private_data_sources.id', ondelete="CASCADE"))
     
     # Protocol-specific metadata
     is_active                   = Column(Boolean, default=True, nullable=False)
@@ -171,7 +175,7 @@ class KnowledgeBase(Base):
     notes                       = Column(Text)  # User notes about this KB entry
     
     # Relationships
-    protocol                    = relationship("MyProtocol", back_populates="knowledge_bases", passive_deletes=True)
+    deliverable                 = relationship("MyTrialsDeliverables", back_populates="knowledge_bases", passive_deletes=True)
     research_agent_content      = relationship("KnowledgeBaseResearchAgent", back_populates="protocol_references", passive_deletes=True)
     ctgov_content               = relationship("CtgovContent", back_populates="protocol_references", passive_deletes=True)
     private_content             = relationship("KnowledgeBasePrivateDataSources", back_populates="protocol_references", passive_deletes=True)
@@ -188,12 +192,12 @@ class KnowledgeBaseResearchAgentResults(Base):
     """
     __tablename__ = "kb_research_agent_results"
     __table_args__ = (
-        UniqueConstraint("protocol_id", "conversation_id", "url", name='uq_kb_research_agent_results'),
-        {'schema': 'protocol'}
+        UniqueConstraint("deliverable_id", "conversation_id", "url", name='uq_kb_research_agent_results'),
+        {'schema': 'my_trials'}
     )
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id                 = Column(BigInteger, ForeignKey('protocol.my_protocols.id', ondelete="CASCADE"), nullable=False)
+    deliverable_id              = Column(BigInteger, ForeignKey('my_trials.my_trials_deliverables.id', ondelete="CASCADE"), nullable=False)
     conversation_id             = Column(BigInteger, nullable=False)
     
     # Search result details
@@ -204,11 +208,11 @@ class KnowledgeBaseResearchAgentResults(Base):
     
     # Status
     in_kb                       = Column(Boolean, default=False, nullable=False)  # Has this been added to KB?
-    kb_research_agent_id        = Column(BigInteger, ForeignKey('protocol.kb_research_agent.id', ondelete="SET NULL"))  # Link to content if added
+    kb_research_agent_id        = Column(BigInteger, ForeignKey('my_trials.kb_research_agent.id', ondelete="SET NULL"))  # Link to content if added
     
     # Metadata
     search_query                = Column(Text)  # What query generated this result
 
     # Relationships
-    protocol                    = relationship("MyProtocol", back_populates="kb_research_agent_results", passive_deletes=True)
+    deliverable                 = relationship("MyTrialsDeliverables", back_populates="kb_research_agent_results", passive_deletes=True)
     research_content            = relationship("KnowledgeBaseResearchAgent", back_populates="agent_results")
