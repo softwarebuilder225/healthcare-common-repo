@@ -4,9 +4,6 @@
 # Import general trial models
 from ._general import *
 
-# Import all protocol models
-from .protocol import *
-
 __all__ = [
-    # All exports from _general and protocol
+    # All exports from _general
 ]
