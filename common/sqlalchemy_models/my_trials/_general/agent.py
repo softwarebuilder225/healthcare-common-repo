@@ -9,7 +9,7 @@ from sqlalchemy.sql import func
 import enum
 
 from common.sqlalchemy_models.base_class        import Base
-from common.sqlalchemy_models.my_trials.protocol.enum     import AgentType
+from common.sqlalchemy_models.my_trials._general.enum     import AgentType
 
 
 class AgentMaster(Base):
@@ -20,17 +20,17 @@ class AgentMaster(Base):
     __tablename__ = "agent_master"
     __table_args__ = (
         UniqueConstraint('agent_name', name='uq_agent_master'),
-        {'schema': 'protocol'}
+        {'schema': 'my_trials'}
     )
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    agent_type                  = Column(Enum(AgentType, values_callable=lambda x: [e.value for e in x], schema='protocol'), nullable=False, unique=True)
+    agent_type                  = Column(Enum(AgentType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, unique=True)
     agent_name                  = Column(String(255), nullable=False)
     agent_description           = Column(Text)
     
     # Agent capabilities and configuration
     default_system_prompt       = Column(Text)
-    default_model_id            = Column(BigInteger, ForeignKey("protocol.agent_model_list.id", ondelete="SET NULL"), nullable=True)
+    default_model_id            = Column(BigInteger, ForeignKey("my_trials.agent_model_list.id", ondelete="SET NULL"), nullable=True)
     default_temperature         = Column(Float, default=0)
     default_max_tokens          = Column(Integer, default=100000)
     
@@ -51,12 +51,12 @@ class AgentState(Base):
     __tablename__ = "agent_states"
     __table_args__ = (
         UniqueConstraint('section_id', 'conversation_id', name='uq_agent_state'),
-        {'schema': 'protocol'}
+        {'schema': 'my_trials'}
     )
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id", ondelete="CASCADE"), nullable=True)
-    conversation_id             = Column(BigInteger, ForeignKey("protocol.conversations.id", ondelete="CASCADE"), nullable=True)
+    section_id                  = Column(BigInteger, ForeignKey("my_trials.section_list.id", ondelete="CASCADE"), nullable=True)
+    conversation_id             = Column(BigInteger, ForeignKey("my_trials.conversations.id", ondelete="CASCADE"), nullable=True)
     
     # State tracking
     gathered_information        = Column(postgresql.JSONB, server_default='{}')
@@ -79,7 +79,7 @@ class AgentModelList(Base):
     __tablename__ = "agent_model_list"
     __table_args__ = (
         UniqueConstraint('model_name', 'model_provider', name='uq_agent_model_name_provider'),
-        {'schema': 'protocol'}
+        {'schema': 'my_trials'}
     )
 
 

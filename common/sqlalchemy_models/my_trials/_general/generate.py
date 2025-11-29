@@ -12,9 +12,10 @@ from common.sqlalchemy_models.base_class import Base
 # Document Generation
 class DocumentTemplate(Base):
     __tablename__ = "document_templates"
-    __table_args__ = {'schema': 'protocol'}
+    __table_args__ = {'schema': 'my_trials'}
     
     id                           = Column(BigInteger, primary_key=True, autoincrement=True)
+    deliverable_id               = Column(BigInteger, ForeignKey("my_trials.my_trials_deliverables.id", ondelete="CASCADE"), nullable=True)
     name                         = Column(String(255), nullable=False)
     description                  = Column(Text)
     template_file_path           = Column(String(500))  # Path to Word template
@@ -22,21 +23,22 @@ class DocumentTemplate(Base):
     is_active                    = Column(Boolean, default=True)
     
     # Relationships
+    deliverable                  = relationship("MyTrialsDeliverables", back_populates="document_templates", passive_deletes=True)
     generated_documents          = relationship("GeneratedDocument", back_populates="template", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class GeneratedDocument(Base):
     __tablename__ = "generated_documents"
-    __table_args__ = {'schema': 'protocol'}
+    __table_args__ = {'schema': 'my_trials'}
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
-    template_id                 = Column(BigInteger, ForeignKey("protocol.document_templates.id", ondelete="SET NULL"))
+    deliverable_id              = Column(BigInteger, ForeignKey("my_trials.my_trials_deliverables.id", ondelete="CASCADE"), nullable=False)
+    template_id                 = Column(BigInteger, ForeignKey("my_trials.document_templates.id", ondelete="SET NULL"))
     file_path                   = Column(String(500))
     file_name                   = Column(String(255))
     sections_included           = Column(postgresql.JSONB, server_default='{}')
     generation_metadata         = Column(postgresql.JSONB, server_default='{}')
 
     # Relationships
-    protocol = relationship("MyProtocol", back_populates="generated_documents", passive_deletes=True)
+    deliverable = relationship("MyTrialsDeliverables", back_populates="generated_documents", passive_deletes=True)
     template = relationship("DocumentTemplate", back_populates="generated_documents", passive_deletes=True)

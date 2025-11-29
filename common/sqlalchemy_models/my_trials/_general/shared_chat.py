@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any, Union
 from uuid import uuid4
 
-from common.sqlalchemy_models.my_trials.protocol.enum import ConversationStatus, SectionType
+from common.sqlalchemy_models.my_trials._general.enum import ConversationStatus, SectionType
 
 from common.sqlalchemy_models.base_class import Base
 
@@ -15,15 +15,15 @@ from common.sqlalchemy_models.base_class import Base
 # Shared Conversation Management - Can be accessed by any user
 class SharedConversation(Base):
     __tablename__ = "shared_conversations"
-    __table_args__ = {'schema': 'protocol'}
+    __table_args__ = {'schema': 'my_trials'}
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    protocol_id                 = Column(BigInteger, ForeignKey("protocol.my_protocols.id", ondelete="CASCADE"), nullable=False)
-    section_id                  = Column(BigInteger, ForeignKey("protocol.section_list.id", ondelete="CASCADE"), nullable=True)
-    agent_settings_id           = Column(BigInteger, ForeignKey("protocol.section_agent_settings.id", ondelete="CASCADE"), nullable=True)
+    deliverable_id              = Column(BigInteger, ForeignKey("my_trials.my_trials_deliverables.id", ondelete="CASCADE"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey("my_trials.section_list.id", ondelete="CASCADE"), nullable=True)
+    agent_settings_id           = Column(BigInteger, ForeignKey("my_trials.section_agent_settings.id", ondelete="CASCADE"), nullable=True)
 
     title                       = Column(String(255))
-    status                      = Column(Enum(ConversationStatus, values_callable=lambda x: [e.value for e in x], schema="protocol"), default='active')
+    status                      = Column(Enum(ConversationStatus, values_callable=lambda x: [e.value for e in x], schema="my_trials"), default='active')
     is_public                   = Column(Boolean, default=True)  # Shared conversations are public by default
     share_token                 = Column(String(255), unique=True, nullable=True)  # Optional token for sharing via link
 
@@ -31,12 +31,12 @@ class SharedConversation(Base):
     temperature                 = Column(Float, default=0)
     message_count               = Column(Integer, default=0)
     total_tokens                = Column(Integer, default=0)
-    last_summary_message_id     = Column(BigInteger, ForeignKey("protocol.shared_conversation_summaries.id", ondelete="SET NULL"), nullable=True)
+    last_summary_message_id     = Column(BigInteger, ForeignKey("my_trials.shared_conversation_summaries.id", ondelete="SET NULL"), nullable=True)
     
     chat_metadata               = Column(postgresql.JSONB, server_default='{}')
     
     # Relationships
-    protocol = relationship("MyProtocol", back_populates="shared_conversations", passive_deletes=True)
+    deliverable = relationship("MyTrialsDeliverables", back_populates="shared_conversations", passive_deletes=True)
     section = relationship("SectionList", back_populates="shared_conversations", passive_deletes=True)
     agent = relationship("SectionAgentSettings", back_populates="shared_conversations", passive_deletes=True)
     messages = relationship("SharedConversationMessage", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
@@ -56,16 +56,16 @@ class SharedConversation(Base):
 
 class SharedConversationMessage(Base):
     __tablename__ = "shared_conversation_messages"
-    __table_args__ = {'schema': 'protocol'}
+    __table_args__ = {'schema': 'my_trials'}
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    conversation_id             = Column(BigInteger, ForeignKey("protocol.shared_conversations.id", ondelete="CASCADE"), nullable=False)
+    conversation_id             = Column(BigInteger, ForeignKey("my_trials.shared_conversations.id", ondelete="CASCADE"), nullable=False)
     role                        = Column(String(20), nullable=False)  # 'user' or 'agent'
     content                     = Column(Text, nullable=False)
     
     token_count                 = Column(Integer)
-    model_id                    = Column(BigInteger, ForeignKey("protocol.agent_model_list.id", ondelete="SET NULL"), nullable=False)
-    parent_message_id           = Column(BigInteger, ForeignKey("protocol.shared_conversation_messages.id", ondelete="SET NULL"), nullable=True)
+    model_id                    = Column(BigInteger, ForeignKey("my_trials.agent_model_list.id", ondelete="SET NULL"), nullable=False)
+    parent_message_id           = Column(BigInteger, ForeignKey("my_trials.shared_conversation_messages.id", ondelete="SET NULL"), nullable=True)
     is_current                  = Column(Boolean, default=True)
 
     is_edited                   = Column(Boolean, default=False)
@@ -82,18 +82,18 @@ class SharedConversationMessage(Base):
 
 class SharedConversationSummary(Base):
     __tablename__ = 'shared_conversation_summaries'
-    __table_args__ = {'schema': 'protocol'}
+    __table_args__ = {'schema': 'my_trials'}
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    conversation_id             = Column(BigInteger, ForeignKey('protocol.shared_conversations.id', ondelete='CASCADE'), nullable=False)
+    conversation_id             = Column(BigInteger, ForeignKey('my_trials.shared_conversations.id', ondelete='CASCADE'), nullable=False)
     summary_type                = Column(String(50), nullable=False) # context_window, session_end, action_items, user_preferences
     content                     = Column(Text, nullable=False)
     key_topics                  = Column(postgresql.JSONB, server_default='{}')
     important_facts             = Column(postgresql.JSONB, server_default='{}')
     user_preferences            = Column(postgresql.JSONB, server_default='{}')
 
-    start_message_id            = Column(BigInteger, ForeignKey('protocol.shared_conversation_messages.id', ondelete="SET NULL"), nullable=False)
-    end_message_id              = Column(BigInteger, ForeignKey('protocol.shared_conversation_messages.id', ondelete="SET NULL"), nullable=False)
+    start_message_id            = Column(BigInteger, ForeignKey('my_trials.shared_conversation_messages.id', ondelete="SET NULL"), nullable=False)
+    end_message_id              = Column(BigInteger, ForeignKey('my_trials.shared_conversation_messages.id', ondelete="SET NULL"), nullable=False)
 
     message_count               = Column(Integer, nullable=False)
     token_count                 = Column(Integer, nullable=False)

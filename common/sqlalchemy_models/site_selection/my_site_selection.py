@@ -176,7 +176,7 @@ class MySiteSelectionSites(Base):
 
 #     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
 #     site_selection_id           = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=False)
-#     conversation_id             = Column(BigInteger, ForeignKey("protocol.conversations.id", ondelete="CASCADE"), nullable=False)
+#     conversation_id             = Column(BigInteger, ForeignKey("my_trials.conversations.id", ondelete="CASCADE"), nullable=False)
 #     site_id                     = Column(BigInteger, ForeignKey('sites.sites.id', ondelete="CASCADE"), nullable=False)
 
 #     # Relationships
