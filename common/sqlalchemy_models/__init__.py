@@ -14,7 +14,6 @@ from .apps import *  # Import apps models after user to allow Organization -> Or
 
 # Import other model modules
 from .operations import *
-from .protocol import *  
 from .my_trials import *
 from .mlops import *
 from .modules import *

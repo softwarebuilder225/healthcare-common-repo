@@ -9,7 +9,7 @@ from sqlalchemy.sql import func
 import enum
 
 from common.sqlalchemy_models.base_class        import Base
-from common.sqlalchemy_models.protocol.enum     import AgentType
+from common.sqlalchemy_models.my_trials.protocol.enum     import AgentType
 
 
 class AgentMaster(Base):

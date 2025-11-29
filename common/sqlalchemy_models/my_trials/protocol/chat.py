@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any, Union
 from uuid import uuid4
 
-from common.sqlalchemy_models.protocol.enum import ConversationStatus, SectionType
+from common.sqlalchemy_models.my_trials.protocol.enum import ConversationStatus, SectionType
 
 from common.sqlalchemy_models.base_class import Base
 
