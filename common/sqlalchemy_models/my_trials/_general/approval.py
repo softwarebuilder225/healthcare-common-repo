@@ -206,7 +206,7 @@ class SectionEventLog(Base):
     
     # Action details
     action                      = Column(String(200), nullable=False)
-    user_id                     = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=False)
+    user_id                     = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=True)
 
     # State changes
     from_stage_id               = Column(BigInteger, ForeignKey('my_trials.workflow_stages.id'))

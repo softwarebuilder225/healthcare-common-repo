@@ -165,7 +165,7 @@ class ContentVersionStatus(enum.Enum):
     SUBMITTED           = "submitted"
     APPROVED            = "approved"
     REJECTED            = "rejected"
-    SUPERSEDED          = "archived"
+    ARCHIVED            = "archived"
 
 class WorkflowStatus(enum.Enum):
     NOT_STARTED         = "not_started"

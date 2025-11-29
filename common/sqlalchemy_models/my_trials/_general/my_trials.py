@@ -186,4 +186,3 @@ class MyTrialsDeliverablesTrialContext(Base):
     
     # Relationships
     deliverable = relationship("MyTrialsDeliverables", back_populates="trial_contexts", passive_deletes=True)
-    trial_contexts = relationship("MyTrialsDeliverablesTrialContext", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
