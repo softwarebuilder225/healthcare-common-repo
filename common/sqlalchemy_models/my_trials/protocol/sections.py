@@ -10,7 +10,7 @@ from sqlalchemy.orm import relationship, backref
 
 
 from common.sqlalchemy_models.base_class    import Base
-from common.sqlalchemy_models.protocol.enum import SectionType, SectionStatus
+from common.sqlalchemy_models.my_trials.protocol.enum import SectionType, SectionStatus
 
 
 
