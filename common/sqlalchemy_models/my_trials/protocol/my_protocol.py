@@ -8,7 +8,7 @@ import uuid
 
 from common.sqlalchemy_models.base_class import Base
 
-from common.sqlalchemy_models.my_trials.protocol.sections import SectionList
+from common.sqlalchemy_models.my_trials._general.sections import SectionList
 from common.sqlalchemy_models.my_trials.protocol.knowledge_base    import KnowledgeBase
 
 # -------------------------------------------------------------------------
