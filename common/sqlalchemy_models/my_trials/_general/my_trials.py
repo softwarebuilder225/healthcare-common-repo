@@ -142,6 +142,7 @@ class MyTrialsDeliverables(Base):
     org_id              = Column(BigInteger, nullable=False)
     deliverable_uq_id   = Column(Enum(DeliverableType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
     workflow_definition_id = Column(BigInteger, ForeignKey('my_trials.workflow_definitions.id'), nullable=True)
+    status              = Column(Enum(MyTrialsStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, default="draft")
     name                = Column(String(255), nullable=False)
     description         = Column(Text)
     stage               = Column(String(100))
