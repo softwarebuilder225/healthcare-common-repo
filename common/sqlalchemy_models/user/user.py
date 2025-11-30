@@ -59,9 +59,6 @@ class User(Base):
     # Relationships with Site Curation
     site_curation_team_members   = relationship("SiteCurationTeamMember", back_populates="user", cascade="all, delete-orphan")
     
-    # Relationships with My Trials
-    my_trials_team_members       = relationship("MyTrialsTeamMember", back_populates="user", cascade="all, delete-orphan")
-    
 
 #  Account model (for OAuth providers)
 class Account(Base):
