@@ -139,6 +139,7 @@ class MyTrialsDeliverables(Base):
 
     id                  = Column(BigInteger, primary_key=True, autoincrement=True)
     my_trials_id        = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
+    org_id              = Column(BigInteger, nullable=False)
     deliverable_uq_id   = Column(Enum(DeliverableType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
     workflow_definition_id = Column(BigInteger, ForeignKey('my_trials.workflow_definitions.id'), nullable=True)
     name                = Column(String(255), nullable=False)
