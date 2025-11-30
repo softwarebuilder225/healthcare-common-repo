@@ -96,11 +96,11 @@ class ConversationStatus(enum.Enum):
 
 class SectionType(enum.Enum):
     """
-    Types of sections in a protocol.
-    Includes both content sections (that go into the final protocol document)
+    Types of sections in a protocol and CSR.
+    Includes both content sections (that go into the final protocol/CSR document)
     and virtual sections (for agent interactions like KB, general chat).
     """
-    # Content sections (appear in protocol document)
+    # Protocol content sections (appear in protocol document)
     OBJECTIVES_ENDPOINTS = "objectives_endpoints"
     STUDY_DESIGN = "study_design"
     ELIGIBILITY_CRITERIA = "eligibility_criteria"
@@ -108,7 +108,17 @@ class SectionType(enum.Enum):
     SCHEDULE_ACTIVITIES = "schedule_activities"
     STATISTICAL_CONSIDERATIONS = "statistical_considerations"
     
-    # Virtual sections (for agent interactions, not in protocol document)
+    # CSR content sections (appear in Clinical Study Report document)
+    CSR_SYNOPSIS = "csr_synopsis"
+    CSR_INTRODUCTION = "csr_introduction"
+    CSR_STUDY_OBJECTIVES = "csr_study_objectives"
+    CSR_INVESTIGATIONAL_PLAN = "csr_investigational_plan"
+    CSR_STUDY_PATIENTS = "csr_study_patients"
+    CSR_EFFICACY_EVALUATION = "csr_efficacy_evaluation"
+    CSR_SAFETY_EVALUATION = "csr_safety_evaluation"
+    CSR_DISCUSSION_CONCLUSIONS = "csr_discussion_conclusions"
+    
+    # Virtual sections (for agent interactions, not in protocol/CSR document)
     KNOWLEDGE_BASE = "knowledge_base"           # Research/KB agent workspace
     GENERAL_CHAT = "general"                    # General protocol Q&A workspace
     BENCHMARKING = "benchmarking"               # Protocol comparison workspace
