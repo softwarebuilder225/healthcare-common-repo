@@ -13,7 +13,7 @@ class EnterChatForm(BaseModel):
     
     user_id: int
     active_org_id: int
-    protocol_id: int
+    deliverable_id: int
     section_id: int
     message_limit: Optional[int] = 50
     force_new: Optional[bool] = False  # If True, always create a new conversation
@@ -24,14 +24,14 @@ class GetConversationsForm(BaseModel):
     """Form for getting all conversations for a section"""
     
     user_id: int
-    protocol_id: int
+    deliverable_id: int
     section_id: int
 
 
 class GetConversationHistoryForm(BaseModel):
     """Form for getting conversation history with timestamp-based pagination"""
     user_id: int
-    protocol_id: int
+    deliverable_id: int
     conversation_id: int
     limit: Optional[int] = 50  # Number of messages to fetch
     before_timestamp: Optional[str] = None  # ISO format timestamp for pagination
@@ -41,7 +41,7 @@ class GetConversationHistoryForm(BaseModel):
 class SendMessageForm(BaseModel):
     """Form for sending a message"""
     
-    protocol_id: int  # Added back for simplicity
+    deliverable_id: int  # Added back for simplicity
     conversation_id: int
     message: str
     user_id: Optional[int] = None
@@ -51,7 +51,7 @@ class SendMessageForm(BaseModel):
 
 class LoadMoreMessagesForm(BaseModel):
     """Form for loading more messages in a conversation"""
-    protocol_id: int
+    deliverable_id: int
     conversation_id: int
     before_timestamp: str  # ISO format timestamp - get messages before this time
     limit: Optional[int] = 50
@@ -63,7 +63,7 @@ class DeleteConversationForm(BaseModel):
     """Form for deleting a conversation"""
     
     user_id: int
-    protocol_id: int
+    deliverable_id: int
     conversation_id: int
 
 # ------------------------------------------------
