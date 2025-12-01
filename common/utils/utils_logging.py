@@ -330,7 +330,7 @@ def log_agent_result(
         log_agent_result(logger, result, conversation_id=41, include_full_trace=True)
     
     Output (DEBUG mode):
-        2025-10-24 19:00:00 - kitsa - DEBUG - 🔧 Tool called: get_approved_trials with args: {'protocol_id': 123}
+        2025-10-24 19:00:00 - kitsa - DEBUG - 🔧 Tool called: get_approved_trials with args: {'deliverable_id': 123}
         2025-10-24 19:00:00 - kitsa - DEBUG - ✅ Tool returned: [{'trial_id': 'NCT123', ...}] (5 items)
         2025-10-24 19:00:00 - kitsa - INFO - 📊 Agent run [conv: 41] - 1,250 tokens (850↓ 400↑)
     
