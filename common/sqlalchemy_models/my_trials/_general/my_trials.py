@@ -125,6 +125,7 @@ class RefDeliverables(Base):
     description         = Column(Text)
     stage               = Column(String(100))
     category            = Column(String(100))
+    display_order       = Column(Integer, nullable=True)
     notes               = Column(Text)
     tags                = Column(ARRAY(String), server_default='{}')
 
@@ -147,6 +148,7 @@ class MyTrialsDeliverables(Base):
     description         = Column(Text)
     stage               = Column(String(100))
     category            = Column(String(100))
+    display_order       = Column(Integer, nullable=True)
     notes               = Column(Text)
     tags                = Column(ARRAY(String), server_default='{}')
 
