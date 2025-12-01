@@ -15,7 +15,7 @@ class CtgovContent(Base):
     Stores processed content from ClinicalTrials.gov studies.
     References the ctgov.studies table for the raw trial data.
     Content is deduplicated using content hash - same trial content stored only once.
-    This table has NO protocol_id or org_id - it's shared across all tenants.
+    This table has NO deliverable_id or org_id - it's shared across all tenants.
     """
     __tablename__ = "ctgov_content"
     __table_args__ = (

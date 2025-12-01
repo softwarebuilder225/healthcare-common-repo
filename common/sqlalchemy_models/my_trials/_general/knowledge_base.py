@@ -20,7 +20,7 @@ class KnowledgeBaseResearchAgent(Base):
     """
     Stores content from Research Agent (Perplexity search results).
     Content is deduplicated using content hash to avoid redundant storage and embeddings.
-    This table has NO protocol_id or org_id - it's shared across all tenants.
+    This table has NO deliverable_id or org_id - it's shared across all tenants.
     """
     __tablename__ = "kb_research_agent"
     __table_args__ = (
