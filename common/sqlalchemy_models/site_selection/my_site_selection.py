@@ -35,7 +35,7 @@ class MySiteSelection(Base):
     @classmethod
     def generate_site_selection_id(cls):
         """Generate a unique site selection ID"""
-        return f"KP-{uuid.uuid4().hex[:8].upper()}"
+        return f"kp-{uuid.uuid4().hex[:8]}"
 
 
 
