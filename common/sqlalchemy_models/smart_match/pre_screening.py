@@ -53,7 +53,7 @@ class MyPreScreening(Base):
     @classmethod
     def generate_pre_screening_id(cls):
         """Generate a unique pre-screening ID"""
-        return f"KSM-{uuid.uuid4().hex[:8].upper()}"
+        return f"ksm-{uuid.uuid4().hex[:8]}"
     # Relationships
 
 

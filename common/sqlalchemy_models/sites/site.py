@@ -81,7 +81,7 @@ class KitsaSite(Base):
     @classmethod
     def generate_kitsa_id(cls):
         """Generate a unique KitsaID for a new site"""
-        return f"KS-{uuid.uuid4().hex[:8].upper()}"
+        return f"ks-{uuid.uuid4().hex[:8]}"
 
 
 class KitsaSiteContact(Base):

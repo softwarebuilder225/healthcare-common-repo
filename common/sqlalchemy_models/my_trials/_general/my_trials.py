@@ -40,7 +40,7 @@ class MyTrials(Base):
     @classmethod
     def generate_my_trials_id(cls):
         """Generate a unique my trials ID"""
-        return f"MT-{uuid.uuid4().hex[:8].upper()}"
+        return f"mt-{uuid.uuid4().hex[:8]}"
 
 
 class MyTrialsInfo(Base):
