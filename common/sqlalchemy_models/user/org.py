@@ -3,6 +3,7 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from sqlalchemy.sql import func
 from datetime import datetime, timezone
+import uuid
 import enum
 
 from common.sqlalchemy_models.base_class import Base
@@ -79,6 +80,11 @@ class Organization(Base):
     # Data registry relationships
     answer_registry_data = relationship("OrgDataAnswerRegistry", back_populates="organization", cascade="all, delete-orphan", passive_deletes=True)
     public_source_data   = relationship("OrgDataPublicSource", back_populates="organization", cascade="all, delete-orphan", passive_deletes=True)
+
+    @classmethod
+    def generate_org_uq_id(cls):
+        """Generate a unique organization ID"""
+        return f"ko-{uuid.uuid4().hex[:8]}"
 
 
 
