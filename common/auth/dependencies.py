@@ -6,6 +6,7 @@ import secrets
 import logging
 
 from common.auth.jwt_utils import decode_token, verify_device_fingerprint, extract_token_claims
+from common.sqlalchemy_models.user.org import OrgType
 
 logger = logging.getLogger(__name__)
 
@@ -341,13 +342,14 @@ async def get_optional_user_context(request: Request) -> Optional[dict]:
     except AuthenticationError:
         return None
 
-def require_role(allowed_roles: List[str], require_active_org: bool = True):
+def require_role(allowed_roles: List[str], require_active_org: bool = True, allow_kitsa_admins: bool = False):
     """
     Decorator factory for role-based authorization
     
     Args:
         allowed_roles: List of allowed role names (superadmin, admin, member, viewer)
         require_active_org: Whether to require an active organization context
+        allow_kitsa_admins: Whether to allow Kitsa admins/superadmins regardless of their role
     
     Returns:
         Dependency function that enforces role check
@@ -356,10 +358,15 @@ def require_role(allowed_roles: List[str], require_active_org: bool = True):
         user_context = await get_current_user_context(request)
         user_role = user_context.get("role")
         active_org_id = user_context.get("active_org_id")
+        org_type = user_context.get("org_type")
         
         # Check if active organization is required
         if require_active_org and not active_org_id:
             raise AuthorizationError("No active organization context required for this operation")
+        
+        # Kitsa admins and superadmins bypass role checks if allowed
+        if allow_kitsa_admins and org_type == OrgType.KITSA.value and user_role in ["admin", "superadmin"]:
+            return user_context
         
         # Check role authorization
         if user_role not in allowed_roles:
@@ -374,18 +381,23 @@ def require_role(allowed_roles: List[str], require_active_org: bool = True):
 
 # Pre-configured role dependencies based on organization roles:
 # Each organization has: superadmin > admin > member > viewer
+# Note: Kitsa admins/superadmins have full access to all organization operations
 
 # Organization superadmin access (highest privilege within an org)
-require_org_superadmin = require_role(["superadmin"])
+# Kitsa admins/superadmins also have this access
+require_org_superadmin = require_role(["superadmin"], allow_kitsa_admins=True)
 
 # Organization admin access (admin and above)
-require_org_admin = require_role(["admin", "superadmin"])
+# Kitsa admins/superadmins also have this access
+require_org_admin = require_role(["admin", "superadmin"], allow_kitsa_admins=True)
 
 # Organization member access (member and above)
-require_org_member = require_role(["member", "admin", "superadmin"])
+# Kitsa admins/superadmins also have this access
+require_org_member = require_role(["member", "admin", "superadmin"], allow_kitsa_admins=True)
 
 # Organization viewer access (all roles - viewer and above)
-require_org_viewer = require_role(["viewer", "member", "admin", "superadmin"])
+# Kitsa admins/superadmins also have this access
+require_org_viewer = require_role(["viewer", "member", "admin", "superadmin"], allow_kitsa_admins=True)
 
 # Special case: Allow access without active org (for profile, auth routes, etc.)
 require_any_authenticated_user = require_role(["viewer", "member", "admin", "superadmin"], require_active_org=False)
@@ -411,7 +423,7 @@ def require_kitsa_org_role(allowed_roles: List[str]):
             raise AuthorizationError("Active organization required for this operation")
         
         # Must be in a Kitsa organization
-        if org_type != "kitsa":
+        if org_type != OrgType.KITSA.value:
             raise AuthorizationError("Access restricted to Kitsa organization members")
         
         # Check role authorization
