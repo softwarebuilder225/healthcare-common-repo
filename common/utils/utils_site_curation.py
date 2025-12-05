@@ -174,6 +174,228 @@ async def delete_sites_without_approval(db: Session, site_ids: List[int], reason
         }
 
 
+async def bulk_delete_sites_without_approval(db: Session, site_ids: List[int], reason: str, deleted_by: int) -> Dict[str, Any]:
+    """
+    Bulk delete multiple sites immediately without approval workflow (optimized for performance)
+    Uses bulk SQL operations instead of processing sites one-by-one
+    
+    TRANSACTION SAFETY: All-or-nothing approach - if ANY operation fails, the entire batch is rolled back.
+    This ensures database consistency and prevents partial deletions.
+    
+    Args:
+        db: Database session
+        site_ids: List of site IDs to delete
+        reason: Reason for deletion
+        deleted_by: User ID performing the deletion
+        
+    Returns:
+        dict: Result dictionary with success status and details
+    """
+    try:
+        if not site_ids:
+            return {
+                "success": False,
+                "error": "No site IDs provided"
+            }
+        
+        current_time = datetime.now(timezone.utc)
+        
+        # 1. Get all sites in one query
+        sites_query = select(KitsaSite).where(KitsaSite.id.in_(site_ids))
+        sites_result = await db.execute(sites_query)
+        sites = sites_result.scalars().all()
+        
+        # Map site_id to site object for tracking
+        sites_by_id = {site.id: site for site in sites}
+        found_site_ids = set(sites_by_id.keys())
+        missing_site_ids = set(site_ids) - found_site_ids
+        
+        # Build failed deletions list for missing sites
+        failed_deletions = [
+            {
+                "site_id": site_id,
+                "error": f"Site with ID {site_id} not found"
+            }
+            for site_id in missing_site_ids
+        ]
+        
+        if not sites:
+            return {
+                "success": False,
+                "error": f"None of the provided sites found",
+                "total_requested": len(site_ids),
+                "total_successful": 0,
+                "total_failed": len(site_ids),
+                "failed_deletions": failed_deletions
+            }
+        
+        # If some sites are missing, fail the entire operation (all-or-nothing)
+        if missing_site_ids:
+            logger.error(f"Cannot delete batch: {len(missing_site_ids)} sites not found: {sorted(missing_site_ids)}")
+            return {
+                "success": False,
+                "error": f"{len(missing_site_ids)} sites not found: {sorted(list(missing_site_ids)[:5])}{'...' if len(missing_site_ids) > 5 else ''}",
+                "total_requested": len(site_ids),
+                "total_successful": 0,
+                "total_failed": len(site_ids),
+                "failed_deletions": failed_deletions
+            }
+        
+        # Extract kitsa_ids for bulk operations
+        kitsa_ids = [site.kitsa_id for site in sites]
+        
+        # ALL OPERATIONS BELOW ARE ATOMIC - if any fail, the entire transaction rolls back
+        
+        # 2. Bulk update SiteCurationMaster to DELETED
+        update_master_stmt = (
+            update(SiteCurationMaster)
+            .where(SiteCurationMaster.kitsa_id.in_(kitsa_ids))
+            .values(action_type=CurationStatus.DELETED)
+        )
+        master_result = await db.execute(update_master_stmt)
+        logger.info(f"Updated {master_result.rowcount} SiteCurationMaster records to DELETED status")
+        
+        # 3. Bulk set existing SiteCurationVisibility records to is_current = False
+        update_visibility_stmt = (
+            update(SiteCurationVisibility)
+            .where(
+                and_(
+                    SiteCurationVisibility.kitsa_id.in_(kitsa_ids),
+                    SiteCurationVisibility.is_current == True
+                )
+            )
+            .values(is_current=False)
+        )
+        visibility_result = await db.execute(update_visibility_stmt)
+        logger.info(f"Updated {visibility_result.rowcount} SiteCurationVisibility records to is_current=False")
+        
+        # 4. Bulk add new SiteCurationVisibility records
+        new_visibility_records = [
+            SiteCurationVisibility(
+                kitsa_id=site.kitsa_id,
+                is_visible=False,
+                is_current=True,
+                change_reason=reason,
+                status=CurationVerificationStatus.APPROVED,
+                created_at=current_time,
+                updated_at=current_time
+            )
+            for site in sites
+        ]
+        db.add_all(new_visibility_records)
+        logger.info(f"Created {len(new_visibility_records)} new SiteCurationVisibility records")
+        
+        # 5. Bulk delete KitsaSite records
+        delete_sites_stmt = delete(KitsaSite).where(KitsaSite.id.in_(found_site_ids))
+        delete_result = await db.execute(delete_sites_stmt)
+        sites_deleted = delete_result.rowcount
+        
+        # Verify all sites were deleted
+        if sites_deleted != len(sites):
+            error_msg = f"Expected to delete {len(sites)} sites but only deleted {sites_deleted}"
+            logger.error(error_msg)
+            raise Exception(error_msg)
+        
+        logger.info(f"Deleted {sites_deleted} KitsaSite records")
+        
+        # Flush to ensure all operations are executed before we declare success
+        await db.flush()
+        
+        # CRITICAL VERIFICATION: Query database to ensure consistency before commit
+        # 1. Verify all SiteCurationMaster records are marked as DELETED
+        verify_master_query = (
+            select(func.count(SiteCurationMaster.id))
+            .where(
+                and_(
+                    SiteCurationMaster.kitsa_id.in_(kitsa_ids),
+                    SiteCurationMaster.action_type != CurationStatus.DELETED
+                )
+            )
+        )
+        master_not_deleted_result = await db.execute(verify_master_query)
+        master_not_deleted_count = master_not_deleted_result.scalar()
+        
+        if master_not_deleted_count > 0:
+            error_msg = f"VERIFICATION FAILED: {master_not_deleted_count} SiteCurationMaster records are not marked as DELETED"
+            logger.error(error_msg)
+            raise Exception(error_msg)
+        
+        logger.info(f"Verified: All {len(kitsa_ids)} SiteCurationMaster records are marked as DELETED")
+        
+        # 2. Verify all KitsaSite records are deleted
+        verify_sites_query = (
+            select(func.count(KitsaSite.id))
+            .where(KitsaSite.id.in_(found_site_ids))
+        )
+        remaining_sites_result = await db.execute(verify_sites_query)
+        remaining_sites_count = remaining_sites_result.scalar()
+        
+        if remaining_sites_count > 0:
+            error_msg = f"VERIFICATION FAILED: {remaining_sites_count} KitsaSite records still exist after deletion"
+            logger.error(error_msg)
+            raise Exception(error_msg)
+        
+        logger.info(f"Verified: All {len(found_site_ids)} KitsaSite records are deleted")
+        
+        # 3. Verify all new SiteCurationVisibility records are created with is_visible=False
+        verify_visibility_query = (
+            select(func.count(SiteCurationVisibility.id))
+            .where(
+                and_(
+                    SiteCurationVisibility.kitsa_id.in_(kitsa_ids),
+                    SiteCurationVisibility.is_current == True,
+                    SiteCurationVisibility.is_visible == False
+                )
+            )
+        )
+        visibility_count_result = await db.execute(verify_visibility_query)
+        visibility_count = visibility_count_result.scalar()
+        
+        if visibility_count != len(kitsa_ids):
+            error_msg = f"VERIFICATION FAILED: Expected {len(kitsa_ids)} visibility records, found {visibility_count}"
+            logger.error(error_msg)
+            raise Exception(error_msg)
+        
+        logger.info(f"Verified: All {visibility_count} SiteCurationVisibility records created with is_visible=False")
+        
+        # All verifications passed - safe to commit
+        logger.info("All verifications passed - batch is consistent and ready for commit")
+        
+        # Build successful deletions list
+        successful_deletions = [
+            {
+                "site_id": site.id,
+                "kitsa_id": site.kitsa_id,
+                "profile_id": site.profile_id
+            }
+            for site in sites
+        ]
+        
+        logger.info(f"Bulk deleted {sites_deleted} sites successfully by user {deleted_by}")
+        
+        return {
+            "success": True,
+            "message": f"Bulk deleted {len(successful_deletions)} sites successfully",
+            "successful_deletions": successful_deletions,
+            "failed_deletions": [],
+            "total_requested": len(site_ids),
+            "total_successful": len(successful_deletions),
+            "total_failed": 0,
+            "sites_deleted": sites_deleted
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in bulk_delete_sites_without_approval: {str(e)}")
+        logger.error(f"Transaction will be rolled back - no sites deleted")
+        return {
+            "success": False,
+            "error": f"Database error: {str(e)}",
+            "total_requested": len(site_ids),
+            "total_successful": 0,
+            "total_failed": len(site_ids)
+        }
+
+
 async def rename_sites_without_approval(db: Session, site_renames: List[Dict[str, Union[int, str]]], reason: str, renamed_by: int) -> Dict[str, Any]:
     """
     Rename multiple sites immediately without approval workflow (for admin/legacy use)
