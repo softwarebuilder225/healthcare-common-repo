@@ -106,7 +106,7 @@ class KitsaSiteContact(Base):
 class KitsaSiteNameLocation(Base):
     __tablename__ = 'site_locations'
     __table_args__ = (
-        UniqueConstraint('site_id', 'name', name='uq_sites_site_locations', 
+        UniqueConstraint('site_id', name='uq_sites_site_locations', 
                         deferrable=True, initially='DEFERRED'),
         {'schema': 'sites'}
     )
