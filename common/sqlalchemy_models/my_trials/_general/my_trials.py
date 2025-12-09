@@ -33,7 +33,6 @@ class MyTrials(Base):
 
     # Relationships
     trial_info              = relationship("MyTrialsInfo", back_populates="my_trials", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
-    documents               = relationship("MyTrialsDocuments", back_populates="my_trials", cascade="all, delete-orphan", passive_deletes=True)
     team_members            = relationship("MyTrialsTeamMember", back_populates="my_trials", cascade="all, delete-orphan", passive_deletes=True)
     deliverables            = relationship("MyTrialsDeliverables", back_populates="my_trials", cascade="all, delete-orphan", passive_deletes=True)
     
@@ -59,35 +58,6 @@ class MyTrialsInfo(Base):
     
     # Relationships
     my_trials = relationship("MyTrials", back_populates="trial_info", passive_deletes=True)
-
-
-
-class MyTrialsDocuments(Base):
-    __tablename__ = "my_trials_documents"
-    __table_args__ = (
-        UniqueConstraint('my_trials_id', 'file_name', name='uq_my_trials_document'),
-        {'schema': 'my_trials'}
-    )
-    
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    my_trials_id = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
-    document_type = Column(String(20), nullable=False)
-    file_name = Column(String(255), nullable=False)
-    file_path = Column(String(512), nullable=False)  # S3 path or similar
-    file_size = Column(BigInteger)
-    mime_type = Column(String(100))
-    
-    # Metadata
-    description = Column(Text)
-    
-    # Processing status
-    is_processed = Column(Boolean, default=False)
-    processed_at = Column(DateTime(timezone=True))
-    extracted_content = Column(Text)  # Extracted text for search/AI
-    additional_metadata = Column(JSONB)  # Additional metadata from processing
-    
-    # Relationships
-    my_trials = relationship("MyTrials", back_populates="documents", passive_deletes=True)
 
 
 
@@ -162,7 +132,7 @@ class MyTrialsDeliverables(Base):
     section_agent_settings = relationship("SectionAgentSettings", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     section_infos = relationship("SectionInfo", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     knowledge_bases = relationship("KnowledgeBase", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
-    private_data_sources = relationship("KnowledgeBasePrivateDataSources", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    data_hub_associations = relationship("MyTrialsDataHubDeliverables", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     document_templates = relationship("DocumentTemplate", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     generated_documents = relationship("GeneratedDocument", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     workflow_stage_instances = relationship("WorkflowStageInstance", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
