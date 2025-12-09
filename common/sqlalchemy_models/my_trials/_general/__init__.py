@@ -5,7 +5,7 @@
 from .enum import *
 
 # Import my_trials (main entity)
-from .my_trials import MyTrials, MyTrialsInfo, MyTrialsDocuments, MyTrialsTeamMember, RefDeliverables, MyTrialsDeliverables, MyTrialsDeliverablesTrialContext
+from .my_trials import MyTrials, MyTrialsInfo, MyTrialsTeamMember, RefDeliverables, MyTrialsDeliverables, MyTrialsDeliverablesTrialContext
 
 # Import agent models
 from .agent import AgentMaster, AgentState, AgentModelList
@@ -24,9 +24,14 @@ from .knowledge_base import (
     KnowledgeBase,
     KnowledgeBaseResearchAgent,
     KnowledgeBaseResearchAgentEmbedding,
-    KnowledgeBasePrivateDataSources,
-    KnowledgeBasePrivateDataSourcesEmbedding,
     KnowledgeBaseResearchAgentResults
+)
+
+# Import data hub models
+from .data_hub import (
+    MyTrialsDataHub,
+    MyTrialsDataHubEmbedding,
+    MyTrialsDataHubDeliverables
 )
 
 # Import generate models
@@ -46,7 +51,7 @@ from .approval import (
 __all__ = [
        
     # My Trial models
-    'MyTrials', 'MyTrialsInfo', 'MyTrialsDocuments', 'MyTrialsTeamMember', 'RefDeliverables', 'MyTrialsDeliverables', 'MyTrialsDeliverablesTrialContext',
+    'MyTrials', 'MyTrialsInfo', 'MyTrialsTeamMember', 'RefDeliverables', 'MyTrialsDeliverables', 'MyTrialsDeliverablesTrialContext',
     
     # Agent models
     'AgentMaster', 'AgentState', 'AgentModelList',
@@ -64,9 +69,12 @@ __all__ = [
     'KnowledgeBase',
     'KnowledgeBaseResearchAgent',
     'KnowledgeBaseResearchAgentEmbedding',
-    'KnowledgeBasePrivateDataSources',
-    'KnowledgeBasePrivateDataSourcesEmbedding',
     'KnowledgeBaseResearchAgentResults',
+    
+    # Data hub models
+    'MyTrialsDataHub',
+    'MyTrialsDataHubEmbedding',
+    'MyTrialsDataHubDeliverables',
     
     # Generate models
     'DocumentTemplate', 'GeneratedDocument',
