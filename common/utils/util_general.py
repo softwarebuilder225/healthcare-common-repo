@@ -42,8 +42,7 @@ def get_ssm_parameter_value(name: str, region: str = 'us-east-1', with_decryptio
     except Exception as e:
         print(f"Error retrieving SSM parameter {name}: {str(e)}")
         return None
-    
-    
+
 
 def convert_csv_to_json(file_path,file_name,encoding='utf-8-sig'):
 
@@ -63,42 +62,6 @@ def convert_csv_to_json(file_path,file_name,encoding='utf-8-sig'):
                 datarow[column] = row[column]             
             output.append(datarow)
     return output
-
-
-
-
-def get_criteria_weight_mapping(criteria_weight_category):
-
-    criteria_weight = None
-
-    if criteria_weight_category.lower() == 'highest':
-        criteria_weight = 1.0
-    elif criteria_weight_category.lower() == 'high':
-        criteria_weight = 0.75
-    elif criteria_weight_category.lower() == 'medium':
-        criteria_weight = 0.5
-    elif criteria_weight_category.lower() == 'low':
-        criteria_weight = 0.25
-    elif criteria_weight_category.lower() == 'lowest':
-        criteria_weight = 0
-
-    return criteria_weight
-
-
-def get_criteria_weight_category(criteria_weight):
-    if criteria_weight is None:
-        criteria_weight_category = 'highest'
-    elif criteria_weight <= 0.01:
-        criteria_weight_category = 'lowest'
-    elif criteria_weight <= 0.25:
-        criteria_weight_category = 'low'
-    elif criteria_weight <= 0.5:
-        criteria_weight_category = 'medium'
-    elif criteria_weight <= 0.75:
-        criteria_weight_category = 'high'
-    else:
-        criteria_weight_category = 'highest'
-    return criteria_weight_category
 
 
 async def insert_batch_to_table(session: AsyncSession, ModelClass, records: List[dict], batch_size: int = 1000, on_conflict_do_nothing: bool = False):
