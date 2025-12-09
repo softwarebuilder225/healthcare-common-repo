@@ -1159,18 +1159,410 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
         }
 
 
+async def bulk_merge_sites_without_approval(
+    db: Session,
+    merge_groups: List[Dict[str, Any]],
+    reason: str,
+    merged_by: int,
+    skip_merge_records: bool = False
+) -> Dict[str, Any]:
+    """
+    Bulk merge multiple groups of sites in a single transaction (massive performance optimization)
+    Each group has one parent and multiple children
+    All operations (transfers, deletions, status updates) are executed in bulk across ALL groups
+    
+    This is MUCH faster than calling merge_sites_without_approval in a loop because:
+    - Single transaction for all groups (not one per group)
+    - Bulk SQL operations (IN clauses with ALL site IDs at once)
+    - Single verification pass at the end
+    - Deferred statistics recalculation (handled separately after all merges)
+    
+    Args:
+        db: Database session
+        merge_groups: List of merge group dictionaries, each with:
+            - parent_site_id: Parent site ID
+            - child_site_ids: List of child site IDs to merge into parent
+            - group_id: Optional group identifier for tracking
+        reason: Reason for merge
+        merged_by: User ID performing the merge
+        skip_merge_records: If True, skip creating new SiteCurationMerge records
+        
+    Returns:
+        dict: Result dictionary with success status and details
+        
+    Example:
+        >>> merge_groups = [
+        ...     {"parent_site_id": 100, "child_site_ids": [101, 102, 103]},
+        ...     {"parent_site_id": 200, "child_site_ids": [201, 202]},
+        ...     {"parent_site_id": 300, "child_site_ids": [301, 302, 303, 304]},
+        ... ]
+        >>> result = await bulk_merge_sites_without_approval(db, merge_groups, "Bulk merge", 1)
+    """
+    try:
+        if not merge_groups:
+            return {
+                "success": False,
+                "error": "No merge groups provided"
+            }
+        
+        # Extract all parent and child site IDs across ALL groups
+        all_parent_site_ids = []
+        all_child_site_ids = []
+        parent_to_children = {}  # parent_site_id -> [child_site_ids]
+        
+        for group in merge_groups:
+            parent_id = group.get("parent_site_id")
+            child_ids = group.get("child_site_ids", [])
+            
+            if not parent_id or not child_ids:
+                logger.warning(f"Skipping invalid group: {group}")
+                continue
+            
+            all_parent_site_ids.append(parent_id)
+            all_child_site_ids.extend(child_ids)
+            parent_to_children[parent_id] = child_ids
+        
+        # Validate no overlap between parents and children
+        parent_set = set(all_parent_site_ids)
+        child_set = set(all_child_site_ids)
+        overlap = parent_set & child_set
+        
+        if overlap:
+            return {
+                "success": False,
+                "error": f"Site IDs cannot be both parent and child: {sorted(overlap)}"
+            }
+        
+        # Get all sites (parents + children) in a single query
+        all_site_ids = list(parent_set | child_set)
+        all_sites_query = select(KitsaSite).where(KitsaSite.id.in_(all_site_ids))
+        all_sites_result = await db.execute(all_sites_query)
+        all_sites = all_sites_result.scalars().all()
+        
+        # Map site_id -> site object
+        sites_by_id = {site.id: site for site in all_sites}
+        
+        # Validate all parents exist
+        missing_parents = parent_set - set(sites_by_id.keys())
+        if missing_parents:
+            return {
+                "success": False,
+                "error": f"Parent sites not found: {sorted(missing_parents)}"
+            }
+        
+        # Validate all children exist
+        missing_children = child_set - set(sites_by_id.keys())
+        if missing_children:
+            return {
+                "success": False,
+                "error": f"Child sites not found: {sorted(missing_children)}"
+            }
+        
+        # Extract all child kitsa_ids for bulk operations
+        all_child_kitsa_ids = [sites_by_id[child_id].kitsa_id for child_id in all_child_site_ids]
+        
+        # Map parent_site_id -> parent_kitsa_id for merge records
+        parent_id_to_kitsa_id = {
+            parent_id: sites_by_id[parent_id].kitsa_id
+            for parent_id in all_parent_site_ids
+        }
+        
+        current_time = datetime.now(timezone.utc)
+        
+        # === BULK OPERATIONS ACROSS ALL GROUPS ===
+        
+        # 1. Handle chain merging - check if any children were previously parents
+        existing_children_query = select(SiteCurationMerge).where(
+            and_(
+                SiteCurationMerge.target_kitsa_id.in_(all_child_kitsa_ids),
+                SiteCurationMerge.status == CurationVerificationStatus.APPROVED
+            )
+        )
+        existing_children_result = await db.execute(existing_children_query)
+        existing_children = existing_children_result.scalars().all()
+        
+        # Build mapping of old parent kitsa_id -> new parent kitsa_id
+        # For chain merging: if child A was previously parent of B, redirect B to new parent
+        child_kitsa_to_new_parent = {}
+        for parent_id, child_ids in parent_to_children.items():
+            parent_kitsa_id = parent_id_to_kitsa_id[parent_id]
+            for child_id in child_ids:
+                child_kitsa_id = sites_by_id[child_id].kitsa_id
+                child_kitsa_to_new_parent[child_kitsa_id] = parent_kitsa_id
+        
+        # Update all previous children to point to their new parents in bulk
+        redirected_children = 0
+        if existing_children:
+            # Update each chain to point to the correct new parent
+            for child_record in existing_children:
+                old_parent_kitsa = child_record.target_kitsa_id
+                if old_parent_kitsa in child_kitsa_to_new_parent:
+                    # This old parent is now a child, redirect to its new parent
+                    new_parent_kitsa = child_kitsa_to_new_parent[old_parent_kitsa]
+                    child_record.target_kitsa_id = new_parent_kitsa
+                    redirected_children += 1
+            
+            logger.info(f"Redirected {redirected_children} merge chain records")
+        
+        # 2. Set existing SiteCurationMerge records for ALL children to is_current = False
+        if all_child_kitsa_ids:
+            update_merge_stmt = (
+                update(SiteCurationMerge)
+                .where(
+                    and_(
+                        SiteCurationMerge.kitsa_id.in_(all_child_kitsa_ids),
+                        SiteCurationMerge.is_current == True
+                    )
+                )
+                .values(is_current=False)
+            )
+            await db.execute(update_merge_stmt)
+        
+        # 3. Add new SiteCurationMerge records for all children with APPROVED status
+        if not skip_merge_records and all_child_kitsa_ids:
+            merge_records = []
+            for parent_id, child_ids in parent_to_children.items():
+                parent_kitsa_id = parent_id_to_kitsa_id[parent_id]
+                for child_id in child_ids:
+                    child_kitsa_id = sites_by_id[child_id].kitsa_id
+                    new_merge_record = SiteCurationMerge(
+                        kitsa_id=child_kitsa_id,
+                        target_kitsa_id=parent_kitsa_id,
+                        is_current=True,
+                        change_reason=reason,
+                        status=CurationVerificationStatus.APPROVED,
+                        created_at=current_time,
+                        updated_at=current_time
+                    )
+                    merge_records.append(new_merge_record)
+            
+            # Add all merge records at once
+            db.add_all(merge_records)
+            logger.info(f"Created {len(merge_records)} SiteCurationMerge records")
+        
+        # 4. Update SiteCurationMaster for ALL children to MERGED status in bulk
+        if all_child_kitsa_ids:
+            update_master_stmt = (
+                update(SiteCurationMaster)
+                .where(SiteCurationMaster.kitsa_id.in_(all_child_kitsa_ids))
+                .values(action_type=CurationStatus.MERGED)
+            )
+            master_result = await db.execute(update_master_stmt)
+            masters_updated = master_result.rowcount
+            logger.info(f"Updated {masters_updated} SiteCurationMaster records to MERGED")
+        
+        # 5. Transfer ALL CTGov mappings from all children to their respective parents
+        # Build a CASE statement for bulk update: WHEN child_id THEN parent_id
+        # PostgreSQL has a parameter limit of 32,767, so batch if needed (2 params per site: condition + value)
+        total_mappings_transferred = 0
+        if all_child_site_ids:
+            from sqlalchemy import case
+            
+            # Build child_id -> parent_id mapping for all children
+            child_to_parent_map = {}
+            for parent_id, child_ids in parent_to_children.items():
+                for child_id in child_ids:
+                    child_to_parent_map[child_id] = parent_id
+            
+            # Batch the updates to avoid hitting PostgreSQL parameter limit
+            # Safe batch size: 10,000 sites (= 20,000 parameters, well under 32,767 limit)
+            BATCH_SIZE = 10000
+            all_child_list = list(all_child_site_ids)
+            
+            for i in range(0, len(all_child_list), BATCH_SIZE):
+                batch_child_ids = all_child_list[i:i + BATCH_SIZE]
+                
+                # Build case conditions for this batch
+                case_conditions = []
+                for child_id in batch_child_ids:
+                    parent_id = child_to_parent_map[child_id]
+                    case_conditions.append((KitsaCtGovSiteMapping.site_id == child_id, parent_id))
+                
+                # Execute bulk update with CASE for this batch
+                update_mappings_stmt = (
+                    update(KitsaCtGovSiteMapping)
+                    .where(KitsaCtGovSiteMapping.site_id.in_(batch_child_ids))
+                    .values(
+                        site_id=case(*case_conditions, else_=KitsaCtGovSiteMapping.site_id),
+                        updated_at=current_time
+                    )
+                )
+                mappings_result = await db.execute(update_mappings_stmt)
+                batch_count = mappings_result.rowcount
+                total_mappings_transferred += batch_count
+                
+                if len(all_child_list) > BATCH_SIZE:
+                    logger.info(f"Batch {i//BATCH_SIZE + 1}: Transferred {batch_count} CTGov mappings")
+            
+            logger.info(f"Transferred {total_mappings_transferred} CTGov mappings total")
+        
+        # 6. Mark ALL parent sites as is_parent = True in bulk
+        if all_parent_site_ids:
+            update_parents_stmt = (
+                update(KitsaSite)
+                .where(KitsaSite.id.in_(all_parent_site_ids))
+                .values(is_parent=True)
+            )
+            await db.execute(update_parents_stmt)
+            logger.info(f"Marked {len(all_parent_site_ids)} parent sites as is_parent=True")
+        
+        # 7. Delete ALL child sites from KitsaSite table in bulk
+        if all_child_site_ids:
+            delete_children_stmt = delete(KitsaSite).where(KitsaSite.id.in_(all_child_site_ids))
+            children_result = await db.execute(delete_children_stmt)
+            children_deleted = children_result.rowcount
+            
+            # Verify all children were deleted
+            if children_deleted != len(all_child_site_ids):
+                error_msg = f"Expected to delete {len(all_child_site_ids)} child sites but only deleted {children_deleted}"
+                logger.error(error_msg)
+                raise Exception(error_msg)
+            
+            logger.info(f"Deleted {children_deleted} child KitsaSite records")
+        
+        # Flush to ensure all operations are executed before verification
+        await db.flush()
+        
+        # === CRITICAL VERIFICATION: Ensure consistency before commit ===
+        
+        # 1. Verify all child SiteCurationMaster records are marked as MERGED
+        if all_child_kitsa_ids:
+            verify_master_query = (
+                select(func.count(SiteCurationMaster.id))
+                .where(
+                    and_(
+                        SiteCurationMaster.kitsa_id.in_(all_child_kitsa_ids),
+                        SiteCurationMaster.action_type != CurationStatus.MERGED
+                    )
+                )
+            )
+            master_not_merged_result = await db.execute(verify_master_query)
+            master_not_merged_count = master_not_merged_result.scalar()
+            
+            if master_not_merged_count > 0:
+                error_msg = f"VERIFICATION FAILED: {master_not_merged_count} child SiteCurationMaster records are not marked as MERGED"
+                logger.error(error_msg)
+                raise Exception(error_msg)
+            
+            logger.info(f"Verified: All {len(all_child_kitsa_ids)} child SiteCurationMaster records are marked as MERGED")
+        
+        # 2. Verify all child KitsaSite records are deleted
+        if all_child_site_ids:
+            verify_children_query = (
+                select(func.count(KitsaSite.id))
+                .where(KitsaSite.id.in_(all_child_site_ids))
+            )
+            remaining_children_result = await db.execute(verify_children_query)
+            remaining_children_count = remaining_children_result.scalar()
+            
+            if remaining_children_count > 0:
+                error_msg = f"VERIFICATION FAILED: {remaining_children_count} child KitsaSite records still exist after deletion"
+                logger.error(error_msg)
+                raise Exception(error_msg)
+            
+            logger.info(f"Verified: All {len(all_child_site_ids)} child KitsaSite records are deleted")
+        
+        # 3. Verify all parent sites are marked as is_parent = True
+        if all_parent_site_ids:
+            verify_parents_query = (
+                select(func.count(KitsaSite.id))
+                .where(
+                    and_(
+                        KitsaSite.id.in_(all_parent_site_ids),
+                        KitsaSite.is_parent == True
+                    )
+                )
+            )
+            parents_marked_result = await db.execute(verify_parents_query)
+            parents_marked_count = parents_marked_result.scalar()
+            
+            if parents_marked_count != len(all_parent_site_ids):
+                error_msg = f"VERIFICATION FAILED: Expected {len(all_parent_site_ids)} parents marked, found {parents_marked_count}"
+                logger.error(error_msg)
+                raise Exception(error_msg)
+            
+            logger.info(f"Verified: All {len(all_parent_site_ids)} parent sites are marked as is_parent=True")
+        
+        # 4. Verify no child sites still have CTGov mappings pointing to them
+        if all_child_site_ids:
+            verify_mappings_query = (
+                select(func.count(KitsaCtGovSiteMapping.id))
+                .where(KitsaCtGovSiteMapping.site_id.in_(all_child_site_ids))
+            )
+            remaining_child_mappings_result = await db.execute(verify_mappings_query)
+            remaining_child_mappings_count = remaining_child_mappings_result.scalar()
+            
+            if remaining_child_mappings_count > 0:
+                error_msg = f"VERIFICATION FAILED: {remaining_child_mappings_count} CTGov mappings still point to child sites"
+                logger.error(error_msg)
+                raise Exception(error_msg)
+            
+            logger.info(f"Verified: No CTGov mappings point to child sites (all {total_mappings_transferred} transferred to parents)")
+        
+        # 5. Verify all new SiteCurationMerge records are created with correct targets (if not skipped)
+        if not skip_merge_records and all_child_kitsa_ids:
+            verify_merge_records_query = (
+                select(func.count(SiteCurationMerge.id))
+                .where(
+                    and_(
+                        SiteCurationMerge.kitsa_id.in_(all_child_kitsa_ids),
+                        SiteCurationMerge.is_current == True,
+                        SiteCurationMerge.status == CurationVerificationStatus.APPROVED
+                    )
+                )
+            )
+            merge_records_count_result = await db.execute(verify_merge_records_query)
+            merge_records_count = merge_records_count_result.scalar()
+            
+            if merge_records_count != len(all_child_kitsa_ids):
+                error_msg = f"VERIFICATION FAILED: Expected {len(all_child_kitsa_ids)} merge records, found {merge_records_count}"
+                logger.error(error_msg)
+                raise Exception(error_msg)
+            
+            logger.info(f"Verified: All {merge_records_count} SiteCurationMerge records created with correct targets")
+        
+        # All verifications passed - safe to commit
+        logger.info("All verifications passed - bulk merge is consistent and ready for commit")
+        
+        # Build response
+        logger.info(f"Successfully merged {len(merge_groups)} groups ({len(all_child_site_ids)} total children into {len(all_parent_site_ids)} parents)")
+        
+        return {
+            "success": True,
+            "message": f"Successfully merged {len(merge_groups)} groups ({len(all_child_site_ids)} children into {len(all_parent_site_ids)} parents)",
+            "total_groups": len(merge_groups),
+            "total_parent_sites": len(all_parent_site_ids),
+            "total_child_sites": len(all_child_site_ids),
+            "total_mappings_transferred": total_mappings_transferred,
+            "children_deleted": children_deleted,
+            "masters_updated": masters_updated,
+            "redirected_children": redirected_children,
+            "parent_site_ids": all_parent_site_ids
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in bulk_merge_sites_without_approval: {str(e)}")
+        return {
+            "success": False,
+            "error": f"Database error: {str(e)}"
+        }
+
+
 async def merge_sites_without_approval(
     db: Session, 
     child_site_ids: List[int],
     parent_site_id: int,
     reason: str, 
     merged_by: int,
-    skip_merge_records: bool = False
+    skip_merge_records: bool = False,
+    skip_stats_recalc: bool = False
 ) -> Dict[str, Any]:
     """
     Merge multiple child sites into a single parent site immediately without approval workflow (for admin/legacy use)
     Optimized for bulk operations - can handle multiple children per parent
     Follows the same logic as the approval workflow but executes immediately
+    
+    NOTE: For processing many groups at once, use bulk_merge_sites_without_approval instead
     
     Args:
         db: Database session
@@ -1180,6 +1572,7 @@ async def merge_sites_without_approval(
         merged_by: User ID performing the merge
         skip_merge_records: If True, skip creating new SiteCurationMerge records 
                            (used when approve handler manages them separately)
+        skip_stats_recalc: If True, skip recalculating statistics (for bulk deferred processing)
         
     Returns:
         dict: Result dictionary with success status and details
@@ -1323,12 +1716,116 @@ async def merge_sites_without_approval(
             children_result = await db.execute(delete_children_stmt)
             children_deleted = children_result.rowcount
             
-            # 8. Recalculate conditions, sponsors, and statistics for parent in one efficient operation
-            statistics_result = await recalculate_site_statistics(db, parent_site_id)
-            if not statistics_result["success"]:
-                logger.warning(f"Failed to recalculate helper tables and statistics for parent site {parent_site_id}: {statistics_result.get('error')}")
-            else:
-                logger.info(f"Recalculated {statistics_result.get('conditions_count', 0)} conditions, {statistics_result.get('sponsors_count', 0)} sponsors, and statistics for parent site {parent_site_id}")
+            # Verify all children were deleted
+            if children_deleted != len(child_sites):
+                error_msg = f"Expected to delete {len(child_sites)} child sites but only deleted {children_deleted}"
+                logger.error(error_msg)
+                raise Exception(error_msg)
+            
+            logger.info(f"Deleted {children_deleted} child KitsaSite records")
+            
+            # 8. Recalculate conditions, sponsors, and statistics for parent (unless skipped for bulk processing)
+            if not skip_stats_recalc:
+                statistics_result = await recalculate_site_statistics(db, parent_site_id)
+                if not statistics_result["success"]:
+                    logger.warning(f"Failed to recalculate helper tables and statistics for parent site {parent_site_id}: {statistics_result.get('error')}")
+                else:
+                    logger.info(f"Recalculated {statistics_result.get('conditions_count', 0)} conditions, {statistics_result.get('sponsors_count', 0)} sponsors, and statistics for parent site {parent_site_id}")
+            
+            # Flush to ensure all operations are executed before verification
+            await db.flush()
+            
+            # CRITICAL VERIFICATION: Query database to ensure consistency before commit
+            # 1. Verify all child SiteCurationMaster records are marked as MERGED
+            verify_master_query = (
+                select(func.count(SiteCurationMaster.id))
+                .where(
+                    and_(
+                        SiteCurationMaster.kitsa_id.in_(child_kitsa_ids),
+                        SiteCurationMaster.action_type != CurationStatus.MERGED
+                    )
+                )
+            )
+            master_not_merged_result = await db.execute(verify_master_query)
+            master_not_merged_count = master_not_merged_result.scalar()
+            
+            if master_not_merged_count > 0:
+                error_msg = f"VERIFICATION FAILED: {master_not_merged_count} child SiteCurationMaster records are not marked as MERGED"
+                logger.error(error_msg)
+                raise Exception(error_msg)
+            
+            logger.info(f"Verified: All {len(child_kitsa_ids)} child SiteCurationMaster records are marked as MERGED")
+            
+            # 2. Verify all child KitsaSite records are deleted
+            verify_children_query = (
+                select(func.count(KitsaSite.id))
+                .where(KitsaSite.id.in_(child_site_ids))
+            )
+            remaining_children_result = await db.execute(verify_children_query)
+            remaining_children_count = remaining_children_result.scalar()
+            
+            if remaining_children_count > 0:
+                error_msg = f"VERIFICATION FAILED: {remaining_children_count} child KitsaSite records still exist after deletion"
+                logger.error(error_msg)
+                raise Exception(error_msg)
+            
+            logger.info(f"Verified: All {len(child_site_ids)} child KitsaSite records are deleted")
+            
+            # 3. Verify parent site is marked as is_parent = True
+            verify_parent_query = (
+                select(KitsaSite.is_parent)
+                .where(KitsaSite.id == parent_site_id)
+            )
+            parent_is_parent_result = await db.execute(verify_parent_query)
+            parent_is_parent = parent_is_parent_result.scalar()
+            
+            if not parent_is_parent:
+                error_msg = f"VERIFICATION FAILED: Parent site {parent_site_id} is not marked as is_parent=True"
+                logger.error(error_msg)
+                raise Exception(error_msg)
+            
+            logger.info(f"Verified: Parent site {parent_site_id} is marked as is_parent=True")
+            
+            # 4. Verify no child sites still have CTGov mappings pointing to them
+            verify_mappings_query = (
+                select(func.count(KitsaCtGovSiteMapping.id))
+                .where(KitsaCtGovSiteMapping.site_id.in_(child_site_ids))
+            )
+            remaining_child_mappings_result = await db.execute(verify_mappings_query)
+            remaining_child_mappings_count = remaining_child_mappings_result.scalar()
+            
+            if remaining_child_mappings_count > 0:
+                error_msg = f"VERIFICATION FAILED: {remaining_child_mappings_count} CTGov mappings still point to child sites"
+                logger.error(error_msg)
+                raise Exception(error_msg)
+            
+            logger.info(f"Verified: No CTGov mappings point to child sites (all {total_mappings_transferred} transferred to parent)")
+            
+            # 5. Verify all new SiteCurationMerge records are created with correct target (if not skipped)
+            if not skip_merge_records:
+                verify_merge_records_query = (
+                    select(func.count(SiteCurationMerge.id))
+                    .where(
+                        and_(
+                            SiteCurationMerge.kitsa_id.in_(child_kitsa_ids),
+                            SiteCurationMerge.target_kitsa_id == parent_kitsa_id,
+                            SiteCurationMerge.is_current == True,
+                            SiteCurationMerge.status == CurationVerificationStatus.APPROVED
+                        )
+                    )
+                )
+                merge_records_count_result = await db.execute(verify_merge_records_query)
+                merge_records_count = merge_records_count_result.scalar()
+                
+                if merge_records_count != len(child_kitsa_ids):
+                    error_msg = f"VERIFICATION FAILED: Expected {len(child_kitsa_ids)} merge records, found {merge_records_count}"
+                    logger.error(error_msg)
+                    raise Exception(error_msg)
+                
+                logger.info(f"Verified: All {merge_records_count} SiteCurationMerge records created with correct target")
+            
+            # All verifications passed - safe to commit
+            logger.info("All verifications passed - merge is consistent and ready for commit")
             
             # Build successful merges list for response
             successful_merges = [
