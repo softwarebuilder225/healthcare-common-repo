@@ -47,6 +47,8 @@ class MyTrialsDataHub(Base):
     file_size_bytes         = Column(BigInteger)
     category                = Column(String(255))  # Category for organization (e.g., 'Regulatory Guidelines', 'Reference Protocols', 'Templates')
     source                  = Column(String(255))  # Source of the document (e.g., 'FDA', 'EMA', 'Internal', 'Vendor')
+    tags                    = Column(ARRAY(String), server_default='{}')  # Tags for categorization and filtering
+    notes                   = Column(Text)  # Additional notes or comments
     additional_metadata     = Column(postgresql.JSONB, server_default='{}')
     
     # Relationships
