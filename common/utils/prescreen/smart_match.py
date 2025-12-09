@@ -117,3 +117,37 @@ def calculate_smart_match_score(sm_detail_dic: dict):
         'smart_match_score': smart_match_score,
         'status_smart_match_final': status_smart_match_final
     }
+
+
+def get_criteria_weight_mapping(criteria_weight_category):
+
+    criteria_weight = None
+
+    if criteria_weight_category.lower() == 'highest':
+        criteria_weight = 1.0
+    elif criteria_weight_category.lower() == 'high':
+        criteria_weight = 0.75
+    elif criteria_weight_category.lower() == 'medium':
+        criteria_weight = 0.5
+    elif criteria_weight_category.lower() == 'low':
+        criteria_weight = 0.25
+    elif criteria_weight_category.lower() == 'lowest':
+        criteria_weight = 0
+
+    return criteria_weight
+
+
+def get_criteria_weight_category(criteria_weight):
+    if criteria_weight is None:
+        criteria_weight_category = 'highest'
+    elif criteria_weight <= 0.01:
+        criteria_weight_category = 'lowest'
+    elif criteria_weight <= 0.25:
+        criteria_weight_category = 'low'
+    elif criteria_weight <= 0.5:
+        criteria_weight_category = 'medium'
+    elif criteria_weight <= 0.75:
+        criteria_weight_category = 'high'
+    else:
+        criteria_weight_category = 'highest'
+    return criteria_weight_category
