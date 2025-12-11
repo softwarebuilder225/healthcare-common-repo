@@ -56,17 +56,13 @@ class BotDetectionConfig:
     ]
     
     # Request rate thresholds for pattern detection
-    SEQUENTIAL_REQUEST_THRESHOLD = 10  # requests in window
+    # Users can open 5-6 sites rapidly (each making 4-5 parallel requests)
+    # Plus map tiles, navigation, etc. Need high threshold for legitimate browsing
+    SEQUENTIAL_REQUEST_THRESHOLD = 100  # requests in window
     SEQUENTIAL_WINDOW_SECONDS = 5      # time window
     
-    # Minimum request interval (requests faster than this are suspicious)
-    MIN_REQUEST_INTERVAL_MS = 100  # milliseconds
-    
-    # Paths to exclude from sequential scanning detection
-    # These endpoints naturally make rapid sequential requests
-    SEQUENTIAL_SCAN_EXCLUDED_PATHS = [
-        r"^/site/site_list_map/",  # Map tiles load multiple adjacent tiles rapidly
-    ]
+    # No interval check - modern browsers make legitimate parallel requests via HTTP/2
+    # This catches true scrapers (hundreds of requests) without false positives
     
     @classmethod
     def is_blocked_user_agent(cls, user_agent: str) -> bool:
@@ -96,16 +92,6 @@ class BotDetectionConfig:
                 return True
         return False
     
-    @classmethod
-    def should_check_sequential_scanning(cls, path: str) -> bool:
-        """Check if path should be monitored for sequential scanning"""
-        # Check if path is in exclusion list
-        for pattern in cls.SEQUENTIAL_SCAN_EXCLUDED_PATHS:
-            if re.match(pattern, path):
-                return False
-        return True
-
-
 class BotDetector:
     """Detect bot-like behavior patterns"""
     
@@ -163,19 +149,9 @@ class BotDetector:
                 await self.redis.zadd(key, {str(current_time): current_time})
                 await self.redis.expire(key, int(BotDetectionConfig.SEQUENTIAL_WINDOW_SECONDS) + 60)
                 
-                # Check request count
+                # Check request count only (no interval check for parallel requests)
                 if len(request_times) >= BotDetectionConfig.SEQUENTIAL_REQUEST_THRESHOLD:
                     return True
-                
-                # Check request interval (too fast = bot)
-                if len(request_times) > 0:
-                    last_request_time = request_times[-1][1]
-                    interval_ms = (current_time - last_request_time) * 1000
-                    if interval_ms < BotDetectionConfig.MIN_REQUEST_INTERVAL_MS:
-                        self.logger.warning(
-                            f"Suspicious request interval: {interval_ms}ms for {identifier}"
-                        )
-                        return True
             else:
                 # Fallback to memory cache
                 self._cleanup_memory_cache()
@@ -189,16 +165,9 @@ class BotDetector:
                     if ts > window_start
                 ]
                 
-                # Check count
+                # Check count only (no interval check for parallel requests)
                 if len(self.memory_cache[identifier]) >= BotDetectionConfig.SEQUENTIAL_REQUEST_THRESHOLD:
                     return True
-                
-                # Check interval
-                if self.memory_cache[identifier]:
-                    last_time = self.memory_cache[identifier][-1]
-                    interval_ms = (current_time - last_time) * 1000
-                    if interval_ms < BotDetectionConfig.MIN_REQUEST_INTERVAL_MS:
-                        return True
                 
                 # Add current request
                 self.memory_cache[identifier].append(current_time)
@@ -319,17 +288,15 @@ class BotDetectionMiddleware(BaseHTTPMiddleware):
                 )
             
             # Check 3: Sequential scanning detection
-            # Use configurable exclusion list instead of hardcoded logic
-            if BotDetectionConfig.should_check_sequential_scanning(path):
-                bot_detector = await self._get_bot_detector()
-                identifier = self._get_client_identifier(request)
-                
-                is_scanning = await bot_detector.detect_sequential_scanning(
-                    identifier, 
-                    path
-                )
-                
-                if is_scanning:
+            bot_detector = await self._get_bot_detector()
+            identifier = self._get_client_identifier(request)
+            
+            is_scanning = await bot_detector.detect_sequential_scanning(
+                identifier, 
+                path
+            )
+            
+            if is_scanning:
                     self.logger.warning(
                         f"Sequential scanning detected from {identifier} on {path}"
                     )
