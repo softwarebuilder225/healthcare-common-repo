@@ -109,7 +109,8 @@ class RateLimiter:
         self, 
         identifier: str, 
         max_requests: int, 
-        window_seconds: int
+        window_seconds: int,
+        endpoint_path: str = None
     ) -> Tuple[bool, Dict]:
         """
         Check if identifier has exceeded rate limit using sliding window
@@ -118,6 +119,7 @@ class RateLimiter:
             identifier: Unique identifier (IP, user_id, etc.)
             max_requests: Maximum requests allowed in window
             window_seconds: Time window in seconds
+            endpoint_path: Optional endpoint path for per-endpoint rate limiting
             
         Returns:
             (is_limited, info_dict) where info_dict contains:
@@ -129,8 +131,11 @@ class RateLimiter:
             current_time = time.time()
             window_start = current_time - window_seconds
             
-            # Redis key for this identifier
-            key = f"rate_limit:{identifier}"
+            # Redis key for this identifier - include endpoint path for per-endpoint limits
+            if endpoint_path:
+                key = f"rate_limit:{identifier}:{endpoint_path}"
+            else:
+                key = f"rate_limit:{identifier}"
             
             # Use Redis sorted set for sliding window
             # Remove old entries outside the window
@@ -463,11 +468,13 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 max_requests = RateLimitConfig.DEFAULT_LIMIT_PER_MINUTE
                 window_seconds = 60
             
-            # Check rate limit
+            # Check rate limit (include path so each endpoint has separate limit)
+            endpoint_path = request.url.path
             is_limited, info = await rate_limiter.is_rate_limited(
                 identifier, 
                 max_requests, 
-                window_seconds
+                window_seconds,
+                endpoint_path
             )
             
             # Add rate limit headers to response (optional - can be disabled)
