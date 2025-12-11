@@ -62,6 +62,12 @@ class BotDetectionConfig:
     # Minimum request interval (requests faster than this are suspicious)
     MIN_REQUEST_INTERVAL_MS = 100  # milliseconds
     
+    # Paths to exclude from sequential scanning detection
+    # These endpoints naturally make rapid sequential requests
+    SEQUENTIAL_SCAN_EXCLUDED_PATHS = [
+        r"^/site/site_list_map/",  # Map tiles load multiple adjacent tiles rapidly
+    ]
+    
     @classmethod
     def is_blocked_user_agent(cls, user_agent: str) -> bool:
         """Check if user agent matches blocked patterns"""
@@ -89,6 +95,15 @@ class BotDetectionConfig:
             if re.search(pattern, path, re.IGNORECASE):
                 return True
         return False
+    
+    @classmethod
+    def should_check_sequential_scanning(cls, path: str) -> bool:
+        """Check if path should be monitored for sequential scanning"""
+        # Check if path is in exclusion list
+        for pattern in cls.SEQUENTIAL_SCAN_EXCLUDED_PATHS:
+            if re.match(pattern, path):
+                return False
+        return True
 
 
 class BotDetector:
@@ -303,8 +318,9 @@ class BotDetectionMiddleware(BaseHTTPMiddleware):
                     }
                 )
             
-            # Check 3: Sequential scanning detection (only for public endpoints)
-            if path.startswith("/site/"):
+            # Check 3: Sequential scanning detection
+            # Use configurable exclusion list instead of hardcoded logic
+            if BotDetectionConfig.should_check_sequential_scanning(path):
                 bot_detector = await self._get_bot_detector()
                 identifier = self._get_client_identifier(request)
                 
