@@ -349,13 +349,33 @@ class SiteFilterProcessor:
         # OPTIMIZATION: Apply most selective filters first to reduce dataset size early
         
         # Apply org_id filter FIRST - often very selective
+        # OPTIMIZED: Use single JOIN instead of multiple IN subqueries
         if org_id := processed_filters.get("org_id"):
-            # Use EXISTS subquery for efficient filtering
-            org_subquery = (
-                select(OrganizationSiteAssociation.site_id)
-                .where(OrganizationSiteAssociation.org_id == org_id)
-            )
-            query = query.filter(KitsaSite.id.in_(org_subquery.scalar_subquery()))
+            # Join OrganizationSiteAssociation once for all org-related filters
+            query = query.join(
+                OrganizationSiteAssociation,
+                OrganizationSiteAssociation.site_id == KitsaSite.id
+            ).filter(OrganizationSiteAssociation.org_id == org_id)
+            
+            # Apply org-specific filters directly on joined table (no subqueries)
+            # Tags filter - filter by organization association tags
+            if org_tags := processed_filters.get("org_tags"):
+                if isinstance(org_tags, list) and org_tags:
+                    # Create OR conditions for each tag
+                    tag_conditions = []
+                    for tag in org_tags:
+                        # Convert array to delimited string and check for matches
+                        tag_conditions.append(
+                            func.array_to_string(OrganizationSiteAssociation.tags, '§§§').ilike(f'%{tag}%')
+                        )
+                    
+                    # Apply tag conditions directly (no subquery)
+                    if tag_conditions:
+                        query = query.filter(or_(*tag_conditions))
+            
+            # Notes filter - search in organization notes directly
+            if org_notes := processed_filters.get("org_notes"):
+                query = query.filter(OrganizationSiteAssociation.notes.ilike(f"%{org_notes}%"))
         
         # Apply trial-centric filters EARLY - typically very selective for 750K sites
         trial_subquery = self._build_trial_centric_subquery(processed_filters)
@@ -493,7 +513,8 @@ class SiteFilterProcessor:
                          sort_by: Optional[str] = None,
                          sort_dir: Optional[str] = "asc",
                          for_saved_sites: bool = False,
-                         for_map: bool = False) -> List:
+                         for_map: bool = False,
+                         include_org_association: bool = False) -> List:
         """
         Main entry point for querying sites with filtering, pagination and sorting
         
@@ -507,12 +528,27 @@ class SiteFilterProcessor:
             sort_dir: Sort direction (asc/desc)
             for_saved_sites: Whether this is for saved sites query
             for_map: Whether this is for map results (uses special sorting)
+            include_org_association: Include org tags and notes (requires org_id filter)
             
         Returns:
             List of site objects
         """
         # Build base query
         query = await self.build_base_query(user_id, for_saved_sites=for_saved_sites)
+        
+        # Conditionally add org association fields if requested and org_id filter is present
+        if include_org_association and processed_filters and processed_filters.get("org_id"):
+            # Add org association columns to the query
+            query = query.add_columns(
+                OrganizationSiteAssociation.tags.label('org_tags'),
+                OrganizationSiteAssociation.notes.label('org_notes')
+            ).outerjoin(
+                OrganizationSiteAssociation,
+                and_(
+                    OrganizationSiteAssociation.site_id == KitsaSite.id,
+                    OrganizationSiteAssociation.org_id == processed_filters.get("org_id")
+                )
+            )
         
         # Apply bounding box filter if provided
         if bounds:
