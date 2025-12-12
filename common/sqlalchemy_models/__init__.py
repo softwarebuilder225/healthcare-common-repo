@@ -17,6 +17,7 @@ from .operations import *
 from .my_trials import *
 from .mlops import *
 from .modules import *
+from .terms_and_cond import *
 
 # Make sure all models are properly registered
 __all__ = [
