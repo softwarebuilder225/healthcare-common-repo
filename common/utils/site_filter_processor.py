@@ -536,18 +536,16 @@ class SiteFilterProcessor:
         # Build base query
         query = await self.build_base_query(user_id, for_saved_sites=for_saved_sites)
         
-        # Conditionally add org association fields if requested and org_id filter is present
+        # Conditionally add org association fields if requested and org_id filter is present.
+        # NOTE:
+        # - We ONLY add the columns here.
+        # - The actual JOIN to OrganizationSiteAssociation is performed in apply_filters
+        #   when an org_id filter is present.
+        # This avoids joining the same table twice, which was causing DuplicateAliasError.
         if include_org_association and processed_filters and processed_filters.get("org_id"):
-            # Add org association columns to the query
             query = query.add_columns(
                 OrganizationSiteAssociation.tags.label('org_tags'),
                 OrganizationSiteAssociation.notes.label('org_notes')
-            ).outerjoin(
-                OrganizationSiteAssociation,
-                and_(
-                    OrganizationSiteAssociation.site_id == KitsaSite.id,
-                    OrganizationSiteAssociation.org_id == processed_filters.get("org_id")
-                )
             )
         
         # Apply bounding box filter if provided
