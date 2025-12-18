@@ -32,6 +32,7 @@ class User(Base):
     profile_photo_original_url   = Column(String(512))
     profile_photo_thumbnail_url  = Column(String(512))
     profile_photo_medium_url     = Column(String(512))
+    qr_code_url                  = Column(String(512))
 
     # Relationships
     accounts                = relationship("Account"            , back_populates="user", cascade="all, delete-orphan")
