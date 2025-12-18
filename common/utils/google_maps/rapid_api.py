@@ -64,15 +64,9 @@ class RapidAPIDetailsFetcher:
 
                 photos_response = self.get_business_photos(business_id)
                 photos = photos_response.get('data', {}).get('data', [])
-                if photos is not None:  
-                    # Add photo data into main data's 'photos_sample' key
-                    data.get('data')[0].get('photos_sample', []).extend(photos) 
-
-                    # Remove duplicate photos based on photo_id
-                    all_photos = data.get('data')[0].get('photos_sample', [])
-                    
-                    unique_photos = self.delete_same_photos(all_photos)
-                    data['data'][0]['photos_sample'] = unique_photos
+                if photos is not None and data.get('data') and len(data.get('data', [])) > 0:  
+                    # Replace photos_sample with photos from dedicated API call (ignore sample photos)
+                    data['data'][0]['photos_sample'] = photos
 
             return {
                 "success": True,

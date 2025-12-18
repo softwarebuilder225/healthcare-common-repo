@@ -101,9 +101,9 @@ class SiteDataAnswerRegistry(Base):
     value_ai          = Column(JSONB, default={})  # Store raw JSON from CT.gov
     value_override    = Column(JSONB, default={})  # Override values for any source
 
-    source_id_ctgov   = Column(Integer)  
-    source_id_google  = Column(Integer) 
-    source_id_public  = Column(Integer)
+    source_id_ctgov   = Column(String(255))  
+    source_id_google  = Column(String(255)) 
+    source_id_public  = Column(String(255))
     
     # Attribute and Value
     is_active         = Column(Boolean, nullable=False, default=True)
