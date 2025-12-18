@@ -27,13 +27,8 @@ def generate_profile_url(profile_type: str, profile_id: str) -> str:
     Returns:
         Full URL to the profile page
     """
-    # Determine base URL based on stage
-    if settings.STAGE == "prd":
-        base_url = "https://kitsa.com"
-    elif settings.STAGE == "stg":
-        base_url = "https://stg.kitsa.site"
-    else:  # dev
-        base_url = "https://dev.kitsa.site"
+    # Use FRONTEND_URL from settings (automatically set based on STAGE and RUN_LOCAL)
+    base_url = settings.FRONTEND_URL.replace("http://", "https://")  # Ensure https for QR codes
     
     # Build the URL path
     if profile_type == "org":
