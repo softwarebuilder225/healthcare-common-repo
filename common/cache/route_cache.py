@@ -151,6 +151,48 @@ async def _invalidate_cache(redis, cache_keys: List[str]):
         logger.info(f"Invalidated {deleted_count} cache keys")
 
 
+async def _invalidate_by_patterns(redis, keys: List[str], inv_strings: List[str]) -> int:
+    """
+    Core invalidation logic: for each cache key and invalidation string combination,
+    find and delete matching Redis keys using pattern matching.
+    
+    Args:
+        redis: Redis client
+        keys: List of cache key identifiers (e.g., ["site_detail/info", "site_detail/simplified"])
+        inv_strings: List of invalidation strings (e.g., ["profile_id=abc123", "profile_id=xyz789"])
+                    Each inv_string represents entity identifiers for cache invalidation.
+    
+    Returns:
+        Total number of cache keys deleted
+    
+    Example:
+        # Single invalidation string
+        await _invalidate_by_patterns(redis, ["site_detail/info"], ["profile_id=abc123"])
+        # Creates pattern: site_detail/info:profile_id=abc123:*
+        
+        # Multiple invalidation strings (e.g., for list of entities)
+        await _invalidate_by_patterns(redis, ["profile/org/sites"], ["profile_id=123", "profile_id=456"])
+        # Creates patterns: profile/org/sites:profile_id=123:*, profile/org/sites:profile_id=456:*
+    """
+    total_deleted = 0
+    
+    for key in keys:
+        for inv_str in inv_strings:
+            pattern = f"{key}:{inv_str}:*"
+            
+            # Use SCAN to find matching keys
+            keys_to_delete = []
+            async for cache_key in redis.scan_iter(match=pattern):
+                keys_to_delete.append(cache_key)
+            
+            if keys_to_delete:
+                await _invalidate_cache(redis, keys_to_delete)
+                total_deleted += len(keys_to_delete)
+                logger.info(f"Invalidated {len(keys_to_delete)} keys matching pattern: {pattern}")
+    
+    return total_deleted
+
+
 def with_cache(
     key: str,
     invalidation_keys: List[str],
@@ -231,7 +273,8 @@ def with_cache(
             
             # Only cache successful responses
             status = result.status
-            should_cache = status == ResponseStatus.SUCCESS
+            status_value = status.value if hasattr(status, 'value') else str(status)
+            should_cache = status_value == "success"
             
             # Cache the result in background (non-blocking) if successful
             if should_cache:
@@ -333,23 +376,9 @@ def with_cache_invalidation(
                                 )
                                 return
                             
-                            # For each cache key, build pattern and invalidate
-                            for key in keys:
-                                if inv_str:
-                                    # Pattern: site_detail/trials:profile_id=mayo-clinic:*
-                                    pattern = f"{key}:{inv_str}:*"
-                                else:
-                                    # Pattern: site_detail/trials:*
-                                    pattern = f"{key}:*"
-                                
-                                # Use SCAN to find matching keys
-                                keys_to_delete = []
-                                async for cache_key in redis.scan_iter(match=pattern):
-                                    keys_to_delete.append(cache_key)
-                                
-                                if keys_to_delete:
-                                    await _invalidate_cache(redis, keys_to_delete)
-                                    logger.info(f"Invalidated {len(keys_to_delete)} keys matching pattern: {pattern}")
+                            # Use shared invalidation logic
+                            inv_strings = [inv_str] if inv_str else [""]
+                            await _invalidate_by_patterns(redis, keys, inv_strings)
                         except Exception as e:
                             logger.warning(f"Cache invalidation error: {e}")
                     
@@ -359,6 +388,93 @@ def with_cache_invalidation(
         
         return wrapper
     return decorator
+
+
+async def invalidate_cache_for_entities(
+    keys: List[str],
+    invalidation_params: dict,
+    redis = None
+):
+    """
+    Helper function to invalidate cache for multiple entity values.
+    Handles cases where invalidation parameters contain lists (e.g., multiple org_ids).
+    
+    Args:
+        keys: List of cache key identifiers to invalidate (e.g., ["site_list/table"])
+        invalidation_params: Dict of parameter names to values. Values can be single values or lists.
+                           Example: {"org_id": [1, 2, 3]} or {"profile_id": "abc123"}
+        redis: Optional Redis client. If None, will get one from connection pool.
+    
+    Example usage:
+        # Invalidate site list cache for multiple organizations
+        await invalidate_cache_for_entities(
+            keys=["site_list/table", "profile/org/managed_sites"],
+            invalidation_params={"org_id": [1, 2, 3]},
+            redis=redis
+        )
+        
+        # Invalidate with mixed single and list values
+        await invalidate_cache_for_entities(
+            keys=["site_detail/info"],
+            invalidation_params={"profile_id": "abc123"},
+            redis=redis
+        )
+    """
+    # Get redis client if not provided
+    if redis is None:
+        try:
+            redis = await get_redis_client()
+        except Exception as e:
+            logger.warning(f"Failed to get Redis client for cache invalidation: {e}")
+            return
+    
+    if not redis:
+        return
+    
+    try:
+        # Expand invalidation params into list of value combinations
+        # If any param has a list value, we need to create separate patterns for each value
+        param_combinations = []
+        
+        # Convert all values to lists for uniform processing
+        params_as_lists = {}
+        for param_name, param_value in invalidation_params.items():
+            if isinstance(param_value, list):
+                params_as_lists[param_name] = param_value
+            else:
+                params_as_lists[param_name] = [param_value]
+        
+        # If we have list values, create a pattern for each value
+        # For now, assuming single-level expansion (all params have single values or one param has list)
+        max_length = max(len(v) for v in params_as_lists.values())
+        
+        if max_length == 1:
+            # Simple case: all single values
+            inv_parts = [f"{k}={v[0]}" for k, v in params_as_lists.items()]
+            param_combinations.append(":".join(inv_parts))
+        else:
+            # Complex case: at least one list value
+            # Expand lists into separate patterns
+            for param_name, param_values in params_as_lists.items():
+                if len(param_values) > 1:
+                    # This is the list param - create pattern for each value
+                    for value in param_values:
+                        inv_str = f"{param_name}={value}"
+                        param_combinations.append(inv_str)
+                    break  # Handle one list param for now
+            else:
+                # Fallback: create single pattern
+                inv_parts = [f"{k}={v[0]}" for k, v in params_as_lists.items()]
+                param_combinations.append(":".join(inv_parts))
+        
+        # Use shared invalidation logic
+        total_deleted = await _invalidate_by_patterns(redis, keys, param_combinations)
+        
+        if total_deleted > 0:
+            logger.info(f"Total cache invalidation: {total_deleted} keys across {len(keys)} cache types")
+    
+    except Exception as e:
+        logger.warning(f"Cache invalidation error in helper function: {e}")
 
 
 
