@@ -95,10 +95,14 @@
             "readonly": true
         },
         {
-            "name": "org_id",
+            "name": "module",
             "param_type": "text",
             "default": "careunitedresearch",
             "readonly": true
+        },
+        {
+            "name": "org_id",
+            "param_type": "organization"
         }
     ],
     "ecs_params": "ehr/pipeline/tasks"
