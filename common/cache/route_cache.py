@@ -477,4 +477,66 @@ async def invalidate_cache_for_entities(
         logger.warning(f"Cache invalidation error in helper function: {e}")
 
 
+async def add_cache_for_entities(
+    key: str,
+    invalidation_keys: List[str],
+    data: Any,
+    ttl: int = 86400,
+    redis = None,
+    **kwargs
+):
+    """
+    Helper function to manually add cache for specific entities.
+    Uses the EXACT same key generation logic as @with_cache decorator.
+    
+    Args:
+        key: Cache key identifier (e.g., "profile/org/managed_sites")
+        invalidation_keys: List of param names that are entity identifiers (e.g., ["active_org_id"])
+        data: Data to cache (should be StandardResponse or dict)
+        ttl: Time to live in seconds (default: 24 hours = 86400s)
+        redis: Optional Redis client. If None, will get one from connection pool.
+        **kwargs: All function parameters (typically pass locals() to capture everything)
+    
+    Example usage:
+        # Just pass locals() to capture all parameters automatically!
+        await add_cache_for_entities(
+            key="profile/org/managed_sites",
+            invalidation_keys=["active_org_id"],
+            data=result,
+            ttl=1800,  # 30 minutes
+            **locals()  # Automatically captures all function parameters
+        )
+        
+        # Or for specific profile
+        await add_cache_for_entities(
+            key="site_detail/info",
+            invalidation_keys=["profile_id"],
+            data=site_data,
+            **locals()
+        )
+    """
+    # Get redis client if not provided
+    if redis is None:
+        try:
+            redis = await get_redis_client()
+        except Exception as e:
+            logger.warning(f"Failed to get Redis client for cache creation: {e}")
+            return
+    
+    if not redis:
+        return
+    
+    try:
+        # Use the EXACT same cache key generation logic as the decorator
+        cache_key = _generate_cache_key(key, invalidation_keys, **kwargs)
+        
+        # Use the same caching logic as the decorator
+        await _set_to_cache(redis, cache_key, data, ttl)
+        
+        logger.info(f"Manually cached data for key: {cache_key}")
+    
+    except Exception as e:
+        logger.warning(f"Manual cache creation error: {e}")
+
+
 
