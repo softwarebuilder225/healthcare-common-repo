@@ -20,7 +20,7 @@ class PipelineParameterForm(BaseModel):
     id: Optional[int] = None
     name: Union[str, int, float]
     description: Optional[str] = None
-    param_type: Literal['text', 'number', 'select']
+    param_type: Literal['text', 'number', 'select', 'organization']
     default: str
     choices: Optional[List[str]] = None
     stages: Optional[List[int]] = []
