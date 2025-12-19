@@ -50,6 +50,7 @@ class ParameterType(enum.Enum):
     TEXT = "text"
     NUMBER = "number"
     SELECT = "select"
+    ORGANIZATION = "organization"
 
 
 class PipelineDefinition(Base):
