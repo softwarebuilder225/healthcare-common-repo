@@ -539,4 +539,109 @@ async def add_cache_for_entities(
         logger.warning(f"Manual cache creation error: {e}")
 
 
+def with_redirect_cache(
+    key: str,
+    invalidation_keys: List[str],
+    ttl: int = 432000,  # 5 days default
+    enabled: bool = True
+):
+    """
+    Specialized cache decorator for FastAPI RedirectResponse endpoints.
+    
+    Caches the redirect URL rather than the full Response object, allowing
+    efficient caching of QR code redirects and similar redirect endpoints.
+    
+    USAGE:
+        @router.get("/qrs/{kitsa_id}")
+        @with_redirect_cache(key="qr_redirect", invalidation_keys=["kitsa_id"])
+        async def redirect_qr(kitsa_id: str, db: DBSession):
+            # Handler should return RedirectResponse
+            return RedirectResponse(url=f"/profile/{profile_id}", status_code=301)
+    
+    Args:
+        key: Cache key identifier (e.g., "qr_redirect")
+        invalidation_keys: List of parameter names for cache invalidation
+        ttl: Time to live in seconds (default: 24 hours = 86400s)
+        enabled: Whether caching is enabled (default: True)
+    
+    Notes:
+        - Only caches successful redirects (3xx status codes)
+        - Reconstructs RedirectResponse from cached URL and status code
+        - Uses same cache key generation logic as @with_cache
+    """
+    from fastapi.responses import RedirectResponse
+    
+    def decorator(func: Callable) -> Callable:
+        @wraps(func)
+        async def wrapper(*args, **kwargs):
+            # Get Redis client
+            try:
+                redis = await get_redis_client()
+            except Exception as e:
+                logger.warning(f"Failed to get Redis client: {e}. Caching disabled for this request.")
+                redis = None
+            
+            # If caching is disabled or no redis available, just call the handler
+            if not enabled or not redis:
+                return await func(*args, **kwargs)
+            
+            # Generate cache key
+            cache_key = _generate_cache_key(key, invalidation_keys, **kwargs)
+            
+            # Try to get from cache
+            try:
+                cached_data = await redis.get(cache_key)
+                if cached_data:
+                    if isinstance(cached_data, bytes):
+                        cached_data = cached_data.decode('utf-8')
+                    
+                    redirect_info = json.loads(cached_data)
+                    logger.info(f"Cache HIT: {cache_key}")
+                    
+                    # Reconstruct RedirectResponse from cached data
+                    return RedirectResponse(
+                        url=redirect_info['url'],
+                        status_code=redirect_info.get('status_code', 301)
+                    )
+                else:
+                    logger.info(f"Cache MISS: {cache_key}")
+            except Exception as e:
+                logger.warning(f"Redis get error for {cache_key}: {e}")
+            
+            # Execute the handler
+            result = await func(*args, **kwargs)
+            
+            # Validate it's a RedirectResponse
+            if not isinstance(result, RedirectResponse):
+                logger.warning(
+                    f"CACHE WARNING in '{func.__name__}': Handler must return RedirectResponse. "
+                    f"Got {type(result).__name__}. Caching is DISABLED for this route."
+                )
+                return result
+            
+            # Only cache successful redirects (3xx status codes)
+            if 300 <= result.status_code < 400:
+                # Extract redirect information
+                redirect_info = {
+                    'url': str(result.headers.get('location', '')),
+                    'status_code': result.status_code
+                }
+                
+                # Cache in background (non-blocking)
+                async def cache_redirect():
+                    try:
+                        serialized = json.dumps(redirect_info)
+                        await redis.setex(cache_key, ttl, serialized.encode('utf-8'))
+                        logger.info(f"Cached redirect for {cache_key} (TTL: {ttl}s)")
+                    except Exception as e:
+                        logger.warning(f"Redis set error for {cache_key}: {e}")
+                
+                asyncio.create_task(cache_redirect())
+            
+            return result
+        
+        return wrapper
+    return decorator
+
+
 
