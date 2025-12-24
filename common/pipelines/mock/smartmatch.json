@@ -275,8 +275,7 @@
         },
         {
             "name": "org_id",
-            "param_type": "text",
-            "default": "careunitedresearch"
+            "param_type": "organization"
         },
         {
             "name": "trial_id",
