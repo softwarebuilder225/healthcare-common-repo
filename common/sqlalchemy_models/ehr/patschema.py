@@ -649,7 +649,7 @@ class MyVolunteersDocuments(Base):
 
     doc_filename            = Column(String)
     s3_key                  = Column(String)
-    ocr_done                = Column(Boolean, server_default=False)
+    ocr_done                = Column(Boolean, server_default='false')
 
     notes                   = Column(String)
     tags                    = Column(ARRAY(String), server_default='{}')
