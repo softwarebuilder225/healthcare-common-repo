@@ -104,7 +104,7 @@
                 {
                     "name": "embedding_model_name",
                     "param_type": "text",
-                    "default": "Marqo/dunzhang-stella_en_400M_v5"
+                    "default": "Qwen/Qwen3-Embedding-0.6B"
                 },
                 {
                     "name": "notes_filter",
@@ -194,7 +194,7 @@
                 {
                     "name": "embedding_model_name",
                     "param_type": "text",
-                    "default": "Marqo/dunzhang-stella_en_400M_v5"
+                    "default": "Qwen/Qwen3-Embedding-0.6B"
                 },
                 {
                     "name": "notes_filter",
