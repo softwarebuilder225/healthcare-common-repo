@@ -48,7 +48,7 @@ class PipeLineBase:
     stage_name      : str
     env_region      : str
 
-    is_local        : bool
+    debug           : bool
 
     event           : Dict[str, Any]
     payload         : Dict[str, Dict[str, Any]]
@@ -73,7 +73,7 @@ class PipeLineBase:
         self.project_name   = event['project_name']
         self.stage          = event['stage']
 
-        self.is_local   = self.event.get('is_local', False)
+        self.debug      = self.event.get('debug', False)
         self.payload    = self.event.get('payload') or {}
         self.env_region = self.event.get('env_region')
 

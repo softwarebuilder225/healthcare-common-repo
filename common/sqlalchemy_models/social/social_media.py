@@ -228,7 +228,8 @@ class Comment(Base):
     post = relationship("Post", back_populates="comments", passive_deletes=True)
     
     # Self-referential relationship for threading
-    replies = relationship("Comment", backref="parent_comment", remote_side=[id], cascade="all, delete-orphan", passive_deletes=True)
+    # Note: No cascade delete - replies are preserved when parent is deleted (soft delete)
+    replies = relationship("Comment", backref="parent_comment", remote_side=[id], passive_deletes=True)
     
     def __repr__(self):
         return f"<Comment(id={self.id}, post_id={self.post_id}, user_id={self.user_id})>"

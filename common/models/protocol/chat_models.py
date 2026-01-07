@@ -45,6 +45,7 @@ class SendMessageForm(BaseModel):
     conversation_id: int
     message: str
     user_id: Optional[int] = None
+    active_org_id: Optional[int] = None  # For WebSocket multi-tab streaming
     additional_metadata: Optional[Dict[str, Any]] = {}
     # Removed: model_id, section_id, section_type (still derived from conversation)
 

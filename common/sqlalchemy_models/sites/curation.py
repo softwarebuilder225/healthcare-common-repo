@@ -60,8 +60,7 @@ class SiteCurationMaster(Base):
                         nullable=False, 
                         default=CurationStatus.CREATED)
     
-    # Site identifiers
-    profile_id = Column(String(255)  , nullable=False)
+    # Curation metadata
     tags       = Column(ARRAY(String), nullable=False, server_default='{}')
     notes      = Column(String       , nullable=True)
     
