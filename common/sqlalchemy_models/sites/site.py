@@ -124,7 +124,6 @@ class KitsaSiteNameLocation(Base):
     country             = Column(String(100))
     latitude            = Column(Numeric(10, 6))
     longitude           = Column(Numeric(10, 6))
-    is_primary          = Column(Boolean, default=False)
     google_place_id     = Column(String(100))
 
     # Relationship - Add passive_deletes=True
