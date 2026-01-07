@@ -80,7 +80,7 @@ class PreScreeningTrialInfo(Base):
 
 class PreScreeningEligibilitiesWeight(Base):
     __tablename__ = 'my_pre_screening_eligibilities_weight'
-    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'criteria_type', 'criteria_id', name='uq_pre_screening_eligibilities_weight'), {'schema': 'smart_match'})
+    __table_args__ = (UniqueConstraint('org_id', 'trial_id', 'criteria_type', 'criteria_id', name='uq_my_pre_screening_eligibilities_weight'), {'schema': 'smart_match'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=True)
     org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
