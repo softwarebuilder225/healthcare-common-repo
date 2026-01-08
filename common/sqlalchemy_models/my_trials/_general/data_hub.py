@@ -55,7 +55,7 @@ class MyTrialsDataHub(Base):
     # Relationships
     embeddings              = relationship("MyTrialsDataHubEmbedding", back_populates="data_hub_content", cascade="all, delete-orphan", passive_deletes=True)
     deliverable_associations = relationship("MyTrialsDataHubDeliverables", back_populates="data_hub", cascade="all, delete-orphan", passive_deletes=True)
-
+    protocol_references     = relationship("KnowledgeBase", back_populates="my_trials_data_hub_content", passive_deletes=True)
 
 class MyTrialsDataHubEmbedding(Base):
     """
