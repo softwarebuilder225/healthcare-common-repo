@@ -27,8 +27,9 @@ class MyTrialsDataHub(Base):
     )
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    org_id                  = Column(BigInteger, nullable=False)  # Organization that owns this content
-    
+    org_id                  = Column(BigInteger, ForeignKey('users.organizations.id'), nullable=False)  # Organization that owns this content
+    trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id'), nullable=False)  # Trial ID associated with this content
+
     # Source identification
     source_id_hash          = Column(String(255), nullable=False)  # Document ID hash, filename hash, etc.
     
