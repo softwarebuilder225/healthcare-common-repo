@@ -202,7 +202,7 @@ class PipeLineBase:
             force_renew_session=True,
         )
 
-    async def post_process(self)::
+    async def post_process(self):
         """Override this method to perform any post-processing after successful completion.
         This method is called after handle_success.
         """
