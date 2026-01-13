@@ -146,7 +146,7 @@
                 {
                     "name": "concurrent_batches",
                     "param_type": "number",
-                    "default": 4
+                    "default": 20
                 },
                 {
                     "name": "commit_size",
@@ -236,7 +236,7 @@
                 {
                     "name": "concurrent_batches",
                     "param_type": "number",
-                    "default": 4
+                    "default": 20
                 },
                 {
                     "name": "commit_size",
