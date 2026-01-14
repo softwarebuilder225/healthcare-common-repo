@@ -146,7 +146,7 @@
                 {
                     "name": "concurrent_batches",
                     "param_type": "number",
-                    "default": 4
+                    "default": 12
                 },
                 {
                     "name": "commit_size",
@@ -167,6 +167,11 @@
                     "name": "max_token_count",
                     "param_type": "number",
                     "default": 28000
+                },
+                {
+                    "name": "openai_url",
+                    "param_type": "text",
+                    "default": " "
                 },
                 {
                     "name": "run_for_criteria_type",
@@ -236,7 +241,7 @@
                 {
                     "name": "concurrent_batches",
                     "param_type": "number",
-                    "default": 4
+                    "default": 12
                 },
                 {
                     "name": "commit_size",
@@ -257,6 +262,11 @@
                     "name": "max_token_count",
                     "param_type": "number",
                     "default": 28000
+                },
+                {
+                    "name": "openai_url",
+                    "param_type": "text",
+                    "default": " "
                 },
                 {
                     "name": "run_for_criteria_type",

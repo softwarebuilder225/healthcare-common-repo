@@ -195,6 +195,8 @@ class PipeLineBase:
     async def handle_sucess(self, result: Dict[str, int]):
         if isinstance(result, dict):
             details = dict([(key, value) for key, value in result.items() if isinstance(value, (str, int))])
+        else:
+            details = {}
 
         await self.update_status(
             current_status=PipelineStageStatus.COMPLETED.value,
