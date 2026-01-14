@@ -204,6 +204,12 @@ class PipeLineBase:
             force_renew_session=True,
         )
 
+    async def post_process(self):
+        """Override this method to perform any post-processing after successful completion.
+        This method is called after handle_success.
+        """
+        pass
+
     async def run(self, session: AsyncSession) -> Tuple[bool, Optional[Exception]]:
         await self.update_status(
             current_status=PipelineStageStatus.RUNNING.value,
@@ -221,7 +227,13 @@ class PipeLineBase:
             # Don't rollback here to avoid "rollback on inactive transaction" error
             await self.handle_exception(ex)
             return False, ex
-    
+        finally:
+            try:
+                await self.post_process()
+            except Exception as cleanup_ex:
+                # Log but don't raise - don't mask the original error
+                logger.error(f"post_process failed during cleanup: {cleanup_ex}")
+
     async def run_self_managed(self) -> Tuple[bool, Optional[Exception]]:
         """
         For handlers that manage their own sessions internally (e.g., parallel processing).
