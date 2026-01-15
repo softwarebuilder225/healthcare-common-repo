@@ -199,7 +199,7 @@
                 {
                     "name": "openai_url",
                     "param_type": "text",
-                    "default": " "
+                    "default": "Please correct this"
                 },
                 {
                     "name": "run_for_criteria_type",
@@ -294,7 +294,7 @@
                 {
                     "name": "openai_url",
                     "param_type": "text",
-                    "default": " "
+                    "default": "Please correct this"
                 },
                 {
                     "name": "run_for_criteria_type",
