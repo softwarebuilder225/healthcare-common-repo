@@ -70,8 +70,8 @@
             "stage_description": "",
             "stage_run_config": {},
             "resource_config": {
-                "cpu": 2048,
-                "memory": 4096
+                "cpu": 8192,
+                "memory": 16384
             },
             "parameters": []
         },
@@ -87,19 +87,47 @@
             "parameters": []
         },
         {
-            "stage_id": "smart_match_llm_in",
-            "stage_name": "SmartMatch LLM (inclusion)",
+            "stage_id": "smart_match_llm_ex",
+            "stage_name": "SmartMatch LLM (exclusion)",
             "stage_description": "",
             "stage_run_config": {},
             "resource_config": {
-                "cpu": 2048,
-                "memory": 4096
+                "cpu": 8192,
+                "memory": 16384
             },
             "parameters": [
                 {
                     "name": "llm_model_name",
                     "param_type": "text",
-                    "default": "kitsaai/Kista_2025_14B_3321"
+                    "default": "kitsaai/kista_2025_14b_3321"
+                },
+                {
+                    "name": "embedding_model_name",
+                    "param_type": "text",
+                    "default": "Qwen/Qwen3-Embedding-0.6B"
+                },
+                {
+                    "name": "run_for_criteria_type",
+                    "param_type": "text",
+                    "default": "exclusion",
+                    "readonly": true
+                }
+            ]
+        },
+        {
+            "stage_id": "smart_match_post_llm_ex",
+            "stage_name": "SmartMatch PostProcess for LLM exclusion",
+            "stage_description": "",
+            "stage_run_config": {},
+            "resource_config": {
+                "cpu": 1024,
+                "memory": 2048
+            },
+            "parameters": [
+                {
+                    "name": "llm_model_name",
+                    "param_type": "text",
+                    "default": "kitsaai/kista_2025_14b_3321"
                 },
                 {
                     "name": "embedding_model_name",
@@ -146,7 +174,102 @@
                 {
                     "name": "concurrent_batches",
                     "param_type": "number",
-                    "default": 12
+                    "default": 6
+                },
+                {
+                    "name": "commit_size",
+                    "param_type": "number",
+                    "default": 20
+                },
+                {
+                    "name": "ehr_chunk_knn",
+                    "param_type": "number",
+                    "default": 1
+                },
+                {
+                    "name": "ehr_chunk_size",
+                    "param_type": "number",
+                    "default": 5
+                },
+                {
+                    "name": "max_token_count",
+                    "param_type": "number",
+                    "default": 28000
+                },
+                {
+                    "name": "openai_url",
+                    "param_type": "text",
+                    "default": " "
+                },
+                {
+                    "name": "run_for_criteria_type",
+                    "param_type": "text",
+                    "default": "exclusion",
+                    "readonly": true
+                }
+            ]
+        },
+        {
+            "stage_id": "smart_match_llm_in",
+            "stage_name": "SmartMatch LLM (inclusion)",
+            "stage_description": "",
+            "stage_run_config": {},
+            "resource_config": {
+                "cpu": 8192,
+                "memory": 16384
+            },
+            "parameters": [
+                {
+                    "name": "llm_model_name",
+                    "param_type": "text",
+                    "default": "kitsaai/kista_2025_14b_3321"
+                },
+                {
+                    "name": "embedding_model_name",
+                    "param_type": "text",
+                    "default": "Qwen/Qwen3-Embedding-0.6B"
+                },
+                {
+                    "name": "notes_filter",
+                    "param_type": "select",
+                    "default": "false",
+                    "choices": ["true", "false"]
+                },
+                {
+                    "name": "existing_data_processing",
+                    "param_type": "select",
+                    "default": "skip",
+                    "choices": ["delete", "skip", "rerun"]
+                },
+                {
+                    "name": "number_of_volunteers",
+                    "param_type": "number",
+                    "default": 100
+                },
+                {
+                    "name": "knn_rank",
+                    "param_type": "number",
+                    "default": 2
+                },
+                {
+                    "name": "context_window_available",
+                    "param_type": "number",
+                    "default": 15000
+                },
+                {
+                    "name": "n_few_shot_examples",
+                    "param_type": "number",
+                    "default": 2
+                },
+                {
+                    "name": "max_queries_in_group",
+                    "param_type": "number",
+                    "default": 9
+                },
+                {
+                    "name": "concurrent_batches",
+                    "param_type": "number",
+                    "default": 6
                 },
                 {
                     "name": "commit_size",
@@ -182,19 +305,19 @@
             ]
         },
         {
-            "stage_id": "smart_match_llm_ex",
-            "stage_name": "SmartMatch LLM (exclusion)",
+            "stage_id": "smart_match_post_llm_in",
+            "stage_name": "SmartMatch PostProcess for LLM inclusion",
             "stage_description": "",
             "stage_run_config": {},
             "resource_config": {
-                "cpu": 2048,
-                "memory": 4096
+                "cpu": 1024,
+                "memory": 2048
             },
             "parameters": [
                 {
                     "name": "llm_model_name",
                     "param_type": "text",
-                    "default": "kitsaai/Kista_2025_14B_3321"
+                    "default": "kitsaai/kista_2025_14b_3321"
                 },
                 {
                     "name": "embedding_model_name",
@@ -202,76 +325,9 @@
                     "default": "Qwen/Qwen3-Embedding-0.6B"
                 },
                 {
-                    "name": "notes_filter",
-                    "param_type": "select",
-                    "default": "false",
-                    "choices": ["true", "false"]
-                },
-                {
-                    "name": "existing_data_processing",
-                    "param_type": "select",
-                    "default": "skip",
-                    "choices": ["delete", "skip", "rerun"]
-                },
-                {
-                    "name": "number_of_volunteers",
-                    "param_type": "number",
-                    "default": 100
-                },
-                {
-                    "name": "knn_rank",
-                    "param_type": "number",
-                    "default": 2
-                },
-                {
-                    "name": "context_window_available",
-                    "param_type": "number",
-                    "default": 15000
-                },
-                {
-                    "name": "n_few_shot_examples",
-                    "param_type": "number",
-                    "default": 2
-                },
-                {
-                    "name": "max_queries_in_group",
-                    "param_type": "number",
-                    "default": 9
-                },
-                {
-                    "name": "concurrent_batches",
-                    "param_type": "number",
-                    "default": 12
-                },
-                {
-                    "name": "commit_size",
-                    "param_type": "number",
-                    "default": 20
-                },
-                {
-                    "name": "ehr_chunk_knn",
-                    "param_type": "number",
-                    "default": 1
-                },
-                {
-                    "name": "ehr_chunk_size",
-                    "param_type": "number",
-                    "default": 5
-                },
-                {
-                    "name": "max_token_count",
-                    "param_type": "number",
-                    "default": 28000
-                },
-                {
-                    "name": "openai_url",
-                    "param_type": "text",
-                    "default": " "
-                },
-                {
                     "name": "run_for_criteria_type",
                     "param_type": "text",
-                    "default": "exclusion",
+                    "default": "inclusion",
                     "readonly": true
                 }
             ]
