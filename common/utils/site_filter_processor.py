@@ -4,7 +4,8 @@ from typing     import List, Dict, Any, Optional, Tuple
 from sqlalchemy import select, func, or_, and_, cast, String, Boolean
 
 from common.db.dependencies                     import DBSession
-from common.sqlalchemy_models.sites.site        import KitsaSite, KitsaSiteNameLocation, KitsaCtGovSiteMapping, OrganizationSiteAssociation, SiteMedia
+from common.sqlalchemy_models.sites.site        import KitsaSite, KitsaSiteNameLocation, KitsaCtGovSiteMapping, OrganizationSiteAssociation, SiteMedia  
+from common.sqlalchemy_models.sites.site_data   import  SiteDataCtGovTrials
 from common.sqlalchemy_models.sites.enums       import MediaType
 from common.sqlalchemy_models.sites.metrics     import SiteStatistics
 from common.sqlalchemy_models.user.saved_sites  import UserSavedSite
@@ -60,6 +61,23 @@ class SiteFilterProcessor:
     async def build_base_query(self, user_id: Optional[int] = None, for_saved_sites: bool = False):
         """Build the base query with site information and statistics"""
         
+        # OPTIMIZATION: Pre-aggregate user trial counts to avoid correlated subquery
+        # This runs ONCE instead of once per row, dramatically faster for large datasets
+        user_trial_counts_subquery = (
+            select(
+                SiteDataCtGovTrials.site_id,
+                func.count(SiteDataCtGovTrials.id).label('user_added_trial_count')
+            )
+            .where(
+                and_(
+                    SiteDataCtGovTrials.is_visible == True,
+                    SiteDataCtGovTrials.from_user == True
+                )
+            )
+            .group_by(SiteDataCtGovTrials.site_id)
+            .subquery()
+        )
+        
         if for_saved_sites:
             # For saved sites, we start with UserSavedSite and join to sites
             base_fields = [
@@ -92,7 +110,9 @@ class SiteFilterProcessor:
                 # Primary photo URL from LEFT JOIN
                 SiteMedia.url.label('primary_photo_url'),
                 # Always True for saved sites
-                func.cast(True, Boolean).label("is_saved")
+                func.cast(True, Boolean).label("is_saved"),
+                # Count of user-added trials from pre-aggregated join
+                func.coalesce(user_trial_counts_subquery.c.user_added_trial_count, 0).label('user_added_trial_count')
             ]
             
             base_query = (
@@ -110,6 +130,8 @@ class SiteFilterProcessor:
                         SiteMedia.media_type == MediaType.PHOTO
                     )
                 )
+                # OPTIMIZED: LEFT JOIN pre-aggregated trial counts (fast!)
+                .outerjoin(user_trial_counts_subquery, user_trial_counts_subquery.c.site_id == KitsaSite.id)
                 .where(UserSavedSite.user_id == user_id)
             )
         else:
@@ -137,6 +159,8 @@ class SiteFilterProcessor:
                 SiteStatistics.all_sponsors,
                 # Primary photo URL from LEFT JOIN
                 SiteMedia.url.label('primary_photo_url'),
+                # Count of user-added trials from pre-aggregated join
+                func.coalesce(user_trial_counts_subquery.c.user_added_trial_count, 0).label('user_added_trial_count')
             ]
             
             # If user_id is present, add information about saved sites (UserSavedSite)
@@ -160,6 +184,8 @@ class SiteFilterProcessor:
                             SiteMedia.media_type == MediaType.PHOTO
                         )
                     )
+                    # OPTIMIZED: LEFT JOIN pre-aggregated trial counts (fast!)
+                    .outerjoin(user_trial_counts_subquery, user_trial_counts_subquery.c.site_id == KitsaSite.id)
                     # Left join with UserSavedSite to check if the site is saved by this user
                     .outerjoin(
                         UserSavedSite, 
@@ -191,6 +217,8 @@ class SiteFilterProcessor:
                             SiteMedia.media_type == MediaType.PHOTO
                         )
                     )
+                    # OPTIMIZED: LEFT JOIN pre-aggregated trial counts (fast!)
+                    .outerjoin(user_trial_counts_subquery, user_trial_counts_subquery.c.site_id == KitsaSite.id)
                 )
         
         return base_query
