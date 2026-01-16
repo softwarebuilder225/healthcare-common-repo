@@ -4,7 +4,8 @@ from typing     import List, Dict, Any, Optional, Tuple
 from sqlalchemy import select, func, or_, and_, cast, String, Boolean
 
 from common.db.dependencies                     import DBSession
-from common.sqlalchemy_models.sites.site        import KitsaSite, KitsaSiteNameLocation, KitsaCtGovSiteMapping, OrganizationSiteAssociation, SiteMedia
+from common.sqlalchemy_models.sites.site        import KitsaSite, KitsaSiteNameLocation, KitsaCtGovSiteMapping, OrganizationSiteAssociation, SiteMedia  
+from common.sqlalchemy_models.sites.site_data   import  SiteDataCtGovTrials
 from common.sqlalchemy_models.sites.enums       import MediaType
 from common.sqlalchemy_models.sites.metrics     import SiteStatistics
 from common.sqlalchemy_models.user.saved_sites  import UserSavedSite
@@ -60,6 +61,21 @@ class SiteFilterProcessor:
     async def build_base_query(self, user_id: Optional[int] = None, for_saved_sites: bool = False):
         """Build the base query with site information and statistics"""
         
+        user_trial_counts_lateral = (
+            select(
+                func.count(SiteDataCtGovTrials.id).label('user_added_trial_count')
+            )
+            .where(
+                and_(
+                    SiteDataCtGovTrials.site_id == KitsaSite.id,  # Correlated
+                    SiteDataCtGovTrials.is_visible == True,
+                    SiteDataCtGovTrials.from_user == True
+                )
+            )
+            .correlate(KitsaSite)  # Make it a correlated subquery
+            .scalar_subquery()
+        )
+        
         if for_saved_sites:
             # For saved sites, we start with UserSavedSite and join to sites
             base_fields = [
@@ -92,7 +108,9 @@ class SiteFilterProcessor:
                 # Primary photo URL from LEFT JOIN
                 SiteMedia.url.label('primary_photo_url'),
                 # Always True for saved sites
-                func.cast(True, Boolean).label("is_saved")
+                func.cast(True, Boolean).label("is_saved"),
+                # Count of user-added trials from LATERAL correlated subquery
+                func.coalesce(user_trial_counts_lateral, 0).label('user_added_trial_count')
             ]
             
             base_query = (
@@ -132,11 +150,17 @@ class SiteFilterProcessor:
                 SiteStatistics.recruiting_trials_count,
                 SiteStatistics.unique_sponsors_count,
                 SiteStatistics.unique_conditions_count,
-                SiteStatistics.total_trials_count,
+                SiteStatistics.total_trials_count.label('ctgov_trials_count'),
                 SiteStatistics.all_conditions,
                 SiteStatistics.all_sponsors,
                 # Primary photo URL from LEFT JOIN
                 SiteMedia.url.label('primary_photo_url'),
+                # Count of user-added trials from LATERAL correlated subquery
+                func.coalesce(user_trial_counts_lateral, 0).label('user_added_trial_count'),
+                # Sum of ctgov and user-added trials
+                (func.coalesce(SiteStatistics.total_trials_count, 0) + 
+                 func.coalesce(user_trial_counts_lateral, 0)).label('total_trials_count')
+                
             ]
             
             # If user_id is present, add information about saved sites (UserSavedSite)

@@ -18,6 +18,9 @@ from .my_trials import *
 from .mlops import *
 from .modules import *
 from .terms_and_cond import *
+from .ehr.fhir import *
+from .ehr.patschema import *
+from .ctgov.embeddings import *
 
 # Make sure all models are properly registered
 __all__ = [
