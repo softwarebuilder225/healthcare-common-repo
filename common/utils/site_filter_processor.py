@@ -154,13 +154,17 @@ class SiteFilterProcessor:
                 SiteStatistics.recruiting_trials_count,
                 SiteStatistics.unique_sponsors_count,
                 SiteStatistics.unique_conditions_count,
-                SiteStatistics.total_trials_count,
+                SiteStatistics.total_trials_count.label('ctgov_trials_count'),
                 SiteStatistics.all_conditions,
                 SiteStatistics.all_sponsors,
                 # Primary photo URL from LEFT JOIN
                 SiteMedia.url.label('primary_photo_url'),
                 # Count of user-added trials from pre-aggregated join
-                func.coalesce(user_trial_counts_subquery.c.user_added_trial_count, 0).label('user_added_trial_count')
+                func.coalesce(user_trial_counts_subquery.c.user_added_trial_count, 0).label('user_added_trial_count'),
+                # Sum of ctgov and user-added trials
+                (func.coalesce(SiteStatistics.total_trials_count, 0) + 
+                 func.coalesce(user_trial_counts_subquery.c.user_added_trial_count, 0)).label('total_trials_count')
+                
             ]
             
             # If user_id is present, add information about saved sites (UserSavedSite)
