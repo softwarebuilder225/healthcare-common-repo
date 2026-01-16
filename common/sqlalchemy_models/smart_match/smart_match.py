@@ -1,7 +1,15 @@
-from sqlalchemy                             import Column, String,ForeignKey, Boolean, Integer, Text, UniqueConstraint, Float, ARRAY, DateTime, func, BigInteger
+import enum
+from sqlalchemy                             import Column, String,ForeignKey, Boolean, Integer, Text, UniqueConstraint, Float, ARRAY, DateTime, func, BigInteger, Enum
 from sqlalchemy.dialects                    import postgresql
 from sqlalchemy.orm                         import relationship
 from common.sqlalchemy_models.base_class    import Base
+
+
+class SmartMatchStatusEnum(enum.Enum):
+    SMART_MATCH_FAILURE = 'smart_match_failure'
+    EVALUATION_IN_PROGRESS = 'evaluation_in_progress'
+    PATIENT_QUALIFIED = 'patient_qualified'
+    PATIENT_DISQUALIFIED = 'patient_disqualified'
 
 
 class SmartMatch(Base):
@@ -16,6 +24,7 @@ class SmartMatch(Base):
 
     closest_facility                    = Column(String(255))
     smart_match_score                   = Column(Integer)
+    status                              = Column(Enum(SmartMatchStatusEnum, values_callable=lambda x: [e.value for e in x], schema='smart_match'))
 
     run_basic_smart_match               = Column(Boolean)
     run_interim_smart_match             = Column(Boolean)
