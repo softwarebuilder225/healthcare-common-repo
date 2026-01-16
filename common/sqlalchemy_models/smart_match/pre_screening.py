@@ -40,7 +40,6 @@ class MyPreScreening(Base):
     smart_matches               = relationship("SmartMatch", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     smart_match_details         = relationship("SmartMatchDetails", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     smart_match_relevant_info   = relationship("SmartMatchRelevantInfo", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
-    smart_match_status          = relationship("SmartMatchStatus", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     smart_match_facility        = relationship("SmartMatchFacility", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     llm_results                 = relationship("LlmResults", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
     interim_local_code          = relationship("SmartMatchInterimLocalCode", back_populates="pre_screening", cascade="all, delete-orphan", passive_deletes=True)
