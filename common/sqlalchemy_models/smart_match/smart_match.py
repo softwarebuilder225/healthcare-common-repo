@@ -5,7 +5,7 @@ from sqlalchemy.orm                         import relationship
 from common.sqlalchemy_models.base_class    import Base
 
 
-class SmartMatchStatusEnum(enum.Enum):
+class SmartMatchStatus(enum.Enum):
     SMART_MATCH_FAILURE = 'smart_match_failure'
     EVALUATION_IN_PROGRESS = 'evaluation_in_progress'
     PATIENT_QUALIFIED = 'patient_qualified'
@@ -24,7 +24,7 @@ class SmartMatch(Base):
 
     closest_facility                    = Column(String(255))
     smart_match_score                   = Column(Integer)
-    status                              = Column(Enum(SmartMatchStatusEnum, values_callable=lambda x: [e.value for e in x], schema='smart_match'))
+    status                              = Column(Enum(SmartMatchStatus, values_callable=lambda x: [e.value for e in x], schema='smart_match'))
 
     run_basic_smart_match               = Column(Boolean)
     run_interim_smart_match             = Column(Boolean)
@@ -106,33 +106,6 @@ class SmartMatchRelevantInfo(Base):
     # Relationships
     pre_screening               = relationship("MyPreScreening", back_populates="smart_match_relevant_info", passive_deletes=True)
 
-
-
-class SmartMatchStatus(Base):
-    __tablename__ = 'kitsa_smart_match_status'
-    __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'trial_id', 'stage_id', 'stage_status_id', name='uq_kitsa_smart_match_status'), {'schema': 'smart_match'})
-
-    id                          = Column(BigInteger, primary_key=True, autoincrement=True)    
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"),nullable=False)    
-    volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
-    trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
-
-    stage_id                    = Column(String(100), nullable=False)
-    stage_status_id             = Column(String(100), nullable=False)
-    stage_order                 = Column(Integer)
-    stage_title                 = Column(String(255))
-
-    stage_status_order          = Column(Integer)
-    stage_status_title          = Column(String(255))
-    stage_status_type           = Column(String(100))
-
-    init_stage_status           = Column(Boolean)
-    exit_stage_status           = Column(Boolean)
-    current_stage               = Column(Boolean)
-
-    # Relationships
-    pre_screening               = relationship("MyPreScreening", back_populates="smart_match_status", passive_deletes=True)
-    
 
 class SmartMatchFacility(Base):
     __tablename__ = 'kitsa_smart_match_facility'
