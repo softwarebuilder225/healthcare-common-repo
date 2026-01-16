@@ -31,6 +31,7 @@ class Post(Base):
     )
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
+    post_uq_id = Column(String(50), unique=True, nullable=False, index=True)  # Unique ID for public sharing URLs
     
     # Poster information
     user_id = Column(BigInteger, ForeignKey('users.users.id', ondelete='CASCADE'), nullable=False)
