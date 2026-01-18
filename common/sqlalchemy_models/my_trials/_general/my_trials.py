@@ -36,6 +36,7 @@ class MyTrials(Base):
     trial_info              = relationship("MyTrialsInfo", back_populates="my_trials", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
     team_members            = relationship("MyTrialsTeamMember", back_populates="my_trials", cascade="all, delete-orphan", passive_deletes=True)
     deliverables            = relationship("MyTrialsDeliverables", back_populates="my_trials", cascade="all, delete-orphan", passive_deletes=True)
+    data_hub_documents      = relationship("MyTrialsDataHub", back_populates="trial", passive_deletes=True)
     
     @classmethod
     def generate_my_trials_id(cls):

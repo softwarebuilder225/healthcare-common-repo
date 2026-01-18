@@ -28,8 +28,9 @@ class MyTrialsDataHub(Base):
     )
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    org_id                  = Column(BigInteger, nullable=False)  # Organization that owns this content
-    
+    org_id                  = Column(BigInteger, ForeignKey('users.organizations.id'), nullable=False)  # Organization that owns this content
+    trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id'), nullable=False)  # Trial ID associated with this content
+
     # Source identification
     source_id_hash          = Column(String(255), nullable=False)  # Document ID hash, filename hash, etc.
     
@@ -53,9 +54,11 @@ class MyTrialsDataHub(Base):
     additional_metadata     = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationships
+    organization            = relationship("Organization", back_populates="data_hub_documents", passive_deletes=True)
+    trial                   = relationship("MyTrials", back_populates="data_hub_documents", passive_deletes=True)
     embeddings              = relationship("MyTrialsDataHubEmbedding", back_populates="data_hub_content", cascade="all, delete-orphan", passive_deletes=True)
     deliverable_associations = relationship("MyTrialsDataHubDeliverables", back_populates="data_hub", cascade="all, delete-orphan", passive_deletes=True)
-
+    knowledge_base_entries  = relationship("KnowledgeBase", back_populates="my_trials_data_hub_content", passive_deletes=True)
 
 class MyTrialsDataHubEmbedding(Base):
     """
@@ -65,7 +68,7 @@ class MyTrialsDataHubEmbedding(Base):
     __table_args__ = {'schema': 'my_trials'}
     
     id                              = Column(BigInteger, primary_key=True, autoincrement=True)
-    my_trials_data_hub_id           = Column(BigInteger, ForeignKey('my_trials.my_trials_data_hub.id', ondelete="CASCADE"), nullable=False)
+    data_hub_id                     = Column(BigInteger, ForeignKey('my_trials.my_trials_data_hub.id', ondelete="CASCADE"), nullable=False)
     
     embedding_type                  = Column(String(50), nullable=False, default='summary')  # 'summary', 'full_text', 'chunk'
     chunk_index                     = Column(Integer)  # For chunked embeddings of large documents
