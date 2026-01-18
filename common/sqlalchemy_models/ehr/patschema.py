@@ -678,10 +678,8 @@ class MyVolunteersEhrEmbeddings(Base):
     chunk_id                    = Column(Integer, nullable=False)
 
     chunk_text                  = Column(Text)
-    chunk_start                 = Column(Integer)
     chunk_token_count           = Column(Integer)
     chunk_embeddings_1024       = Column(Vector(1024))
-    embedding_model_length      = Column(Integer)
 
 
     def as_dict(self):

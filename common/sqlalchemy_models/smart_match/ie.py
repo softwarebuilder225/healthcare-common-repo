@@ -150,6 +150,6 @@ class IEQueryRegistryEmbeddings(Base):
     embedding_model_name            = Column(String, nullable=False)
 
     query_token_length              = Column(Integer)
-    query_text_hash                 = Column(String)
+    query_text_hash                 = Column(String(255))
     query_embeddings_1024           = Column(Vector(1024))
     embedding_model_length          = Column(Integer)
