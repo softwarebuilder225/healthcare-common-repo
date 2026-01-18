@@ -81,6 +81,7 @@ class Organization(Base):
     # Data registry relationships
     answer_registry_data = relationship("OrgDataAnswerRegistry", back_populates="organization", cascade="all, delete-orphan", passive_deletes=True)
     public_source_data   = relationship("OrgDataPublicSource", back_populates="organization", cascade="all, delete-orphan", passive_deletes=True)
+    data_hub_documents   = relationship("MyTrialsDataHub", back_populates="organization", passive_deletes=True)
 
     @classmethod
     def generate_org_uq_id(cls):
