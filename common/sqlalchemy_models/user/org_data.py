@@ -98,10 +98,10 @@ class OrgDataAnswerRegistry(Base):
     question_id       = Column(String(100), ForeignKey('users.org_data_question_registry.id', ondelete='RESTRICT'), nullable=False)
     
     # Source information
-    value_public      = Column(JSONB, default={})  # Store raw JSON from public sources
-    value_google      = Column(JSONB, default={})  # Store raw JSON from Google
-    value_ai          = Column(JSONB, default={})  # Store raw JSON from AI
-    value_override    = Column(JSONB, default={})  # Override values for any source
+    value_public      = Column(JSONB, nullable=False, default={})  # Store raw JSON from public sources
+    value_google      = Column(JSONB, nullable=False, default={})  # Store raw JSON from Google
+    value_ai          = Column(JSONB, nullable=False, default={})  # Store raw JSON from AI
+    value_override    = Column(JSONB, nullable=False, default={})  # Override values for any source
 
     source_id_public  = Column(String(255))
     source_id_google  = Column(String(255)) 
@@ -136,7 +136,7 @@ class OrgDataPublicSource(Base):
     field_name        = Column(String(256), nullable=False)
     field_label       = Column(String(512), nullable=False)  # e.g., 'Tax ID', 'Business Registration Number'
     field_data_type   = Column(Enum(QuestionDataType, values_callable=lambda x: [e.value for e in x], schema='users'), nullable=False, default=QuestionDataType.STRING)
-    field_value       = Column(JSONB)
+    field_value       = Column(JSONB,default={},nullable=False)
     
     # Source information
     category          = Column(String(100))

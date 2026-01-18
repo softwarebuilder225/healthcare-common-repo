@@ -2,6 +2,7 @@ from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey,
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.sql import text
 from pgvector.sqlalchemy import Vector
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -47,9 +48,9 @@ class MyTrialsDataHub(Base):
     file_size_bytes         = Column(BigInteger)
     category                = Column(String(255))  # Category for organization (e.g., 'Regulatory Guidelines', 'Reference Protocols', 'Templates')
     source                  = Column(String(255))  # Source of the document (e.g., 'FDA', 'EMA', 'Internal', 'Vendor')
-    tags                    = Column(ARRAY(String), server_default='{}')  # Tags for categorization and filtering
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))  # Tags for categorization and filtering
     notes                   = Column(Text)  # Additional notes or comments
-    additional_metadata     = Column(postgresql.JSONB, server_default='{}')
+    additional_metadata     = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationships
     embeddings              = relationship("MyTrialsDataHubEmbedding", back_populates="data_hub_content", cascade="all, delete-orphan", passive_deletes=True)

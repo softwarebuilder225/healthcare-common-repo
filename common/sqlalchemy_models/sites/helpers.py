@@ -35,7 +35,7 @@ class SiteSponsors(Base):
     site_id         = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
     sponsor_name    = Column(String(255), nullable=False)
     normalized_name = Column(String(255), nullable=False)
-    trial_count     = Column(Integer)  # How many trials at this site with this sponsor
+    trial_count     = Column(Integer, nullable=False)  # How many trials at this site with this sponsor
     
     # Relationship
     site = relationship("KitsaSite", back_populates="site_sponsors", passive_deletes=True)

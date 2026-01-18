@@ -5,6 +5,7 @@ Pydantic Models for Clinical Trial Protocol Sections
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, UniqueConstraint, Enum, Table, func, Float
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects    import postgresql
+from sqlalchemy.sql import text
 
 from sqlalchemy.orm import relationship, backref
 
@@ -28,7 +29,7 @@ class SectionList(Base):
     title           = Column(String(255), nullable=False)
 
     status          = Column(Enum(SectionStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, default=SectionStatus.NOT_STARTED)
-    tags            = Column(ARRAY(String), server_default='{}')
+    tags            = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     notes           = Column(Text)
     
     # Relationships
@@ -75,7 +76,7 @@ class SectionAgentSettings(Base):
     temperature                 = Column(Float)    # Sampling temperature (0.0-2.0)
     
     # Instance state
-    instance_config             = Column(postgresql.JSONB, server_default='{}')  # Instance-specific configuration
+    instance_config             = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))  # Instance-specific configuration
     
     # Relationships
     agent_master                = relationship("AgentMaster", back_populates="agent_section_settings", passive_deletes=True)
@@ -96,7 +97,7 @@ class SectionInfo(Base):
 
     info_type               = Column(String(50), nullable=False)  # e.g., "background", "rationale", "documentation"
     info_content            = Column(Text)
-    info_metadata           = Column(postgresql.JSONB, server_default='{}')
+    info_metadata           = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     # Relationships
     deliverable = relationship("MyTrialsDeliverables", back_populates="section_infos", passive_deletes=True)

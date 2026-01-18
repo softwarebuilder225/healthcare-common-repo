@@ -2,6 +2,7 @@ from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey,
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.sql import text
 from pgvector.sqlalchemy import Vector
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -41,7 +42,7 @@ class KnowledgeBaseResearchAgent(Base):
     
     # Metadata
     title                   = Column(String(512))
-    additional_metadata     = Column(postgresql.JSONB, server_default='{}')  # Additional metadata (author, date, etc.)
+    additional_metadata     = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))  # Additional metadata (author, date, etc.)
     
     # Relationships
     embeddings              = relationship("KnowledgeBaseResearchAgentEmbedding", back_populates="research_content", cascade="all, delete-orphan", passive_deletes=True)
@@ -102,7 +103,7 @@ class KnowledgeBase(Base):
     
     # Protocol-specific metadata
     is_active                   = Column(Boolean, default=True, nullable=False)
-    tags                        = Column(ARRAY(String), nullable=False, server_default='{}')
+    tags                        = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
     notes                       = Column(Text)  # User notes about this KB entry
     
     # Relationships

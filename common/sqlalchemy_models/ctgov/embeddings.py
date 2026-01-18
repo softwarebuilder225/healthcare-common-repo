@@ -1,6 +1,7 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, func, UUID as SQLAlchemyUUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects import postgresql
+from sqlalchemy.sql import text
 from pgvector.sqlalchemy import Vector
 
 from common.sqlalchemy_models.base_class import Base
@@ -37,7 +38,7 @@ class CtgovContent(Base):
     # Metadata
     title                   = Column(String(512))  # Brief title from CTGov
     trial_title             = Column(String(1024))  # Official/full trial title from CTGov
-    additional_metadata     = Column(postgresql.JSONB, server_default='{}')  # Phase, conditions, interventions, etc.
+    additional_metadata     = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))  # Phase, conditions, interventions, etc.
     
     # Relationships
     embeddings              = relationship("CtgovContentEmbedding", back_populates="ctgov_content", cascade="all, delete-orphan", passive_deletes=True)

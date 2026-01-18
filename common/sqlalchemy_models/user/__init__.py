@@ -18,6 +18,7 @@ from .org_data import (
 from .profile import UserProfile, UserContact
 from .query import QueryFeedback
 from .auth_tokens import BlacklistedToken, TokenSession, SecurityEvent
+from .saved_sites import UserSavedSite
 
 __all__ = [
     'User', 'Account', 'VerificationToken', 'OAuthState', 'PasswordResetToken',
@@ -26,5 +27,6 @@ __all__ = [
     'OrgDataQuestionGroups', 'OrgDataQuestionRegistry', 'OrgDataAnswerRegistry', 'OrgDataPublicSource',
     'UserProfile', 'UserContact',
     'QueryFeedback',
-    'BlacklistedToken', 'TokenSession', 'SecurityEvent'
+    'BlacklistedToken', 'TokenSession', 'SecurityEvent',
+    'UserSavedSite'
 ]

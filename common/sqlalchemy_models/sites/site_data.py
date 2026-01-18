@@ -1,4 +1,5 @@
 from sqlalchemy import ( Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum, Float)
+from sqlalchemy.sql import text
 
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
@@ -95,11 +96,11 @@ class SiteDataAnswerRegistry(Base):
     question_id       = Column(String(100), ForeignKey('sites.site_data_question_registry.id', ondelete='RESTRICT'), nullable=False)
     
     # Source information
-    value_ctgov       = Column(JSONB, default={})  # Store raw JSON from CT.gov
-    value_google      = Column(JSONB, default={})  # Store raw JSON from Google
-    value_public      = Column(JSONB, default={})  # Store raw JSON from public
-    value_ai          = Column(JSONB, default={})  # Store raw JSON from CT.gov
-    value_override    = Column(JSONB, default={})  # Override values for any source
+    value_ctgov       = Column(JSONB, nullable=False, default={})  # Store raw JSON from CT.gov
+    value_google      = Column(JSONB, nullable=False, default={})  # Store raw JSON from Google
+    value_public      = Column(JSONB, nullable=False, default={})  # Store raw JSON from public
+    value_ai          = Column(JSONB, nullable=False, default={})  # Store raw JSON from CT.gov
+    value_override    = Column(JSONB, nullable=False, default={})  # Override values for any source
 
     source_id_ctgov   = Column(String(255))  
     source_id_google  = Column(String(255)) 
@@ -137,7 +138,7 @@ class SiteDataCtGovTrials(Base):
     recruitment_status  = Column(Enum(RecruitmentStatus, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=True)
     is_visible          = Column(Boolean, nullable=False, default=True)
 
-    tags                = Column(ARRAY(String), server_default='{}')
+    tags                = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
     notes               = Column(Text)
     # Relationships
     site              = relationship("KitsaSite", back_populates="ctgov_data")    
@@ -164,7 +165,7 @@ class SiteDataGoogleMaps(Base):
     field_name        = Column(String(256), nullable=False)
     field_label       = Column(String(512), nullable=False)  # e.g., 'Google Place ID', 'Formatted Address'
     field_data_type   = Column(Enum(QuestionDataType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False, default=QuestionDataType.STRING)
-    field_value       = Column(JSONB)
+    field_value       = Column(JSONB, nullable=False)
     
     # Source information
     category          = Column(String(100))
@@ -199,7 +200,7 @@ class SiteDataPublicSource(Base):
     field_name        = Column(String(256), nullable=False)
     field_label       = Column(String(512), nullable=False)  # e.g., 'Google Place ID', 'Formatted Address'
     field_data_type   = Column(Enum(QuestionDataType, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False, default=QuestionDataType.STRING)
-    field_value       = Column(JSONB)
+    field_value       = Column(JSONB, nullable=False)
     
     # Source information
     category          = Column(String(100))

@@ -1,7 +1,7 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Date, Table, Enum, Numeric
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, text
 from datetime import datetime, timezone
 import uuid
 import enum
@@ -105,7 +105,7 @@ class OrganizationMember(Base):
     # Role and permissions
     role            = Column(Enum(OrganizationRoleType, values_callable=lambda x: [e.value for e in x], schema='users'), nullable=False, default="member")
     permissions     = Column(JSONB, default={})
-    is_active       = Column(Boolean, default=False)
+    is_active       = Column(Boolean, default=False, nullable=False)
     
     
     # Relationships - use string references instead of imported classes
@@ -126,8 +126,8 @@ class OrganizationContact(Base):
     website_url             = Column(String(512))
     phone                   = Column(String(50))
     email                   = Column(String(255))
-    primary_contact_info    = Column(JSONB, server_default='{}')
-    secondary_contact_info  = Column(JSONB, server_default='{}')
+    primary_contact_info    = Column(JSONB, server_default=text("'{}'::jsonb"))
+    secondary_contact_info  = Column(JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationship
     organization = relationship("Organization", back_populates="contact", passive_deletes=True)
@@ -158,7 +158,7 @@ class OrganizationMedia(Base):
     is_primary          = Column(Boolean, default=False)
     is_active           = Column(Boolean, default=True)
     source_reference    = Column(String(255))
-    file_metadata       = Column(JSONB, server_default='{}')
+    file_metadata       = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)
     
     # Relationship
     organization = relationship("Organization", back_populates="media", passive_deletes=True)
@@ -189,19 +189,19 @@ class OrganizationTeamMember(Base):
     job_title               = Column(String(255))
     is_active               = Column(Boolean, default=True)
     
-    credentials             = Column(ARRAY(String), server_default='{}')  # MD, PhD, RN, etc.
-    qualifications          = Column(JSONB, server_default='{}')  # Flexible field for additional qualifications
-    social_profiles         = Column(JSONB, server_default='{}')  # LinkedIn, ResearchGate, etc.
+    credentials             = Column(ARRAY(String), server_default=text("'{}'::character varying[]"), nullable=False)  # MD, PhD, RN, etc.
+    qualifications          = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)  # Flexible field for additional qualifications
+    social_profiles         = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)  # LinkedIn, ResearchGate, etc.
 
     # CV and Documents
     cv_url                  = Column(String(512))  # URL to CV document
     cv_filename             = Column(String(255))  # Original filename
-    cv_info                 = Column(ARRAY(String), server_default='{}')  
+    cv_info                 = Column(ARRAY(String), server_default=text("'{}'::character varying[]"), nullable=False)  
     
     # Additional metadata
-    tags                    = Column(ARRAY(String), server_default='{}')  # Tags for skills, expertise, etc.    
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"), nullable=False)  # Tags for skills, expertise, etc.    
     notes                   = Column(Text)  # Internal notes
-    external_references     = Column(JSONB, server_default='{}')  # Links to external profiles (LinkedIn, etc.)
+    external_references     = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)  # Links to external profiles (LinkedIn, etc.)
     
     # Relationship
     organization = relationship("Organization", back_populates="team_members", passive_deletes=True)

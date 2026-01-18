@@ -1,7 +1,7 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, text
 from datetime import datetime, timezone
 
 from common.sqlalchemy_models.base_class import Base
@@ -23,8 +23,8 @@ class AppList(Base):
     app_uq_name_id      = Column(String(100), nullable=False)
     name                = Column(String(255), nullable=False)
     description         = Column(Text)
-    category            = Column(ARRAY(String), nullable=False, server_default='{}')
-    type                = Column(ARRAY(String), nullable=False, server_default='{}')
+    category            = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
+    type                = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
     vendor              = Column(String(255))
     vendor_website      = Column(String(512))
     documentation_url   = Column(String(512))
@@ -34,9 +34,9 @@ class AppList(Base):
     is_featured         = Column(Boolean, default=False)
     is_active           = Column(Boolean, default=True)
     is_verified         = Column(Boolean, default=False)
-    pricing_model       = Column(JSONB, server_default='{}')
-    app_info            = Column(JSONB, server_default='{}')
-    app_config          = Column(JSONB, server_default='{}')  # Technical requirements, APIs, etc.
+    pricing_model       = Column(JSONB, server_default=text("'{}'::jsonb"))
+    app_info            = Column(JSONB, server_default=text("'{}'::jsonb"))
+    app_config          = Column(JSONB, server_default=text("'{}'::jsonb"))  # Technical requirements, APIs, etc.
     
     # Relationships
     org_app_access      = relationship("OrgAppAccess", back_populates="app", cascade="all, delete-orphan", passive_deletes=True)
@@ -65,10 +65,10 @@ class OrgAppAccess(Base):
     access_level        = Column(String(50), default='basic')
     subscription_start  = Column(DateTime(timezone=True))
     subscription_end    = Column(DateTime(timezone=True))
-    tags                = Column(ARRAY(String), server_default='{}')
+    tags                = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     notes               = Column(Text)
-    additional_config   = Column(JSONB, server_default='{}')
-    usage_metrics       = Column(JSONB, server_default='{}')  # Track usage patterns, API calls, etc.
+    additional_config   = Column(JSONB, server_default=text("'{}'::jsonb"))
+    usage_metrics       = Column(JSONB, server_default=text("'{}'::jsonb"))  # Track usage patterns, API calls, etc.
     
     # Relationships
     app                 = relationship("AppList", back_populates="org_app_access", passive_deletes=True)
