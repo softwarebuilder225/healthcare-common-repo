@@ -1,4 +1,5 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Float, Table, func, UUID as SQLAlchemyUUID
+from sqlalchemy.sql import text
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 import uuid
@@ -22,7 +23,7 @@ class MySiteSelection(Base):
     version_name                = Column(String(100), nullable=False)
     status                      = Column(Enum(SiteSelectionStatus, values_callable=lambda x: [e.value for e in x], schema='site_selection'), nullable=False, default="in_progress")
 
-    tags                        = Column(ARRAY(String), server_default='{}')
+    tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     notes                       = Column(Text)
 
     # Relationships
@@ -67,19 +68,19 @@ class MySiteTeamMember(Base):
     job_title               = Column(String(255))
     is_active               = Column(Boolean, default=True)
     
-    credentials             = Column(ARRAY(String), server_default='{}')  # MD, PhD, RN, etc.
-    qualifications          = Column(JSONB, server_default='{}')  # Flexible field for additional qualifications
-    social_profiles        = Column(JSONB, server_default='{}')  # LinkedIn, ResearchGate, etc.
+    credentials             = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))  # MD, PhD, RN, etc.
+    qualifications          = Column(JSONB, server_default=text("'{}'::jsonb"))  # Flexible field for additional qualifications
+    social_profiles        = Column(JSONB, server_default=text("'{}'::jsonb"))  # LinkedIn, ResearchGate, etc.
 
     # CV and Documents
     cv_url                  = Column(String(512))  # URL to CV document
     cv_filename             = Column(String(255))  # Original filename
-    cv_info                 = Column(ARRAY(String), server_default='{}')  
+    cv_info                 = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))  
     
     # Additional metadata
-    tags                    = Column(ARRAY(String), server_default='{}')  # Tags for skills, expertise, etc.    
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))  # Tags for skills, expertise, etc.    
     notes                   = Column(Text)  # Internal notes
-    external_references     = Column(JSONB, server_default='{}')  # Links to external profiles (LinkedIn, etc.)
+    external_references     = Column(JSONB, server_default=text("'{}'::jsonb"))  # Links to external profiles (LinkedIn, etc.)
     
     
     # Relationship
@@ -158,7 +159,7 @@ class MySiteSelectionSites(Base):
     site_id                     = Column(BigInteger, ForeignKey('sites.sites.id', ondelete="CASCADE"), nullable=False)
 
     status                      = Column(Enum(SiteStatus, values_callable=lambda x: [e.value for e in x], schema='site_selection'), nullable=False, default=SiteStatus.SHORTLISTED)
-    tags                        = Column(ARRAY(String), server_default='{}')
+    tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     notes                       = Column(Text)
 
     # Relationships
@@ -203,7 +204,7 @@ class SiteSelectionActivity(Base):
     # Priority and tags
     priority                    = Column(Enum(PriorityType, values_callable=lambda x: [e.value for e in x], schema='site_selection'), default=PriorityType.MEDIUM)
 
-    tags                        = Column(ARRAY(String), server_default='{}')
+    tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     notes                       = Column(Text)
 
     # Relationships
@@ -221,7 +222,7 @@ class SiteSelectionActivityDocument(Base):
     activity_id             = Column(BigInteger, ForeignKey('site_selection.site_selection_activities.id', ondelete="CASCADE"), nullable=False)
     
     # Document information
-    document_type           = Column(String(255), nullable=True)
+    document_type           = Column(String(255), nullable=False)
     file_name               = Column(String(255), nullable=False)
     file_path               = Column(String(512), nullable=False)  # S3 path or similar
     file_size               = Column(BigInteger)

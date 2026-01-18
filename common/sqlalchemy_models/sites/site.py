@@ -1,4 +1,5 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum, Float
+from sqlalchemy.sql import text
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from sqlalchemy.sql import func
@@ -41,7 +42,7 @@ class KitsaSite(Base):
     profile_photo_medium_url        = Column(String(512))
     qr_code_url                     = Column(String(512))
 
-    site_tags                       = Column(ARRAY(String), nullable=False, server_default='{}')
+    site_tags                       = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
 
     # CORRECTED RELATIONSHIPS with proper cascade configuration
     contact                 = relationship("KitsaSiteContact", back_populates="site", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
@@ -97,8 +98,8 @@ class KitsaSiteContact(Base):
     website_url             = Column(String(512))
     phone                   = Column(String(50))
     email                   = Column(String(255))
-    primary_contact_info    = Column(JSONB, server_default='{}')
-    secondary_contact_info  = Column(JSONB, server_default='{}')
+    primary_contact_info    = Column(JSONB, server_default=text("'{}'::jsonb"))
+    secondary_contact_info  = Column(JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationship
     site = relationship("KitsaSite", back_populates="contact", passive_deletes=True)
@@ -172,7 +173,7 @@ class SiteMedia(Base):
     is_primary          = Column(Boolean, default=False)
     is_active           = Column(Boolean, default=True)
     source_reference    = Column(String(255))
-    file_metadata       = Column(JSONB, server_default='{}')
+    file_metadata       = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     
     # Relationship
     site                = relationship("KitsaSite", back_populates="media")
@@ -191,7 +192,7 @@ class OrganizationSiteAssociation(Base):
     org_id      = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=False)
     site_id     = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
 
-    tags        = Column(ARRAY(String), server_default='{}')
+    tags        = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
     notes       = Column(Text, nullable=True)
 
     
@@ -225,19 +226,19 @@ class SiteTeamMember(Base):
     job_title               = Column(String(255))
     is_active               = Column(Boolean, default=True)
     
-    credentials             = Column(ARRAY(String), server_default='{}')  # MD, PhD, RN, etc.
-    qualifications          = Column(JSONB, server_default='{}')  # Flexible field for additional qualifications
-    social_profiles        = Column(JSONB, server_default='{}')  # LinkedIn, ResearchGate, etc.
+    credentials             = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))  # MD, PhD, RN, etc.
+    qualifications          = Column(JSONB, server_default=text("'{}'::jsonb"))  # Flexible field for additional qualifications
+    social_profiles        = Column(JSONB, server_default=text("'{}'::jsonb"))  # LinkedIn, ResearchGate, etc.
 
     # CV and Documents
     cv_url                  = Column(String(512))  # URL to CV document
     cv_filename             = Column(String(255))  # Original filename
-    cv_info                 = Column(ARRAY(String), server_default='{}')  
+    cv_info                 = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))  
     
     # Additional metadata
-    tags                    = Column(ARRAY(String), server_default='{}')  # Tags for skills, expertise, etc.    
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))  # Tags for skills, expertise, etc.    
     notes                   = Column(Text)  # Internal notes
-    external_references     = Column(JSONB, server_default='{}')  # Links to external profiles (LinkedIn, etc.)
+    external_references     = Column(JSONB, server_default=text("'{}'::jsonb"))  # Links to external profiles (LinkedIn, etc.)
     
     
     # Relationship

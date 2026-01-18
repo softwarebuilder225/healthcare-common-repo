@@ -1,4 +1,5 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum, func
+from sqlalchemy.sql import text
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.dialects.postgresql import ARRAY
 from datetime import datetime, timezone
@@ -33,7 +34,7 @@ class ClaimSiteRequest(Base):
     comment             = Column(String(500), nullable=True)
 
     status              = Column(Enum(RequestSiteStatus, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False, default=RequestSiteStatus.NEW_REQUEST)
-    tags                = Column(ARRAY(String), nullable=False, server_default='{}')
+    tags                = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
     notes               = Column(Text)
 
 
@@ -69,7 +70,7 @@ class RegisterSiteRequest(Base):
     comment             = Column(String(500), nullable=True)
 
     status              = Column(Enum(RequestSiteStatus, values_callable=lambda x: [e.value for e in x], schema='sites'), nullable=False, default=RequestSiteStatus.NEW_REQUEST)
-    tags                = Column(ARRAY(String), nullable=False, server_default='{}')
+    tags                = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
     notes               = Column(String(255))
 
     approved_by         = Column(BigInteger, ForeignKey('users.users.id', ondelete='SET NULL'), nullable=True)

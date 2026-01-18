@@ -5,7 +5,7 @@ from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey,
 from sqlalchemy.dialects    import postgresql
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, text
 import enum
 
 from common.sqlalchemy_models.base_class        import Base
@@ -36,7 +36,7 @@ class AgentMaster(Base):
     
     # Agent metadata
     is_active                   = Column(Boolean, default=True)    
-    agent_config                = Column(postgresql.JSONB, server_default='{}')
+    agent_config                = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationships
     agent_section_settings      = relationship("SectionAgentSettings", back_populates="agent_master", cascade="all, delete-orphan", passive_deletes=True)
@@ -59,9 +59,9 @@ class AgentState(Base):
     conversation_id             = Column(BigInteger, ForeignKey("my_trials.conversations.id", ondelete="CASCADE"), nullable=True)
     
     # State tracking
-    gathered_information        = Column(postgresql.JSONB, server_default='{}')
+    gathered_information        = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     completeness_score          = Column(Integer)  # 0-100
-    missing_elements            = Column(postgresql.JSONB, server_default='{}')
+    missing_elements            = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     conversation_summary        = Column(Text)
     ready_for_finalization      = Column(Boolean, default=False)
     
@@ -100,7 +100,7 @@ class AgentModelList(Base):
     
     # Model metadata
     is_active                   = Column(Boolean, default=True)    
-    config                      = Column(postgresql.JSONB, server_default='{}')
+    config                      = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationships
     agent_masters_default       = relationship("AgentMaster", back_populates="default_model", foreign_keys="AgentMaster.default_model_id")

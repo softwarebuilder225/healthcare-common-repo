@@ -1,4 +1,5 @@
 from sqlalchemy                             import Column, String,ForeignKey, Boolean, Integer, Text, UniqueConstraint, Float, ARRAY, DateTime, func, BigInteger
+from sqlalchemy.sql                         import text
 from sqlalchemy.dialects                    import postgresql
 from sqlalchemy.orm                         import relationship
 from common.sqlalchemy_models.base_class    import Base
@@ -24,10 +25,10 @@ class SmartMatch(Base):
     run_smart_match_llm_in              = Column(Boolean)
     run_smart_match_llm_post            = Column(Boolean)    
 
-    status_smart_match_basic            = Column(postgresql.JSONB, server_default='{}')
-    status_smart_match_interim          = Column(postgresql.JSONB, server_default='{}')
-    status_relevant_info                = Column(postgresql.JSONB, server_default='{}')
-    status_smart_match_final            = Column(postgresql.JSONB, server_default='{}')
+    status_smart_match_basic            = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
+    status_smart_match_interim          = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
+    status_relevant_info                = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
+    status_smart_match_final            = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     smart_match_basic_exclusion_met     = Column(Boolean)
     smart_match_interim_exclusion_met   = Column(Boolean)
@@ -57,7 +58,7 @@ class SmartMatchDetails(Base):
 
     match                       = Column(String(50))
     match_reference             = Column(String(500))
-    match_detail                = Column(ARRAY(String), server_default='{}')
+    match_detail                = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
 
     exclusion_met               = Column(Boolean)
     verified                    = Column(String(50))
@@ -166,7 +167,7 @@ class LlmResults(Base):
 
     rationale                   = Column(Text)
     is_met                      = Column(String(50))
-    details                     = Column(postgresql.JSONB, server_default='{}')
+    details                     = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationships
     pre_screening               = relationship("MyPreScreening", back_populates="llm_results", passive_deletes=True)
@@ -186,11 +187,11 @@ class SmartMatchInterimLocalCode(Base):
     criteria_type               = Column(String(50), nullable=False)
     criteria_heading            = Column(String(500))
     criteria_text               = Column(Text)
-    criteria_code               = Column(postgresql.JSONB, server_default='{}')
+    criteria_code               = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
-    tags                        = Column(ARRAY(String), server_default='{}')
+    tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     notes                       = Column(Text)
-    additional_info             = Column(postgresql.JSONB, server_default='{}')
+    additional_info             = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     # Relationships
     pre_screening               = relationship("MyPreScreening", back_populates="interim_local_code", passive_deletes=True)
@@ -209,11 +210,11 @@ class SmartMatchInterimGlobalCode(Base):
     criteria_type               = Column(String(50), nullable=False)
     criteria_heading            = Column(String(500))
     criteria_text               = Column(Text)
-    criteria_code               = Column(postgresql.JSONB, server_default='{}')
+    criteria_code               = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
-    tags                        = Column(ARRAY(String), server_default='{}')
+    tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     notes                       = Column(Text)
-    additional_info             = Column(postgresql.JSONB, server_default='{}')
+    additional_info             = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     # Relationships
     pre_screening               = relationship("MyPreScreening", back_populates="interim_global_code", passive_deletes=True)
@@ -229,7 +230,7 @@ class SmartMatchTrialVolunteerDetails(Base):
     volunteer_id                    = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     notes                           = Column(Text)
-    tags                            = Column(ARRAY(String), server_default='{}')
+    tags                            = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
 
     current_stage_id                = Column(String(100))
     current_stage_status_id         = Column(String(100))

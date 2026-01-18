@@ -1,6 +1,7 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Numeric, Enum
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.sql import text
 from datetime import datetime, timezone
 import enum
 
@@ -61,7 +62,7 @@ class SiteCurationMaster(Base):
                         default=CurationStatus.CREATED)
     
     # Curation metadata
-    tags       = Column(ARRAY(String), nullable=False, server_default='{}')
+    tags       = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
     notes      = Column(String       , nullable=True)
     
     # Relationships

@@ -1,5 +1,6 @@
 import uuid
 from sqlalchemy                             import Column, String,ForeignKey, Boolean, Integer, Numeric, Text, UniqueConstraint, Float, ARRAY, JSON, DateTime, func, BigInteger, Enum,Date
+from sqlalchemy.sql                         import text
 from sqlalchemy.dialects                    import postgresql
 from sqlalchemy.orm import relationship
 from common.sqlalchemy_models.base_class import Base
@@ -31,7 +32,7 @@ class MyPreScreening(Base):
     trial_id_ie_source          = Column(Integer, ForeignKey("smart_match.kitsa_ie_source.id", ondelete="CASCADE"), nullable=False)
     protocol_version_name       = Column(String(100), nullable=False)
     status                      = Column(Enum(PreScreeningStatus, values_callable=lambda x: [e.value for e in x], schema='smart_match'), nullable=False, default="draft")
-    tags                        = Column(ARRAY(String), server_default='{}')
+    tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     notes                       = Column(Text) 
 
     # Relationships
@@ -72,7 +73,7 @@ class PreScreeningTrialInfo(Base):
     trial_title             = Column(String(512))
     conditions              = Column(ARRAY(String))
     trial_info              = Column(Text)  # Age range, gender, etc.
-    sponsors                = Column(ARRAY(String(100)), server_default='{}')  # List of sponsors
+    sponsors                = Column(ARRAY(String(100)), server_default=text("'{}'::character varying[]"))  # List of sponsors
 
     # Relationships
     pre_screening           = relationship("MyPreScreening", back_populates="trial_info", passive_deletes=True)

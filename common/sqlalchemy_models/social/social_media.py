@@ -9,7 +9,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, text
 from datetime import datetime, timezone
 
 from common.sqlalchemy_models.base_class import Base
@@ -46,8 +46,8 @@ class Post(Base):
     visibility = Column(Enum(VisibilityType, values_callable=lambda x: [e.value for e in x], schema='social'), nullable=False, default=VisibilityType.PUBLIC)
     
     # Tags and additional data
-    tags = Column(ARRAY(String), server_default='{}')
-    post_metadata = Column(JSONB, server_default='{}')  # Flexible storage for post-specific data
+    tags = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    post_metadata = Column(JSONB, server_default=text("'{}'::jsonb"))  # Flexible storage for post-specific data
     
     # Engagement metrics (denormalized for performance)
     like_count = Column(Integer, default=0, nullable=False)
@@ -223,7 +223,7 @@ class Comment(Base):
     deleted_at = Column(DateTime(timezone=True), nullable=True)
     
     # Optional additional data (e.g., mentions, attachments)
-    comment_metadata = Column(JSONB, server_default='{}')
+    comment_metadata = Column(JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationships
     post = relationship("Post", back_populates="comments", passive_deletes=True)

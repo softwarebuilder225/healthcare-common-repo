@@ -29,12 +29,12 @@ class SiteStatistics(Base):
 
     # Sponsor statistics    
     unique_sponsors_count       = Column(Integer, default=0)
-    all_sponsors                = Column(ARRAY(String), server_default='{}')
+    all_sponsors                = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     top_sponsors_manual         = Column(postgresql.JSONB, server_default='{}')  # List of {sponsor_id, sponsor_name, trial_count}
 
     # Condition statistics  
     unique_conditions_count     = Column(Integer, default=0)
-    all_conditions              = Column(ARRAY(String), server_default='{}')
+    all_conditions              = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     top_conditions_manual       = Column(postgresql.JSONB, server_default='{}')  # List of {condition_name, trial_count}
 
     # Performance metrics   
