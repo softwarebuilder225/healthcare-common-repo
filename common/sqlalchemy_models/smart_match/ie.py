@@ -1,4 +1,5 @@
 from sqlalchemy             import Column, ForeignKey, String, Index, Boolean, Integer, Numeric, Text, UniqueConstraint, ARRAY, JSON, DateTime, func, Float, BigInteger
+from sqlalchemy.sql         import text
 from sqlalchemy.dialects    import postgresql
 from common.sqlalchemy_models.base_class import Base
 from sqlalchemy.orm import relationship
@@ -20,7 +21,7 @@ class IESource(Base):
     query_dnf_yn                = Column(Boolean)
     criteria_final_yn           = Column(Boolean)
     interim_yn                  = Column(Boolean)
-    status                      = Column(postgresql.JSONB, server_default='{}')
+    status                      = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     criteria                    = Column(Text)
     gender                      = Column(String(20))
@@ -35,7 +36,7 @@ class IESource(Base):
     older_adult                 = Column(String(20))
 
     notes                       = Column(Text)
-    tags                        = Column(ARRAY(String), server_default='{}')
+    tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
 
     # Relationships
     pre_screenings              = relationship("MyPreScreening", back_populates="ie_source", cascade="all, delete-orphan", passive_deletes=True)
@@ -58,8 +59,8 @@ class KitsaIESplit(Base):
     criteria_weight             = Column(Float)
     query_mapping_relation      = Column(String(100))
     query_mapping_description   = Column(Text)
-    criteria_info               = Column(postgresql.JSONB, server_default='{}')
-    criteria_run_mechanism      = Column(postgresql.JSONB, server_default='{}')
+    criteria_info               = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
+    criteria_run_mechanism      = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     # Relationships
     ie_source                   = relationship("IESource", back_populates="ie_splits", passive_deletes=True)
@@ -94,8 +95,8 @@ class QueryRegistry(Base):
     query_heading                   = Column(String(500))
     query_text                      = Column(Text)
     query_text_hash                 = Column(String(255))
-    query_info                      = Column(postgresql.JSONB, server_default='{}')
-    query_run_mechanism             = Column(postgresql.JSONB, server_default='{}')
+    query_info                      = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
+    query_run_mechanism             = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
 
 class IEInterimGlobalCode(Base):
@@ -107,12 +108,12 @@ class IEInterimGlobalCode(Base):
     ie_source_id                = Column(BigInteger, ForeignKey('smart_match.kitsa_ie_source.id', ondelete="CASCADE"), nullable=False)
 
     query_title                 = Column(String(500))
-    query                       = Column(postgresql.JSONB, server_default='{}')
+    query                       = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     query_display               = Column(Text)
 
     notes                       = Column(Text)
-    tags                        = Column(ARRAY(String), server_default='{}')
-    additional_info             = Column(postgresql.JSONB, server_default='{}')
+    tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    additional_info             = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     # Relationships
     ie_source                   = relationship("IESource", back_populates="ie_interim_global_codes", passive_deletes=True)
@@ -128,12 +129,12 @@ class IEInterimLocalCode(Base):
     trial_id                    = Column(BigInteger, ForeignKey('smart_match.my_pre_screening.id', ondelete="CASCADE"), nullable=False)
 
     query_title                 = Column(String(500))
-    query                       = Column(postgresql.JSONB, server_default='{}')
+    query                       = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     query_display               = Column(Text)
 
     notes                       = Column(Text)
-    tags                        = Column(ARRAY(String), server_default='{}')
-    additional_info             = Column(postgresql.JSONB, server_default='{}')
+    tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    additional_info             = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     # Relationships
     pre_screening               = relationship("MyPreScreening", back_populates="ie_interim_local_codes", passive_deletes=True)

@@ -1,6 +1,7 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Table, ARRAY
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.sql import text
 from datetime import datetime, timezone
 import uuid
 
@@ -24,7 +25,7 @@ class UserSavedSite(Base):
     user_id     = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False)
     site_id     = Column(BigInteger, ForeignKey("sites.sites.id", ondelete="CASCADE"), nullable=False)
 
-    tags        = Column(ARRAY(String), server_default='{}')
+    tags        = Column(ARRAY(String), server_default=text("'{}'::text[]"), nullable=True)
     notes       = Column(Text, nullable=True)
     
     # Relationships

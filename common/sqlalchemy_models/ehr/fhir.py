@@ -1,5 +1,6 @@
 from sqlalchemy import BigInteger, Boolean, Column, ForeignKey, Integer, String, Text, Date, DateTime, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.sql import text
 from sqlalchemy.orm import relationship
 
 from common.sqlalchemy_models.base_class import Base
@@ -368,9 +369,9 @@ class KitsaFhirPatientNotes(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
+    org_id                      = Column(Integer, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=True)
     ehr                         = Column(String, nullable=False)
-    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=False)
+    fhir_patient_id = Column(Integer, ForeignKey('fhir.fhir_patient.id', ondelete="CASCADE"), nullable=True)
     internal_id                 = Column(Integer, nullable=False)
     source_id                   = Column(String)
 
@@ -405,7 +406,7 @@ class KitsaFhirPatientProcedure(Base):
     subject_reference       = Column(String)
     subject_display         = Column(String)
     performed_date_time     = Column(DateTime(timezone=True))
-    based_on                = Column(JSONB, server_default='{}')
+    based_on                = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)
 
     other_info              = Column(JSONB)
 

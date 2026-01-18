@@ -21,6 +21,8 @@ from .terms_and_cond import *
 from .ehr.fhir import *
 from .ehr.patschema import *
 from .ctgov.embeddings import *
+from .social import *
+from .smart_match import *
 
 # Make sure all models are properly registered
 __all__ = [

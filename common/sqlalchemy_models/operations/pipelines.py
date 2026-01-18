@@ -1,6 +1,7 @@
 import enum
 
 from sqlalchemy             import ARRAY, BigInteger, Column, String, DateTime, Integer, UniqueConstraint, ForeignKey, Enum, Boolean
+from sqlalchemy.sql         import text
 from sqlalchemy.orm         import relationship
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -65,7 +66,7 @@ class PipelineDefinition(Base):
     pipeline_name       = Column(String     , nullable=False)
     ecs_params          = Column(String     , nullable=False)
 
-    resource_config     = Column(JSONB      , nullable=False, server_default='{}')
+    resource_config     = Column(JSONB      , nullable=False, server_default=text("'{}'::jsonb"))
 
     stage_definitions   = relationship("PipelineStageDefinition", back_populates="pipeline_definition", cascade="all, delete-orphan")
     parameters          = relationship("PipelineParameter", back_populates="pipeline_definition", cascade="all, delete-orphan")
@@ -88,10 +89,10 @@ class PipelineStageDefinition(Base):
     display_order       = Column(Integer    , nullable=False, server_default='1')
     stage_description   = Column(String     , nullable=True)
 
-    stage_run_config    = Column(JSONB                  , nullable=False, server_default='{}')  # Stage-specific configuration
+    stage_run_config    = Column(JSONB                  , nullable=False, server_default=text("'{}'::jsonb"))  # Stage-specific configuration
 
-    details             = Column(JSONB      , nullable=False, server_default='{}')
-    tags                = Column(ARRAY(String), nullable=False, server_default='{}')
+    details             = Column(JSONB      , nullable=False, server_default=text("'{}'::jsonb"))
+    tags                = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
     notes               = Column(String     , nullable=True)
 
     pipeline_definition = relationship("PipelineDefinition", back_populates="stage_definitions")
@@ -120,8 +121,8 @@ class PipelineRun(Base):
     team_info       = Column(ARRAY(BigInteger)      , nullable=True)  # Array of user IDs
 
     # Trigger information
-    run_config      = Column(JSONB                  , nullable=False, server_default='{}')  # Configuration used for this run
-    run_summary     = Column(JSONB                  , nullable=False, server_default='{}')  # Overall run summary/stats
+    run_config      = Column(JSONB                  , nullable=False, server_default=text("'{}'::jsonb"))  # Configuration used for this run
+    run_summary     = Column(JSONB                  , nullable=False, server_default=text("'{}'::jsonb"))  # Overall run summary/stats
     run_count       = Column(Integer                , nullable=False, default=0)
 
     error_details   = Column(JSONB                  , nullable=True)   # High-level error information
@@ -129,7 +130,7 @@ class PipelineRun(Base):
     notify_on_failure   = Column(Boolean            , nullable=False, default=False)
     notify_on_success   = Column(Boolean            , nullable=False, default=False)
 
-    tags            = Column(ARRAY(String)          , nullable=False, server_default='{}')
+    tags            = Column(ARRAY(String)          , nullable=False, server_default=text("'{}'::character varying[]"))
     notes           = Column(String                 , nullable=True)
 
     # Relationships
@@ -157,9 +158,9 @@ class PipelineRunDetail(Base):
     started_at          = Column(DateTime(timezone=True), nullable=True)
     completed_at        = Column(DateTime(timezone=True), nullable=True)
 
-    stage_run_config    = Column(JSONB                  , nullable=False, server_default='{}')  # Stage-specific configuration
+    stage_run_config    = Column(JSONB                  , nullable=False, server_default=text("'{}'::jsonb"))  # Stage-specific configuration
 
-    details             = Column(JSONB                  , nullable=False, server_default='{}')
+    details             = Column(JSONB                  , nullable=False, server_default=text("'{}'::jsonb"))
     run_count           = Column(Integer                , nullable=False, default=0)
     notes               = Column(String                 , nullable=True)
 
@@ -180,7 +181,7 @@ class PipelineRecurringRun(Base):
     # Schedule configuration
     schedule_type       = Column(Enum(RecurringScheduleType, values_callable=lambda x: [e.value for e in x], schema='pipelines'), nullable=False)
     schedule_expression = Column(String                 , nullable=False)  # Cron expression, interval string, etc.
-    schedule_config     = Column(JSONB                  , nullable=False, server_default='{}')  # Additional schedule details
+    schedule_config     = Column(JSONB                  , nullable=False, server_default=text("'{}'::jsonb"))  # Additional schedule details
 
     # Status and timing
     status              = Column(Enum(RecurringRunStatus, values_callable=lambda x: [e.value for e in x], schema='pipelines'), nullable=False, default=RecurringRunStatus.ACTIVE)
@@ -195,7 +196,7 @@ class PipelineRecurringRun(Base):
     team_info           = Column(ARRAY(BigInteger)      , nullable=True)  # Array of user IDs
 
     # Default configuration for all runs
-    default_run_config  = Column(JSONB                  , nullable=False, server_default='{}')  # Default configuration for runs
+    default_run_config  = Column(JSONB                  , nullable=False, server_default=text("'{}'::jsonb"))  # Default configuration for runs
 
     # Execution statistics
     total_runs          = Column(Integer                , nullable=False, default=0)
@@ -205,9 +206,9 @@ class PipelineRecurringRun(Base):
     # Failure handling
     max_failures        = Column(Integer                , nullable=True)  # Max consecutive failures before auto-disable
     notify_on_failure   = Column(Boolean                , nullable=False, default=True)
-    notification_config = Column(JSONB                  , nullable=False, server_default='{}')  # Email, Slack, etc.
+    notification_config = Column(JSONB                  , nullable=False, server_default=text("'{}'::jsonb"))  # Email, Slack, etc.
 
-    tags                = Column(ARRAY(String)          , nullable=False, server_default='{}')
+    tags                = Column(ARRAY(String)          , nullable=False, server_default=text("'{}'::character varying[]"))
     notes               = Column(String                 , nullable=True)
 
     scheduler_arn       = Column(String                 , nullable=True)

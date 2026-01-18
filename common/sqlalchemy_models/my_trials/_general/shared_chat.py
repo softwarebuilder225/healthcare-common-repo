@@ -1,4 +1,5 @@
 from sqlalchemy import Column, String, Boolean, Integer, Float, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, UUID as SQLAlchemyUUID
+from sqlalchemy.sql import text
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.dialects    import postgresql
 
@@ -33,7 +34,7 @@ class SharedConversation(Base):
     total_tokens                = Column(Integer, default=0)
     last_summary_message_id     = Column(BigInteger, ForeignKey("my_trials.shared_conversation_summaries.id", ondelete="SET NULL"), nullable=True)
     
-    chat_metadata               = Column(postgresql.JSONB, server_default='{}')
+    chat_metadata               = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationships
     deliverable = relationship("MyTrialsDeliverables", back_populates="shared_conversations", passive_deletes=True)
@@ -69,9 +70,9 @@ class SharedConversationMessage(Base):
     is_current                  = Column(Boolean, default=True)
 
     is_edited                   = Column(Boolean, default=False)
-    edit_history                = Column(postgresql.JSONB, server_default='{}')
+    edit_history                = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
-    additional_metadata         = Column(postgresql.JSONB, server_default='{}')
+    additional_metadata         = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     # Relationships
     conversation = relationship("SharedConversation", back_populates="messages", passive_deletes=True)
@@ -88,9 +89,9 @@ class SharedConversationSummary(Base):
     conversation_id             = Column(BigInteger, ForeignKey('my_trials.shared_conversations.id', ondelete='CASCADE'), nullable=False)
     summary_type                = Column(String(50), nullable=False) # context_window, session_end, action_items, user_preferences
     content                     = Column(Text, nullable=False)
-    key_topics                  = Column(postgresql.JSONB, server_default='{}')
-    important_facts             = Column(postgresql.JSONB, server_default='{}')
-    user_preferences            = Column(postgresql.JSONB, server_default='{}')
+    key_topics                  = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
+    important_facts             = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
+    user_preferences            = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     start_message_id            = Column(BigInteger, ForeignKey('my_trials.shared_conversation_messages.id', ondelete="SET NULL"), nullable=False)
     end_message_id              = Column(BigInteger, ForeignKey('my_trials.shared_conversation_messages.id', ondelete="SET NULL"), nullable=False)
@@ -99,7 +100,7 @@ class SharedConversationSummary(Base):
     token_count                 = Column(Integer, nullable=False)
     version                     = Column(Integer, default=1)
 
-    additional_metadata         = Column(postgresql.JSONB, server_default='{}')
+    additional_metadata         = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     # Relationships
     conversation = relationship("SharedConversation", back_populates="summaries", foreign_keys=[conversation_id], passive_deletes=True)

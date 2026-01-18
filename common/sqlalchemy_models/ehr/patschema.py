@@ -2,6 +2,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import ARRAY, BigInteger, Boolean, Column, Float, ForeignKey, Integer, String, Text, Date, DateTime, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import text
 
 from common.sqlalchemy_models.base_class import Base
 
@@ -24,7 +25,7 @@ class MyVolunteers(Base):
     ethnicity                   = Column(String)    
     birthsex                    = Column(String)
     gender                      = Column(String)
-    name                        = Column(JSONB, server_default='{}')
+    name                        = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)
     active                      = Column(Boolean)
     source_id                   = Column(String)    
     birth_date                  = Column(Date)
@@ -33,22 +34,22 @@ class MyVolunteers(Base):
     age                         = Column(Integer)
     deceased                    = Column(Boolean)
     do_not_contact              = Column(Boolean)
-    volunteer_list_names        = Column(ARRAY(String), server_default='{}')
+    volunteer_list_names        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"), nullable=False)
     volunteer_status            = Column(String)
  
     # My Volunteers specific fields
-    display_demographic_details = Column(JSONB, server_default='{}')
-    display_smart_match_status  = Column(JSONB, server_default='{}')
-    display_enrollment_status   = Column(JSONB, server_default='{}')
+    display_demographic_details = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)
+    display_smart_match_status  = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)
+    display_enrollment_status   = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)
     key_trial                   = Column(String)
     last_seen_datetime          = Column(DateTime)
     closest_facility            = Column(Float)
-    all_assigned_trials         = Column(ARRAY(String), server_default='{}')
+    all_assigned_trials         = Column(ARRAY(String), server_default=text("'{}'::character varying[]"), nullable=False)
     
-    observations                = Column(ARRAY(JSONB), server_default='{}')
+    observations                = Column(ARRAY(JSONB), server_default=text("'{}'::jsonb[]"), nullable=False)
     notes                       = Column(String)
-    tags                        = Column(ARRAY(String), server_default='{}')
-    additional_info             = Column(JSONB, server_default='{}')
+    tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"), nullable=False)
+    additional_info             = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)
 
     # Relationships
     addresses = relationship("MyVolunteersAddress", back_populates="volunteer")
@@ -82,7 +83,7 @@ class MyVolunteersAddress(Base):
     address_type                = Column(String, nullable=False)
 
     # Address fields
-    line                        = Column(ARRAY(String), server_default='{}')
+    line                        = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
     city                        = Column(String)
     district                    = Column(String)
     state                       = Column(String)
@@ -115,15 +116,15 @@ class MyVolunteersDataStore(Base):
 
     data_date                   = Column(DateTime, server_default=func.now(), onupdate=func.now())
     upload_date                 = Column(DateTime, server_default=func.now(), onupdate=func.now())
-    data_type                   = Column(ARRAY(String), server_default='{}')
+    data_type                   = Column(ARRAY(String), server_default=text("'{}'::character varying[]"), nullable=False)
     data_location               = Column(String)
     data_description            = Column(String)
     ocr_done                    = Column(Boolean)
 
     notes                       = Column(String)
-    tags                        = Column(ARRAY(String), server_default='{}')
+    tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"), nullable=False)
 
-    additional_info             = Column(JSONB, server_default='{}')
+    additional_info             = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)
 
     # Relationships
     volunteer                   = relationship("MyVolunteers", back_populates="data_stores")
@@ -145,10 +146,10 @@ class MyVolunteersActivity(Base):
     nct_id                      = Column(String, nullable=False)
     activity_id                 = Column(BigInteger, nullable=False)
     activity_type               = Column(String, nullable=False)
-    activity_detail             = Column(JSONB, server_default='{}')
+    activity_detail             = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
 
     notes                       = Column(String)
-    tags                        = Column(ARRAY(String), server_default='{}')
+    tags                        = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
 
     # Relationships
     volunteer                   = relationship("MyVolunteers", back_populates="activities")
@@ -215,7 +216,7 @@ class MyVolunteersCarePlan(Base):
     care_plan_intent        = Column(String)
 
     # Metadata
-    care_plan_other_info    = Column(JSONB, server_default='{}')
+    care_plan_other_info    = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
 
     # Relationships
     volunteer               = relationship("MyVolunteers", back_populates="care_plans")
@@ -249,7 +250,7 @@ class MyVolunteersConditions(Base):
     condition_status              = Column(String)  # active, resolved, recurring
     condition_severity            = Column(String)
     
-    condition_other_info          = Column(JSONB, server_default='{}')
+    condition_other_info          = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
 
     # Relationships
     volunteer                       = relationship("MyVolunteers", back_populates="conditions")
@@ -288,7 +289,7 @@ class MyVolunteersDiagnosticReport(Base):
     report_custodian        = Column(String)
     report_author           = Column(String)
     
-    report_other_info       = Column(JSONB, server_default='{}')
+    report_other_info       = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     
     # Relationships
     volunteer               = relationship("MyVolunteers", back_populates="diagnostic_reports")
@@ -329,7 +330,7 @@ class MyVolunteersDocumentReference(Base):
     doc_custodian           = Column(String)
     doc_author              = Column(String)
         
-    doc_other_info          = Column(JSONB, server_default='{}')
+    doc_other_info          = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
 
     # Relationships
     volunteer               = relationship("MyVolunteers", back_populates="document_references")
@@ -374,7 +375,7 @@ class MyVolunteersMedications(Base):
     # Added from FHIR models
     med_reference           = Column(String)
     
-    med_other_info          = Column(JSONB, server_default='{}')
+    med_other_info          = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
 
     # Relationships
     volunteer               = relationship("MyVolunteers", back_populates="medications")
@@ -420,7 +421,7 @@ class MyVolunteersVitalSigns(Base):
     vs_severity             = Column(String)
     
     
-    vs_other_info           = Column(JSONB, server_default='{}')
+    vs_other_info           = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     
     # Relationships
     volunteer               = relationship("MyVolunteers", back_populates="vital_signs")
@@ -462,7 +463,7 @@ class MyVolunteersLabResults(Base):
     lb_status               = Column(String)  # normal, abnormal, critical
     lb_severity             = Column(String)
     
-    lb_other_info           = Column(JSONB, server_default='{}')
+    lb_other_info           = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     
     # Relationships
     volunteer               = relationship("MyVolunteers", back_populates="lab_results")
@@ -530,7 +531,7 @@ class MyVolunteersProcedures(Base):
     proc_status             = Column(String)  # completed, scheduled, cancelled
     proc_severity           = Column(String)
 
-    proc_other_info         = Column(JSONB, server_default='{}')
+    proc_other_info         = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
 
     # Relationships
     volunteer               = relationship("MyVolunteers", back_populates="procedures")
@@ -562,7 +563,7 @@ class MyVolunteersMedicalHistory(Base):
     mh_status               = Column(String)  # active, resolved, ongoing
     mh_severity             = Column(String)
         
-    mh_other_info           = Column(JSONB, server_default='{}')
+    mh_other_info           = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
 
     # Relationships
     volunteer               = relationship("MyVolunteers", back_populates="medical_history")
@@ -596,7 +597,7 @@ class MyVolunteersAllergyIntolerance(Base):
     alrgint_status               = Column(String)
     alrgint_severity             = Column(String)
         
-    alrgint_other_info           = Column(JSONB, server_default='{}')
+    alrgint_other_info           = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     
     # Relationships
     volunteer               = relationship("MyVolunteers", back_populates="allergy_intolerances")
@@ -613,12 +614,12 @@ class MyVolunteersQueries(Base):
 
     org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
     query_title                 = Column(String, nullable=False)
-    query                       = Column(JSONB, server_default='{}')
+    query                       = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     query_display               = Column(String)
 
     notes                       = Column(String)
-    tags                        = Column(ARRAY(String), server_default='{}')
-    additional_info             = Column(JSONB, server_default='{}')
+    tags                        = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
+    additional_info             = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
 
     # Relationships
     # volunteer               = relationship("MyVolunteers", back_populates="queries")
@@ -649,11 +650,11 @@ class MyVolunteersDocuments(Base):
 
     doc_filename            = Column(String)
     s3_key                  = Column(String)
-    ocr_done                = Column(Boolean, server_default='false')
+    ocr_done                = Column(Boolean, server_default='false', nullable=False)
 
     notes                   = Column(String)
-    tags                    = Column(ARRAY(String), server_default='{}')
-    additional_info         = Column(JSONB, server_default='{}')
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"), nullable=False)
+    additional_info         = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)
 
     # Relationships
     volunteer               = relationship("MyVolunteers", back_populates="documents")

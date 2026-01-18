@@ -1,6 +1,7 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, func
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB, ARRAY
+from sqlalchemy.sql import text
 from pgvector.sqlalchemy import Vector
 from datetime import datetime, timezone
 import enum
@@ -28,7 +29,7 @@ class MyTrials(Base):
     my_trials_version_name   = Column(String(100), nullable=False)
     status                  = Column(Enum(MyTrialsStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, default="draft")
 
-    tags                    = Column(ARRAY(String), server_default='{}')
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     notes                   = Column(Text)
 
     # Relationships
@@ -97,7 +98,7 @@ class RefDeliverables(Base):
     category            = Column(String(100))
     display_order       = Column(Integer, nullable=True)
     notes               = Column(Text)
-    tags                = Column(ARRAY(String), server_default='{}')
+    tags                = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
 
 
 
@@ -120,7 +121,7 @@ class MyTrialsDeliverables(Base):
     category            = Column(String(100))
     display_order       = Column(Integer, nullable=True)
     notes               = Column(Text)
-    tags                = Column(ARRAY(String), server_default='{}')
+    tags                = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
 
     # Relationships
     my_trials = relationship("MyTrials", back_populates="deliverables", passive_deletes=True)
@@ -156,7 +157,7 @@ class MyTrialsDeliverablesTrialContext(Base):
     
     # Metadata
     notes               = Column(Text)
-    tags                = Column(ARRAY(String), server_default='{}')
+    tags                = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     
     # Relationships
     deliverable = relationship("MyTrialsDeliverables", back_populates="trial_contexts", passive_deletes=True)

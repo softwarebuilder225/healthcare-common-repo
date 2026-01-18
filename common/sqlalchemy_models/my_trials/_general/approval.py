@@ -1,4 +1,5 @@
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, func, Float
+from sqlalchemy.sql import text
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects    import postgresql
@@ -25,7 +26,7 @@ class WorkflowDefinition(Base):
     is_default          = Column(Boolean, default=False)
     
     # Workflow stage configuration
-    stages_config       = Column(postgresql.JSONB, server_default='{}')
+    stages_config       = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationships
     workflow_stages     = relationship("WorkflowStage", back_populates="workflow_definition", cascade="all, delete-orphan", passive_deletes=True)
@@ -53,7 +54,7 @@ class WorkflowStage(Base):
     max_approvers               = Column(Integer, default=1)
 
     # workflow actions - movement between stages
-    workflow_actions            = Column(postgresql.JSONB, server_default='{}')
+    workflow_actions            = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     # Relationships
     workflow_definition         = relationship("WorkflowDefinition", back_populates="workflow_stages", passive_deletes=True)
@@ -73,11 +74,11 @@ class WorkflowStageInstance(Base):
 
     #assignment details
     member_ids                  = Column(ARRAY(BigInteger), nullable=False)
-    status                      = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), default=WorkflowStatus.NOT_STARTED)
+    status                      = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, default=WorkflowStatus.NOT_STARTED)
     is_current                  = Column(Boolean, default=False, nullable=False)
     is_editable                 = Column(Boolean, default=False, nullable=False)
 
-    additional_metadata         = Column(postgresql.JSONB, server_default='{}')
+    additional_metadata         = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationships
     deliverable                 = relationship("MyTrialsDeliverables", back_populates="workflow_stage_instances", passive_deletes=True)
@@ -151,7 +152,7 @@ class SectionContentComment(Base):
     deleted_at              = Column(DateTime(timezone=True))
     
     # Metadata for future extensibility
-    additional_metadata     = Column(postgresql.JSONB, server_default='{}')
+    additional_metadata     = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationships - Fixed with explicit foreign_keys
     parent_comment          = relationship("SectionContentComment", remote_side=[id], foreign_keys=[parent_comment_id], backref="child_comments", passive_deletes=True)
@@ -179,7 +180,7 @@ class SectionCommentAnchor(Base):
     highlighted_text        = Column(Text)  # The actual text that was highlighted/referenced
     
     # Enhanced content reference
-    content_reference       = Column(postgresql.JSONB, server_default='{}')  # Additional context like paragraph, section, etc.
+    content_reference       = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))  # Additional context like paragraph, section, etc.
     
     # Status tracking for content changes
     status                  = Column(String(20), default='active')  # active, modified, relocated, orphaned
@@ -187,7 +188,7 @@ class SectionCommentAnchor(Base):
 
     # Position history and verification
     last_verified_at        = Column(DateTime(timezone=True))
-    position_history        = Column(postgresql.JSONB, server_default='[]')  # Keep track of position changes over time
+    position_history        = Column(postgresql.JSONB, server_default=text("'[]'::jsonb"))  # Keep track of position changes over time
     
     
     # Relationships
@@ -216,7 +217,7 @@ class SectionEventLog(Base):
     
     # Action context
     comments                    = Column(Text)
-    action_metadata             = Column(postgresql.JSONB, server_default='{}')  # Additional context for the action
+    action_metadata             = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))  # Additional context for the action
     
     # Relationships
     section                     = relationship("SectionList", back_populates="event_logs", passive_deletes=True)
