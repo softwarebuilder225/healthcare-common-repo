@@ -46,7 +46,7 @@ class KnowledgeBaseResearchAgent(Base):
     
     # Relationships
     embeddings              = relationship("KnowledgeBaseResearchAgentEmbedding", back_populates="research_content", cascade="all, delete-orphan", passive_deletes=True)
-    protocol_references     = relationship("KnowledgeBase", back_populates="research_agent_content", passive_deletes=True)
+    knowledge_base_entries  = relationship("KnowledgeBase", back_populates="research_agent_content", passive_deletes=True)
     agent_results           = relationship("KnowledgeBaseResearchAgentResults", back_populates="research_content")
 
 
@@ -100,6 +100,7 @@ class KnowledgeBase(Base):
     # Foreign keys to actual content (only one should be non-null based on type)
     kb_research_agent_id        = Column(BigInteger, ForeignKey('my_trials.kb_research_agent.id', ondelete="CASCADE"))
     ctgov_content_id            = Column(BigInteger, ForeignKey('ctgov.ctgov_content.id', ondelete="CASCADE"))
+    my_trials_data_hub_id       = Column(BigInteger, ForeignKey('my_trials.my_trials_data_hub.id', ondelete="CASCADE")) 
     
     # Protocol-specific metadata
     is_active                   = Column(Boolean, default=True, nullable=False)
@@ -108,9 +109,9 @@ class KnowledgeBase(Base):
     
     # Relationships
     deliverable                 = relationship("MyTrialsDeliverables", back_populates="knowledge_bases", passive_deletes=True)
-    research_agent_content      = relationship("KnowledgeBaseResearchAgent", back_populates="protocol_references", passive_deletes=True)
-    ctgov_content               = relationship("CtgovContent", back_populates="protocol_references", passive_deletes=True)
-
+    research_agent_content      = relationship("KnowledgeBaseResearchAgent", back_populates="knowledge_base_entries", passive_deletes=True)
+    ctgov_content               = relationship("CtgovContent", back_populates="knowledge_base_entries", passive_deletes=True)
+    my_trials_data_hub_content  = relationship("MyTrialsDataHub", back_populates="knowledge_base_entries", passive_deletes=True)
 
 # =========================================================================================
 # RESEARCH AGENT TRACKING
