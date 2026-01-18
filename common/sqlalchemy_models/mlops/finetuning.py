@@ -1,5 +1,5 @@
 from sqlalchemy.orm         import relationship
-from sqlalchemy             import Column, String, Text, Date, DateTime, Boolean, Integer, Numeric, UniqueConstraint, Enum, Float, BigInteger, ForeignKey
+from sqlalchemy             import Column, String, Text, Date, DateTime, Boolean, Integer, Numeric, UniqueConstraint, Enum, Float, BigInteger, ForeignKey, text
 from sqlalchemy.dialects    import postgresql
 from common.sqlalchemy_models.mlops.enums   import ModelType
 
@@ -14,8 +14,8 @@ class LLMModelDetails(Base):
     id                      = Column(Integer, primary_key=True, autoincrement=True)
     model_name              = Column(String(255), nullable=False)
     model_type              = Column(Enum(ModelType, schema='mlops'), nullable=False)  # e.g., 'base', 'finetuned'
-    model_location          = Column(postgresql.JSONB, server_default='{}')
-    config                  = Column(postgresql.JSONB, server_default='{}')
+    model_location          = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
+    config                  = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
 
 class FinetuningResults(Base):
@@ -23,11 +23,11 @@ class FinetuningResults(Base):
     __table_args__ = {'schema': 'mlops'}
 
     id                              = Column(Integer, primary_key=True, autoincrement=True)
-    dataset_id                      = Column(Integer, ForeignKey("mlops.source_data_list.id", ondelete='CASCADE'), nullable=False)
+    dataset_id                      = Column(BigInteger, ForeignKey("mlops.source_data_list.id", ondelete='CASCADE'), nullable=False)
     base_llm_model_id               = Column(Integer, ForeignKey("mlops.llm_model_list.id", ondelete='CASCADE'), nullable=False)
     finetuned_llm_model_id          = Column(Integer, ForeignKey("mlops.llm_model_list.id", ondelete='CASCADE'), nullable=False)
 
-    hyperparameters                 = Column(postgresql.JSONB, server_default='{}')
+    hyperparameters                 = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     train_accuracy                  = Column(Float)
     train_f1                        = Column(Float)
@@ -45,7 +45,7 @@ class BenchmarkingResults(Base):
     __table_args__ = {'schema': 'mlops'}
 
     id                              = Column(Integer, primary_key=True, autoincrement=True)
-    dataset_id                      = Column(Integer, ForeignKey("mlops.source_data_list.id", ondelete='CASCADE'), nullable=False)
+    dataset_id                      = Column(BigInteger, ForeignKey("mlops.source_data_list.id", ondelete='CASCADE'), nullable=False)
     base_llm_model_id               = Column(Integer, ForeignKey("mlops.llm_model_list.id", ondelete='CASCADE'), nullable=False)
     finetuned_llm_model_id          = Column(Integer, ForeignKey("mlops.llm_model_list.id", ondelete='CASCADE'), nullable=False)
 
@@ -53,7 +53,7 @@ class BenchmarkingResults(Base):
     precision                       = Column(Float)
     recall                          = Column(Float)
     f1_score                        = Column(Float)
-    report                          = Column(postgresql.JSONB, server_default='{}')
+    report                          = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     execution_time_seconds          = Column(BigInteger)
 
@@ -66,6 +66,6 @@ class FinetuningJobs(Base):
     finetuning_results_id           = Column(Integer, ForeignKey("mlops.model_finetuning_results.id", ondelete='CASCADE'))
 
     status                          = Column(String)
-    stage_status                    = Column(postgresql.JSONB, server_default='{}')
+    stage_status                    = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     execution_time_seconds          = Column(BigInteger)
