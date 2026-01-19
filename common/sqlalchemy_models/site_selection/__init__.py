@@ -10,11 +10,20 @@ from .my_site_selection import (
     SiteSelectionDocument
 )
 
+from .feasibility import (
+    FeasibilityFormQuestion,
+    FeasibilityFormOrg,
+    FeasibilityFormSent,
+    FeasibilityFormResponse
+)
+
 from .enum import (
     SiteSelectionStatus,
     SiteStatus,
     ActivityType,
-    PriorityType
+    PriorityType,
+    FeasibilityFormStatus,
+    FeasibilityFormResponseStatus
 )
 
 __all__ = [
@@ -27,9 +36,16 @@ __all__ = [
     'SiteSelectionActivity',
     'SiteSelectionActivityDocument',
     'SiteSelectionDocument',
+    # Feasibility form models
+    'FeasibilityFormQuestion',
+    'FeasibilityFormOrg',
+    'FeasibilityFormSent',
+    'FeasibilityFormResponse',
     # Enums
     'SiteSelectionStatus',
     'SiteStatus', 
     'ActivityType',
-    'PriorityType'
+    'PriorityType',
+    'FeasibilityFormStatus',
+    'FeasibilityFormResponseStatus'
 ]
