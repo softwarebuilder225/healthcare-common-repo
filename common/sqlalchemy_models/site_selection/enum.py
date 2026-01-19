@@ -35,3 +35,24 @@ class PriorityType(enum.Enum):
     MEDIUM              = "medium"
     HIGH                = "high"
     URGENT              = "urgent"
+
+
+# ----------------------------------------------------------------------------------------
+# Feasibility Form Enums
+# ----------------------------------------------------------------------------------------
+
+class FeasibilityFormStatus(enum.Enum):
+    DRAFT               = "draft"
+    ACTIVE              = "active"
+    COMPLETED           = "completed"
+    ARCHIVED            = "archived"
+
+class FeasibilityFormResponseStatus(enum.Enum):
+    SENT                = "sent"              # Form sent to organization
+    VIEWED              = "viewed"            # Organization has viewed the form
+    IN_PROGRESS         = "in_progress"       # Organization is filling out responses
+    SUBMITTED           = "submitted"         # Organization has submitted responses
+    UNDER_REVIEW        = "under_review"      # Sender is reviewing responses
+    ACCEPTED            = "accepted"          # Sender accepted the responses
+    REJECTED            = "rejected"          # Sender rejected the responses
+    COMPLETED           = "completed"         # Final state - all done
