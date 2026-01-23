@@ -139,6 +139,10 @@ def _quiet_third_party_loggers(level: int) -> None:
         'requests',
         's3transfer',
         'aiobotocore',
+        'PIL',  # Pillow image library
+        'PIL.Image',
+        'PIL.PngImagePlugin',
+        'PIL.JpegImagePlugin',
     ]
     
     for logger_name in noisy_loggers:
