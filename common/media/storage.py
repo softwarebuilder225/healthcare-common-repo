@@ -1,0 +1,158 @@
+"""
+S3 storage utilities for media uploads.
+"""
+import logging
+from dataclasses import dataclass
+from datetime import datetime
+from typing import List, Optional, Dict
+import boto3
+from botocore.exceptions import ClientError
+
+from common.utils.config_settings import get_settings
+
+logger = logging.getLogger(__name__)
+settings = get_settings()
+
+
+@dataclass
+class MediaUploadResult:
+    """Result of a media upload operation"""
+    cloudfront_path: str
+    s3_key: str
+    file_size: int
+    mime_type: str
+    width: Optional[int] = None
+    height: Optional[int] = None
+    variant_name: Optional[str] = None
+
+
+class S3MediaStorage:
+    """Handles S3 operations for media files"""
+    
+    def __init__(self):
+        self.s3_client = boto3.client('s3')
+        self.bucket = settings.DATASTORE_BUCKET
+    
+    def upload(
+        self,
+        file_data: bytes,
+        s3_key: str,
+        content_type: str = "image/webp",
+        metadata: Optional[Dict[str, str]] = None
+    ) -> bool:
+        """
+        Upload file to S3.
+        
+        Args:
+            file_data: File content bytes
+            s3_key: S3 object key
+            content_type: MIME type
+            metadata: Optional metadata dict
+            
+        Returns:
+            True if successful, False otherwise
+        """
+        try:
+            upload_metadata = metadata or {}
+            upload_metadata["uploaded_at"] = datetime.utcnow().isoformat()
+            
+            self.s3_client.put_object(
+                Bucket=self.bucket,
+                Key=s3_key,
+                Body=file_data,
+                ContentType=content_type,
+                Metadata=upload_metadata
+            )
+            return True
+        except ClientError as e:
+            logger.error(f"Error uploading to S3: {str(e)}")
+            return False
+    
+    def list_objects(self, prefix: str) -> List[str]:
+        """
+        List all objects with given prefix.
+        
+        Args:
+            prefix: S3 key prefix
+            
+        Returns:
+            List of object keys
+        """
+        try:
+            logger.info(f"Listing objects in bucket={self.bucket}, prefix={prefix}")
+            
+            response = self.s3_client.list_objects_v2(
+                Bucket=self.bucket,
+                Prefix=prefix
+            )
+            
+            objects = []
+            if 'Contents' in response:
+                objects = [obj['Key'] for obj in response['Contents']]
+                logger.info(f"Found {len(objects)} existing objects")
+            else:
+                logger.info("No existing objects found")
+            
+            return objects
+            
+        except ClientError as e:
+            logger.error(f"Error listing S3 objects: {str(e)}")
+            return []
+        except Exception as e:
+            logger.error(f"Unexpected error listing S3 objects: {str(e)}")
+            return []
+    
+    def delete_objects(self, object_keys: List[str]) -> bool:
+        """
+        Delete multiple S3 objects.
+        
+        Args:
+            object_keys: List of S3 object keys to delete
+            
+        Returns:
+            True if successful, False otherwise
+        """
+        if not object_keys:
+            logger.info("No objects to delete")
+            return True
+        
+        try:
+            logger.info(f"Deleting {len(object_keys)} objects from S3")
+            
+            # S3 batch delete requires this format
+            objects_to_delete = [{'Key': key} for key in object_keys]
+            
+            response = self.s3_client.delete_objects(
+                Bucket=self.bucket,
+                Delete={'Objects': objects_to_delete}
+            )
+            
+            deleted = len(response.get('Deleted', []))
+            errors = response.get('Errors', [])
+            
+            if errors:
+                logger.error(f"Errors deleting objects: {errors}")
+                return False
+            
+            logger.info(f"Successfully deleted {deleted} objects")
+            return True
+            
+        except ClientError as e:
+            logger.error(f"Error deleting S3 objects: {str(e)}")
+            return False
+        except Exception as e:
+            logger.error(f"Unexpected error deleting S3 objects: {str(e)}")
+            return False
+    
+    def cleanup_prefix(self, prefix: str) -> bool:
+        """
+        Delete all objects with given prefix.
+        
+        Args:
+            prefix: S3 key prefix
+            
+        Returns:
+            True if successful
+        """
+        objects = self.list_objects(prefix)
+        return self.delete_objects(objects)
