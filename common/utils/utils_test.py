@@ -2,12 +2,44 @@ import os
 import sys
 import asyncio
 import logging
+from io import BytesIO
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator, Any, Callable, Optional, Literal
 
 from common.db.direct_async_db_connect import get_db_session
 from common.cache.redis_session import get_redis_session
 from common.utils.utils_logging import setup_logging, logger
+
+
+def MockUploadFile(filename: str = "test.jpg", size: tuple = (100, 100), color: str = 'red'):
+    """
+    Create a mock UploadFile for testing file uploads.
+    Creates a test image programmatically for upload testing.
+    Returns an actual FastAPI UploadFile instance for proper Pydantic validation.
+    
+    Example:
+        mock_photo = MockUploadFile("test-logo.jpg", size=(200, 200), color='blue')
+        request = SomeRequest(photo=mock_photo)
+    """
+    from fastapi import UploadFile as FastAPIUploadFile
+    from PIL import Image
+    
+    # Create a valid test image programmatically
+    test_image = Image.new('RGB', size, color=color)
+    
+    # Save to BytesIO as JPEG
+    image_buffer = BytesIO()
+    test_image.save(image_buffer, format='JPEG', quality=90)
+    
+    # Reset buffer position for reading
+    image_buffer.seek(0)
+    
+    # Return actual FastAPI UploadFile instance
+    return FastAPIUploadFile(
+        file=image_buffer,
+        filename=filename,
+        headers={"content-type": "image/jpeg"}
+    )
 
 
 def setup_test_environment(

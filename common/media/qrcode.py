@@ -1,18 +1,16 @@
 """
-Utility functions for generating and managing QR codes
+QR code generation and upload utilities for profile QR codes
 """
 import io
 import logging
 import qrcode
-import boto3
 from typing import Optional
 from PIL import Image
 
 from common.utils.config_settings import get_settings
+from .storage import S3MediaStorage
 
 logger = logging.getLogger(__name__)
-
-# Get application settings
 settings = get_settings()
 
 
@@ -51,8 +49,6 @@ def generate_qr_code_image(url: str, size: int = 1024) -> bytes:
         QR code image as bytes in PNG format
     """
     # Create QR code with automatic version detection and high error correction
-    # version=None lets it auto-determine the best version based on data length
-    # Higher box_size = higher resolution image
     qr = qrcode.QRCode(
         version=None,  # Auto-determine based on data length
         error_correction=qrcode.constants.ERROR_CORRECT_H,  # 30% error correction (highest)
@@ -70,7 +66,6 @@ def generate_qr_code_image(url: str, size: int = 1024) -> bytes:
         img = img.convert('RGB')
     
     # Resize to exact target size using high-quality LANCZOS resampling
-    # Since we generated with large box_size, we're typically scaling down (maintains quality)
     img = img.resize((size, size), Image.Resampling.LANCZOS)
     
     # Convert to bytes with PNG format for lossless quality
@@ -81,32 +76,36 @@ def generate_qr_code_image(url: str, size: int = 1024) -> bytes:
     return img_byte_arr.getvalue()
 
 
-def upload_qr_code_to_s3(qr_image_bytes: bytes, s3_key: str) -> str:
+def upload_qr_code_to_s3(qr_image_bytes: bytes, s3_key: str, access_level: str = "public") -> str:
     """
     Upload QR code image to S3 datastore bucket
     
     Args:
         qr_image_bytes: QR code image as bytes
         s3_key: S3 key without prefix (e.g., "qr_codes/org/ko-12345678.png")
+        access_level: Access level for S3 path ("public" or "private")
         
     Returns:
-        S3 key of the uploaded file (with public/ prefix)
+        CloudFront path of the uploaded file (e.g., "public/qr_codes/org/ko-12345678.png")
     """
     try:
-        # Add public prefix for public access
-        full_s3_key = settings.get_public_s3_key(s3_key)
+        # Build full S3 key with access level prefix
+        full_s3_key = f"{access_level}/{s3_key}"
         
-        # Get S3 client
-        s3_client = boto3.client('s3', region_name=settings.ENV_REGION)
+        # Use S3MediaStorage for consistent upload handling
+        storage = S3MediaStorage()
         
-        # Upload to S3
-        s3_client.put_object(
-            Bucket=settings.DATASTORE_BUCKET,
-            Key=full_s3_key,
-            Body=qr_image_bytes,
-            ContentType='image/png',
-            CacheControl='public, max-age=31536000',  # Cache for 1 year
+        success = storage.upload(
+            file_data=qr_image_bytes,
+            s3_key=full_s3_key,
+            content_type='image/png',
+            metadata={
+                'Cache-Control': 'public, max-age=31536000'  # Cache for 1 year
+            }
         )
+        
+        if not success:
+            raise Exception("S3 upload failed")
         
         logger.info(f"QR code uploaded to S3: {full_s3_key}")
         return full_s3_key
@@ -116,13 +115,14 @@ def upload_qr_code_to_s3(qr_image_bytes: bytes, s3_key: str) -> str:
         raise
 
 
-def generate_and_upload_qr_code(profile_type: str, profile_id: str) -> str:
+def generate_and_upload_qr_code(profile_type: str, profile_id: str, access_level: str = "public") -> str:
     """
     Generate QR code for a profile and upload to S3
     
     Args:
         profile_type: Either 'org' or 'site'
         profile_id: The org_uq_id or kitsa_id
+        access_level: Access level for S3 path ("public" or "private"), default "public"
         
     Returns:
         CloudFront URL of the uploaded QR code
@@ -133,32 +133,33 @@ def generate_and_upload_qr_code(profile_type: str, profile_id: str) -> str:
     # Generate QR code image
     qr_image_bytes = generate_qr_code_image(profile_url)
     
-    # Generate S3 key
+    # Generate S3 key (without prefix)
     s3_key = f"qr_codes/{profile_type}/{profile_id}.png"
     
     # Upload to S3
-    full_s3_key = upload_qr_code_to_s3(qr_image_bytes, s3_key)
+    cloudfront_path = upload_qr_code_to_s3(qr_image_bytes, s3_key, access_level)
     
     # Convert S3 key to CloudFront URL
-    cloudfront_url = settings.s3_key_to_datastore_url(full_s3_key)
+    cloudfront_url = settings.s3_key_to_datastore_url(cloudfront_path)
     
     logger.info(f"QR code generated and uploaded for {profile_type}/{profile_id}: {cloudfront_url}")
     return cloudfront_url
 
 
-async def generate_qr_code(profile_type: str, profile_id: str) -> str:
+async def generate_qr_code(profile_type: str, profile_id: str, access_level: str = "public") -> str:
     """
     Generate QR code for a profile and upload to S3
     
     Args:
         profile_type: Either 'org' or 'site'
         profile_id: The org_uq_id or kitsa_id
+        access_level: Access level for S3 path ("public" or "private"), default "public"
         
     Returns:
         CloudFront URL of the QR code
     """
     logger.info(f"Generating new QR code for {profile_type}/{profile_id}")
-    qr_url = generate_and_upload_qr_code(profile_type, profile_id)
+    qr_url = generate_and_upload_qr_code(profile_type, profile_id, access_level)
     return qr_url
 
 
