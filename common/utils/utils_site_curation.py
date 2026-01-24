@@ -396,6 +396,292 @@ async def bulk_delete_sites_without_approval(db: Session, site_ids: List[int], r
         }
 
 
+async def bulk_update_site_locations_without_approval(
+    db: Session, 
+    site_locations: List[Dict[str, Union[int, str, None]]], 
+    reason: str = "Location updated", 
+    updated_by: int = None
+) -> Dict[str, Any]:
+    """
+    Bulk update locations for multiple sites immediately without approval workflow (optimized for performance)
+    Uses bulk SQL operations instead of processing sites one-by-one
+    
+    TRANSACTION SAFETY: All-or-nothing approach - if ANY operation fails, the entire batch is rolled back.
+    This ensures database consistency and prevents partial updates.
+    
+    Args:
+        db: Database session
+        site_locations: List of dictionaries with site_id and location data (city, state, etc.)
+        reason: Reason for location update
+        updated_by: User ID performing the update
+        
+    Returns:
+        dict: Result dictionary with success status and details
+    """
+    try:
+        if not site_locations:
+            return {
+                "success": False,
+                "error": "No site locations provided"
+            }
+        
+        current_time = datetime.now(timezone.utc)
+        
+        # Extract all site_ids
+        site_ids = [loc["site_id"] for loc in site_locations]
+        
+        # 1. Get all sites in one query
+        sites_query = select(KitsaSite).where(KitsaSite.id.in_(site_ids))
+        sites_result = await db.execute(sites_query)
+        sites = sites_result.scalars().all()
+        
+        # Map site_id to site object for tracking
+        sites_by_id = {site.id: site for site in sites}
+        found_site_ids = set(sites_by_id.keys())
+        missing_site_ids = set(site_ids) - found_site_ids
+        
+        # Build failed updates list for missing sites
+        failed_updates = [
+            {
+                "site_id": site_id,
+                "error": f"Site with ID {site_id} not found"
+            }
+            for site_id in missing_site_ids
+        ]
+        
+        if not sites:
+            return {
+                "success": False,
+                "error": f"None of the provided sites found",
+                "total_requested": len(site_locations),
+                "total_successful": 0,
+                "total_failed": len(site_locations),
+                "failed_updates": failed_updates
+            }
+        
+        # If some sites are missing, fail the entire operation (all-or-nothing)
+        if missing_site_ids:
+            logger.error(f"Cannot update batch: {len(missing_site_ids)} sites not found: {sorted(missing_site_ids)}")
+            return {
+                "success": False,
+                "error": f"{len(missing_site_ids)} sites not found: {sorted(list(missing_site_ids)[:5])}{'...' if len(missing_site_ids) > 5 else ''}",
+                "total_requested": len(site_locations),
+                "total_successful": 0,
+                "total_failed": len(site_locations),
+                "failed_updates": failed_updates
+            }
+        
+        # Extract kitsa_ids for bulk operations
+        kitsa_ids = [site.kitsa_id for site in sites]
+        
+        # Build mapping of site_id -> location data
+        site_id_to_location = {loc["site_id"]: loc for loc in site_locations}
+        
+        # ALL OPERATIONS BELOW ARE ATOMIC - if any fail, the entire transaction rolls back
+        
+        # 2. Bulk update SiteCurationMaster to UPDATED
+        update_master_stmt = (
+            update(SiteCurationMaster)
+            .where(SiteCurationMaster.kitsa_id.in_(kitsa_ids))
+            .values(action_type=CurationStatus.UPDATED)
+        )
+        master_result = await db.execute(update_master_stmt)
+        logger.info(f"Updated {master_result.rowcount} SiteCurationMaster records to UPDATED status")
+        
+        # 3. Bulk set existing SiteCurationLocation records to is_current = False
+        update_location_history_stmt = (
+            update(SiteCurationLocation)
+            .where(
+                and_(
+                    SiteCurationLocation.kitsa_id.in_(kitsa_ids),
+                    SiteCurationLocation.is_current == True
+                )
+            )
+            .values(is_current=False)
+        )
+        location_history_result = await db.execute(update_location_history_stmt)
+        logger.info(f"Updated {location_history_result.rowcount} SiteCurationLocation records to is_current=False")
+        
+        # 4. Bulk add new SiteCurationLocation records
+        new_location_records = []
+        for site in sites:
+            location_data = site_id_to_location[site.id]
+            new_location_record = SiteCurationLocation(
+                kitsa_id=site.kitsa_id,
+                address=location_data.get("address"),
+                address2=location_data.get("address2"),
+                city=location_data.get("city"),
+                state=location_data.get("state"),
+                zip=location_data.get("zip"),
+                country=location_data.get("country"),
+                is_current=True,
+                change_reason=reason,
+                status=CurationVerificationStatus.APPROVED,
+                created_at=current_time,
+                updated_at=current_time
+            )
+            new_location_records.append(new_location_record)
+        
+        db.add_all(new_location_records)
+        logger.info(f"Created {len(new_location_records)} new SiteCurationLocation records")
+        
+        # 5. Bulk update KitsaSiteNameLocation records using CASE statements
+        # Build CASE statements for each field that may be updated
+        from sqlalchemy import case
+        
+        # Batch the updates to avoid PostgreSQL parameter limit
+        # Safe batch size: 5,000 sites per batch (allows for multiple CASE conditions per site)
+        BATCH_SIZE = 5000
+        total_locations_updated = 0
+        all_site_ids_list = list(found_site_ids)
+        
+        for i in range(0, len(all_site_ids_list), BATCH_SIZE):
+            batch_site_ids = all_site_ids_list[i:i + BATCH_SIZE]
+            
+            # Build CASE conditions for each field
+            city_cases = []
+            state_cases = []
+            address_cases = []
+            address2_cases = []
+            zip_cases = []
+            country_cases = []
+            
+            for site_id in batch_site_ids:
+                location_data = site_id_to_location[site_id]
+                
+                # Only add to CASE if the field exists in the update data
+                if "city" in location_data:
+                    city_cases.append((KitsaSiteNameLocation.site_id == site_id, location_data.get("city")))
+                if "state" in location_data:
+                    state_cases.append((KitsaSiteNameLocation.site_id == site_id, location_data.get("state")))
+                if "address" in location_data:
+                    address_cases.append((KitsaSiteNameLocation.site_id == site_id, location_data.get("address")))
+                if "address2" in location_data:
+                    address2_cases.append((KitsaSiteNameLocation.site_id == site_id, location_data.get("address2")))
+                if "zip" in location_data:
+                    zip_cases.append((KitsaSiteNameLocation.site_id == site_id, location_data.get("zip")))
+                if "country" in location_data:
+                    country_cases.append((KitsaSiteNameLocation.site_id == site_id, location_data.get("country")))
+            
+            # Build update values dictionary with only fields that have CASE statements
+            update_values = {"updated_at": current_time}
+            
+            if city_cases:
+                update_values["city"] = case(*city_cases, else_=KitsaSiteNameLocation.city)
+            if state_cases:
+                update_values["state"] = case(*state_cases, else_=KitsaSiteNameLocation.state)
+            if address_cases:
+                update_values["address"] = case(*address_cases, else_=KitsaSiteNameLocation.address)
+            if address2_cases:
+                update_values["address2"] = case(*address2_cases, else_=KitsaSiteNameLocation.address2)
+            if zip_cases:
+                update_values["zip"] = case(*zip_cases, else_=KitsaSiteNameLocation.zip)
+            if country_cases:
+                update_values["country"] = case(*country_cases, else_=KitsaSiteNameLocation.country)
+            
+            # Execute bulk update with CASE for this batch
+            update_locations_stmt = (
+                update(KitsaSiteNameLocation)
+                .where(KitsaSiteNameLocation.site_id.in_(batch_site_ids))
+                .values(**update_values)
+            )
+            batch_result = await db.execute(update_locations_stmt)
+            total_locations_updated += batch_result.rowcount
+            logger.info(f"Batch {i//BATCH_SIZE + 1}: Updated {batch_result.rowcount} locations")
+        
+        logger.info(f"Updated {total_locations_updated} KitsaSiteNameLocation records total")
+        
+        # Verify all locations were updated
+        if total_locations_updated != len(sites):
+            error_msg = f"Expected to update {len(sites)} sites but only updated {total_locations_updated}"
+            logger.error(error_msg)
+            raise Exception(error_msg)
+        
+        # Flush to ensure all operations are executed before verification
+        await db.flush()
+        
+        # === CRITICAL VERIFICATION: Ensure consistency before commit ===
+        
+        # 1. Verify all SiteCurationMaster records are marked as UPDATED
+        verify_master_query = (
+            select(func.count(SiteCurationMaster.id))
+            .where(
+                and_(
+                    SiteCurationMaster.kitsa_id.in_(kitsa_ids),
+                    SiteCurationMaster.action_type != CurationStatus.UPDATED
+                )
+            )
+        )
+        master_not_updated_result = await db.execute(verify_master_query)
+        master_not_updated_count = master_not_updated_result.scalar()
+        
+        if master_not_updated_count > 0:
+            error_msg = f"VERIFICATION FAILED: {master_not_updated_count} SiteCurationMaster records are not marked as UPDATED"
+            logger.error(error_msg)
+            raise Exception(error_msg)
+        
+        logger.info(f"Verified: All {len(kitsa_ids)} SiteCurationMaster records are marked as UPDATED")
+        
+        # 2. Verify all new SiteCurationLocation records are created with is_current=True
+        verify_location_query = (
+            select(func.count(SiteCurationLocation.id))
+            .where(
+                and_(
+                    SiteCurationLocation.kitsa_id.in_(kitsa_ids),
+                    SiteCurationLocation.is_current == True,
+                    SiteCurationLocation.status == CurationVerificationStatus.APPROVED
+                )
+            )
+        )
+        location_count_result = await db.execute(verify_location_query)
+        location_count = location_count_result.scalar()
+        
+        if location_count != len(kitsa_ids):
+            error_msg = f"VERIFICATION FAILED: Expected {len(kitsa_ids)} location records, found {location_count}"
+            logger.error(error_msg)
+            raise Exception(error_msg)
+        
+        logger.info(f"Verified: All {location_count} SiteCurationLocation records created with is_current=True")
+        
+        # All verifications passed - safe to commit
+        logger.info("All verifications passed - batch is consistent and ready for commit")
+        
+        # Build successful updates list
+        successful_updates = [
+            {
+                "site_id": site.id,
+                "kitsa_id": site.kitsa_id,
+                "profile_id": site.profile_id,
+                "new_location": site_id_to_location[site.id]
+            }
+            for site in sites
+        ]
+        
+        logger.info(f"Bulk updated locations for {total_locations_updated} sites successfully by user {updated_by}")
+        
+        return {
+            "success": True,
+            "message": f"Bulk updated {len(successful_updates)} site locations successfully",
+            "successful_updates": successful_updates,
+            "failed_updates": [],
+            "total_requested": len(site_locations),
+            "total_successful": len(successful_updates),
+            "total_failed": 0,
+            "sites_updated": total_locations_updated
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in bulk_update_site_locations_without_approval: {str(e)}")
+        logger.error(f"Transaction will be rolled back - no sites updated")
+        return {
+            "success": False,
+            "error": f"Database error: {str(e)}",
+            "total_requested": len(site_locations) if site_locations else 0,
+            "total_successful": 0,
+            "total_failed": len(site_locations) if site_locations else 0
+        }
+
+
 async def rename_sites_without_approval(db: Session, site_renames: List[Dict[str, Union[int, str]]], reason: str, renamed_by: int) -> Dict[str, Any]:
     """
     Rename multiple sites immediately without approval workflow (for admin/legacy use)
