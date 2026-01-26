@@ -40,9 +40,31 @@ class IESource(Base):
 
     # Relationships
     pre_screenings              = relationship("MyPreScreening", back_populates="ie_source", cascade="all, delete-orphan", passive_deletes=True)
+    trial_info                  = relationship("IESourceTrialInfo", back_populates="ie_source", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
     ie_splits                   = relationship("KitsaIESplit", back_populates="ie_source", cascade="all, delete-orphan", passive_deletes=True)
     ie_query_mappings           = relationship("IEQueryMapping", back_populates="ie_source", cascade="all, delete-orphan", passive_deletes=True)
     ie_interim_global_codes     = relationship("IEInterimGlobalCode", back_populates="ie_source", cascade="all, delete-orphan", passive_deletes=True)
+
+
+class IESourceTrialInfo(Base):
+    __tablename__ = "kitsa_ie_source_trial_info"
+    __table_args__ = (
+        UniqueConstraint('ie_source_id', name='uq_kitsa_ie_source_trial_info'),
+        {'schema': 'smart_match'}
+    )
+
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    ie_source_id            = Column(BigInteger, ForeignKey('smart_match.kitsa_ie_source.id', ondelete="CASCADE"), nullable=False)
+
+    # Trial information
+    trial_display_name      = Column(String(20), nullable=False)
+    trial_title             = Column(String(512))
+    conditions              = Column(ARRAY(String))
+    trial_info              = Column(Text)  # Age range, gender, etc.
+    sponsors                = Column(ARRAY(String(100)), server_default=text("'{}'::character varying[]"))  # List of sponsors
+
+    # Relationships
+    ie_source               = relationship("IESource", back_populates="trial_info", passive_deletes=True)
 
 
 class KitsaIESplit(Base):
