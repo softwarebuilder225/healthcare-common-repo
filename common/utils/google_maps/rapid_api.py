@@ -60,8 +60,7 @@ class RapidAPIDetailsFetcher:
             data = response.json()
 
             if get_photos:
-                business_id = data.get("parameters", {}).get("business_id")
-
+                business_id = data.get("data", [{}])[0].get("business_id")
                 photos_response = self.get_business_photos(business_id)
                 photos = photos_response.get('data', {}).get('data', [])
                 if photos is not None and data.get('data') and len(data.get('data', [])) > 0:  
