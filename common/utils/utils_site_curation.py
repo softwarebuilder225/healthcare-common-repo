@@ -9,6 +9,7 @@ from collections import defaultdict
 from common.sqlalchemy_models.sites.site import KitsaSite, KitsaSiteNameLocation, KitsaCtGovSiteMapping
 from common.sqlalchemy_models.sites.helpers import SiteConditions, SiteSponsors
 from common.sqlalchemy_models.sites.metrics import SiteStatistics
+from common.sqlalchemy_models.site_selection.my_site_selection import MySiteSelectionSites
 from common.sqlalchemy_models.sites.curation import (
     SiteCurationMaster, 
     SiteCurationVisibility, 
@@ -1557,6 +1558,57 @@ async def bulk_merge_sites_without_approval(
         
         # === BULK OPERATIONS ACROSS ALL GROUPS ===
         
+        # 0. Update MySiteSelectionSites references BEFORE merging to prevent cascade deletion
+        # This ensures users don't lose their site selections when child sites are deleted
+        site_selection_updates = 0
+        site_selection_deletes = 0
+        
+        for parent_id, child_ids in parent_to_children.items():
+            # Find all MySiteSelectionSites records that reference child sites
+            child_selection_query = select(MySiteSelectionSites).where(
+                MySiteSelectionSites.site_id.in_(child_ids)
+            )
+            child_selection_result = await db.execute(child_selection_query)
+            child_site_selection_records = child_selection_result.scalars().all()
+            
+            if not child_site_selection_records:
+                continue
+            
+            for record in child_site_selection_records:
+                # Check if parent site already exists for this site_selection_id
+                check_query = select(MySiteSelectionSites).where(
+                    MySiteSelectionSites.site_selection_id == record.site_selection_id,
+                    MySiteSelectionSites.site_id == parent_id
+                )
+                check_result = await db.execute(check_query)
+                existing_parent_record = check_result.scalar_one_or_none()
+                
+                if existing_parent_record:
+                    # Parent already exists - merge tags/notes and delete duplicate child record
+                    if record.tags:
+                        existing_tags = set(existing_parent_record.tags or [])
+                        new_tags = set(record.tags)
+                        existing_parent_record.tags = list(existing_tags | new_tags)
+                    
+                    if record.notes:
+                        if existing_parent_record.notes:
+                            existing_parent_record.notes += f"\n---\n{record.notes}"
+                        else:
+                            existing_parent_record.notes = record.notes
+                    
+                    await db.delete(record)
+                    site_selection_deletes += 1
+                else:
+                    # No parent record - update child to point to parent
+                    record.site_id = parent_id
+                    site_selection_updates += 1
+        
+        if site_selection_updates > 0 or site_selection_deletes > 0:
+            logger.info(
+                f"Updated MySiteSelectionSites: {site_selection_updates} records updated, "
+                f"{site_selection_deletes} duplicates deleted"
+            )
+        
         # 1. Handle chain merging - check if any children were previously parents
         existing_children_query = select(SiteCurationMerge).where(
             and_(
@@ -1823,6 +1875,8 @@ async def bulk_merge_sites_without_approval(
             "children_deleted": children_deleted,
             "masters_updated": masters_updated,
             "redirected_children": redirected_children,
+            "site_selection_updates": site_selection_updates,
+            "site_selection_deletes": site_selection_deletes,
             "parent_site_ids": all_parent_site_ids
         }
         
@@ -1911,6 +1965,53 @@ async def merge_sites_without_approval(
             parent_kitsa_id = parent_site.kitsa_id
             
             current_time = datetime.now(timezone.utc)
+            
+            # 0. Update MySiteSelectionSites references BEFORE merging to prevent cascade deletion
+            # Find all MySiteSelectionSites records that reference child sites
+            site_selection_updates = 0
+            site_selection_deletes = 0
+            
+            child_selection_query = select(MySiteSelectionSites).where(
+                MySiteSelectionSites.site_id.in_(child_site_ids)
+            )
+            child_selection_result = await db.execute(child_selection_query)
+            child_site_selection_records = child_selection_result.scalars().all()
+            
+            if child_site_selection_records:
+                for record in child_site_selection_records:
+                    # Check if parent site already exists for this site_selection_id
+                    check_query = select(MySiteSelectionSites).where(
+                        MySiteSelectionSites.site_selection_id == record.site_selection_id,
+                        MySiteSelectionSites.site_id == parent_site_id
+                    )
+                    check_result = await db.execute(check_query)
+                    existing_parent_record = check_result.scalar_one_or_none()
+                    
+                    if existing_parent_record:
+                        # Parent already exists - merge tags/notes and delete duplicate child record
+                        if record.tags:
+                            existing_tags = set(existing_parent_record.tags or [])
+                            new_tags = set(record.tags)
+                            existing_parent_record.tags = list(existing_tags | new_tags)
+                        
+                        if record.notes:
+                            if existing_parent_record.notes:
+                                existing_parent_record.notes += f"\n---\n{record.notes}"
+                            else:
+                                existing_parent_record.notes = record.notes
+                        
+                        await db.delete(record)
+                        site_selection_deletes += 1
+                    else:
+                        # No parent record - update child to point to parent
+                        record.site_id = parent_site_id
+                        site_selection_updates += 1
+                
+                if site_selection_updates > 0 or site_selection_deletes > 0:
+                    logger.info(
+                        f"Updated MySiteSelectionSites: {site_selection_updates} records updated, "
+                        f"{site_selection_deletes} duplicates deleted"
+                    )
             
             # 1. Handle chain merging - check if any children were previously parents and update in bulk
             existing_children_query = select(SiteCurationMerge).where(
@@ -2149,7 +2250,9 @@ async def merge_sites_without_approval(
             "total_mappings_transferred": total_mappings_transferred,
             "children_deleted": children_deleted,
             "masters_updated": masters_updated,
-            "redirected_children": redirected_children
+            "redirected_children": redirected_children,
+            "site_selection_updates": site_selection_updates,
+            "site_selection_deletes": site_selection_deletes
         }
         
     except Exception as e:
