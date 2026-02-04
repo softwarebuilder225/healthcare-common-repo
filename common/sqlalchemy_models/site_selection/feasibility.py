@@ -21,17 +21,17 @@ class FeasibilityFormQuestion(Base):
     helper_text             = Column(Text)  # Helper text for the question
     
     # Configuration
-    options                 = Column(JSONB, server_default=text("'{}'::jsonb"))  # For dropdown, radio, checkbox options
-    validation_rules        = Column(JSONB, server_default=text("'{}'::jsonb"))  # Required, min/max, regex, etc.
-    default_value           = Column(JSONB, server_default=text("'{}'::jsonb"))
+    options                 = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)  # For dropdown, radio, checkbox options
+    validation_rules        = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)  # Required, min/max, regex, etc.
+    default_value           = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)
     
     # Categorization
     category                = Column(String(100))  # e.g., "Site Capabilities", "Experience", "Resources"
-    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"), nullable=False)
     
     # Metadata
-    is_active               = Column(Boolean, default=True)
-    usage_count             = Column(Integer, default=0)  # Track how many times question is used
+    is_active               = Column(Boolean, default=True, nullable=False)
+    usage_count             = Column(Integer, default=0, nullable=False)  # Track how many times question is used
 
 
 class FeasibilityFormOrg(Base):
@@ -57,12 +57,12 @@ class FeasibilityFormOrg(Base):
     )
     
     # Form structure - stores questions and workflow steps
-    form_structure          = Column(JSONB, server_default=text("'{}'::jsonb"))  # Stores questions, steps, field types
+    form_structure          = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)  # Stores questions, steps, field types
     
     # Metadata
-    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"), nullable=False)
     notes                   = Column(Text)
-    additional_info         = Column(JSONB, server_default=text("'{}'::jsonb"))
+    additional_info         = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)
     
     # Relationships
     organization            = relationship("Organization", backref="feasibility_forms_org", passive_deletes=True)
@@ -99,7 +99,7 @@ class FeasibilityFormSent(Base):
     sent_at                 = Column(DateTime(timezone=True))
     responded_at            = Column(DateTime(timezone=True))
     score                   = Column(Float)
-    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"), nullable=False)
     notes                   = Column(Text)
     
     # Relationships
@@ -125,7 +125,7 @@ class FeasibilityFormResponse(Base):
     response_org_id         = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=False)  # Organization that responded
     
     # Response data
-    response_data           = Column(JSONB, server_default=text("'{}'::jsonb"))  # Stores the actual response
+    response_data           = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)  # Stores the actual response
     
     # Metadata
     responded_by            = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"))
