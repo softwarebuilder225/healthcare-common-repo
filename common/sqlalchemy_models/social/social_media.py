@@ -124,12 +124,13 @@ class PostMedia(Base):
 class Follow(Base):
     """
     Follow model with explicit foreign keys for better performance and integrity.
-    Supports: user→user, user→org, org→user, org→org relationships.
+    Supports: user→user, user→org relationships only.
+    Only users can follow (not organizations).
     """
     __tablename__ = "follows"
     __table_args__ = (
         UniqueConstraint(
-            'follower_user_id', 'follower_org_id', 'following_user_id', 'following_org_id',
+            'follower_user_id', 'following_user_id', 'following_org_id',
             name='uq_social_follows'
         ),
         {'schema': 'social'}
@@ -137,18 +138,16 @@ class Follow(Base):
     
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     
-    # Follower (who is following) - exactly one must be set
-    follower_user_id = Column(BigInteger, ForeignKey('users.users.id', ondelete='CASCADE'), nullable=True)
-    follower_org_id = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=True)
+    # Follower (who is following) - must be a user
+    follower_user_id = Column(BigInteger, ForeignKey('users.users.id', ondelete='CASCADE'), nullable=False)
     
-    # Following (who is being followed) - exactly one must be set
+    # Following (who is being followed) - can be user or org
     following_user_id = Column(BigInteger, ForeignKey('users.users.id', ondelete='CASCADE'), nullable=True)
     following_org_id = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=True)
     
     def __repr__(self):
-        follower = f"user:{self.follower_user_id}" if self.follower_user_id else f"org:{self.follower_org_id}"
         following = f"user:{self.following_user_id}" if self.following_user_id else f"org:{self.following_org_id}"
-        return f"<Follow(id={self.id}, {follower} → {following})>"
+        return f"<Follow(id={self.id}, user:{self.follower_user_id} → {following})>"
 
 
 # ============================================================================
