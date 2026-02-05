@@ -50,6 +50,10 @@ class QueryCondition:
     column: str
     comparator: str
     value: Optional[str]
+    
+    def is_negative_operator(self) -> bool:
+        """Check if this condition uses a negative operator that should use NOT EXISTS"""
+        return self.comparator in ("NOT IN",)
 
 
 class VolunteerQueryBuilder:
@@ -330,9 +334,8 @@ class VolunteerQueryBuilder:
         elif condition.comparator == "NOT IN":
             if not isinstance(condition.value, list):
                 raise ValueError('condition.value should be an array of strings.')
-            
-            # Apply the NOT operator to each ilike condition and combine them with `or_()`
-            return not_(or_(*[column.ilike(f"%{item.lower()}%") for item in condition.value]))
+
+            return or_(*[column.ilike(f"%{item.lower()}%") for item in condition.value])
         elif condition.comparator in ("?", "?|", "?&", "@>", "<@"):
             # Handle JSONB operators
             # Convert value to appropriate format
@@ -369,6 +372,28 @@ class VolunteerQueryBuilder:
             logger.warning(f'Invalid table found: {table}')
             # TODO: need to check what to return in this case.
             return None
+
+        # Check if any condition uses a negative operator (like NOT IN)
+        # If all conditions are negative and connected with AND, use NOT EXISTS
+        all_negative = all(cond.is_negative_operator() for _, cond in conditions)
+        
+        # If we have a single negative condition, or all conditions are negative with AND operators
+        use_not_exists = False
+        if len(conditions) == 1 and conditions[0][1].is_negative_operator():
+            use_not_exists = True
+        elif all_negative and len(conditions) > 1:
+            # Check if all operators between conditions are AND
+            all_and = True
+            for j in range(1, len(conditions)):
+                idx1 = conditions[j-1][0]
+                idx2 = conditions[j][0]
+                for op_idx in range(idx1, idx2):
+                    if op_idx < len(operators) and operators[op_idx].upper() == "OR":
+                        all_and = False
+                        break
+                if not all_and:
+                    break
+            use_not_exists = all_and
 
         # Create a subquery for this bracket group
         subquery = select(1).select_from(model_class)
@@ -413,7 +438,12 @@ class VolunteerQueryBuilder:
 
         # Add LIMIT 1 for efficiency
         subquery = subquery.limit(1)
-        return exists(subquery)
+        
+        # Return NOT EXISTS for negative conditions, EXISTS otherwise
+        if use_not_exists:
+            return ~exists(subquery)
+        else:
+            return exists(subquery)
 
     def build_query(self, query_params, org_ids=None):
         """
