@@ -85,6 +85,7 @@ class FeasibilityFormSent(Base):
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     form_uq_id              = Column(String(16), ForeignKey('site_selection.feasibility_form_org.form_uq_id', ondelete="CASCADE"), nullable=False)
+    site_selection_id        = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=True)
     sender_org_id           = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=False)  # Organization that sent the form
     response_org_id         = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=False)  # Organization receiving/responding to the form
     
@@ -104,6 +105,7 @@ class FeasibilityFormSent(Base):
     
     # Relationships
     form                    = relationship("FeasibilityFormOrg", back_populates="forms_sent", passive_deletes=True)
+    site_selection          = relationship("MySiteSelection", backref="feasibility_forms_sent", passive_deletes=True)
     sender_organization     = relationship("Organization", foreign_keys=[sender_org_id], backref="feasibility_forms_sent", passive_deletes=True)
     responder_organization  = relationship("Organization", foreign_keys=[response_org_id], backref="feasibility_forms_received", passive_deletes=True)
 
@@ -119,6 +121,7 @@ class FeasibilityFormResponse(Base):
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     form_uq_id              = Column(String(16), ForeignKey('site_selection.feasibility_form_org.form_uq_id', ondelete="CASCADE"), nullable=False)
     question_id             = Column(String(100), ForeignKey('site_selection.feasibility_form_question_bank.id', ondelete="CASCADE"), nullable=False)
+    site_selection_id        = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=True)
     
     # Organization tracking
     sender_org_id           = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=False)  # Organization that sent the form
@@ -134,6 +137,7 @@ class FeasibilityFormResponse(Base):
     # Relationships
     form                    = relationship("FeasibilityFormOrg", backref="form_responses", passive_deletes=True)
     question                = relationship("FeasibilityFormQuestion", backref="responses", passive_deletes=True)
+    site_selection          = relationship("MySiteSelection", backref="feasibility_form_responses", passive_deletes=True)
     sender_organization     = relationship("Organization", foreign_keys=[sender_org_id], backref="feasibility_responses_sent", passive_deletes=True)
     responder_organization  = relationship("Organization", foreign_keys=[response_org_id], backref="feasibility_responses_received", passive_deletes=True)
     user                    = relationship("User", backref="feasibility_form_responses", passive_deletes=True)
