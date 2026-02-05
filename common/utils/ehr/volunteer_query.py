@@ -334,7 +334,9 @@ class VolunteerQueryBuilder:
         elif condition.comparator == "NOT IN":
             if not isinstance(condition.value, list):
                 raise ValueError('condition.value should be an array of strings.')
-
+            
+            # Return the positive condition - negation will be handled in build_where_condition
+            # based on whether we're using EXISTS or NOT EXISTS
             return or_(*[column.ilike(f"%{item.lower()}%") for item in condition.value])
         elif condition.comparator in ("?", "?|", "?&", "@>", "<@"):
             # Handle JSONB operators
@@ -410,7 +412,12 @@ class VolunteerQueryBuilder:
 
         condition_exprs = []
         for i, condition in conditions:
-            condition_exprs.append(self.build_condition_expression(condition))
+            expr = self.build_condition_expression(condition)
+            # If using EXISTS (not NOT EXISTS) and condition is a negative operator,
+            # we need to negate the expression
+            if not use_not_exists and condition.is_negative_operator():
+                expr = not_(expr)
+            condition_exprs.append(expr)
 
         if len(condition_exprs) == 1:
             subquery = subquery.where(condition_exprs[0])
