@@ -56,6 +56,12 @@ def _generate_cache_key(key: str, invalidation_keys: List[str], **kwargs) -> str
             inv_value = kwargs[inv_key]
             # Convert to string for cache key
             inv_parts.append(f"{inv_key}={inv_value}")
+        elif inv_key == "user_id" and "user_context" in kwargs:
+            # Special handling: extract user_id from user_context if it's a dict-like object
+            user_context = kwargs.get("user_context")
+            if user_context and isinstance(user_context, dict) and "user_id" in user_context:
+                inv_value = user_context["user_id"]
+                inv_parts.append(f"{inv_key}={inv_value}")
     
     # Build cache params (excluding invalidation keys since they're already in the key)
     cache_params = {
