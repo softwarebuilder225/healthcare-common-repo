@@ -71,68 +71,6 @@ class DeleteConversationForm(BaseModel):
 # Response Models
 # ------------------------------------------------
 
-class ConversationResponse(BaseModel):
-    message                     : str = Field(description="Main response content in markdown format")
-    
-    follow_up_questions: List[str] = Field(
-        default_factory=list, 
-        description="""2-3 intelligent questions the USER could ask the AGENT to deepen their understanding. 
-        These should be phrased as questions FROM the user TO the agent, helping users discover blind spots 
-        and explore areas they wouldn't have thought to investigate. 
-        Format examples:
-        - 'Could you explain how [Company X] handled [similar situation] in their trial?'
-        - 'Can you walk me through the implications of [technical choice]?'
-        - 'What would happen if we [alternative approach]?'
-        - 'How does [our approach] compare to [industry standard]?'
-        
-        These questions should:
-        1. Reveal non-obvious insights or alternatives
-        2. Build on the current discussion context  
-        3. Help users learn what experts would ask
-        4. Open doors to deeper technical or strategic discussions
-        
-        NOT questions the agent asks the user about resources, timelines, or logistics."""
-    )
-    
-    references_list: List[str] = Field(
-        default_factory=list, 
-        description="""Scientific citations and references supporting the response.
-        Format: 
-        - Author et al. Title. Journal/Source Year;Volume(Issue):Pages
-        - FDA/EMA Guidance Title, Year
-        - NCT Number, Trial Name, Sponsor, Year
-        Include only verifiable, real references."""
-    )
-
-
-class FormalSectionDraftResponse(BaseModel):
-    """Response model for formal FDA-compliant protocol section drafts"""
-    
-    message: str = Field(
-        description="""Complete, formally written protocol section text ready for FDA submission.
-        Written in the formal style and language required for clinical trial protocols.
-        Follows FDA, EMA, and ICH guidelines for protocol writing.
-        Uses precise medical and regulatory terminology.
-        Structured according to standard protocol section organization.
-        Should be publication-ready and regulatory-compliant."""
-    )
-    
-    references_list: List[str] = Field(
-        default_factory=list,
-        description="""Complete list of all references cited in the formal section.
-        Format:
-        - Author et al. Title. Journal/Source Year;Volume(Issue):Pages
-        - FDA/EMA Guidance Title, Year
-        - NCT Number, Trial Name, Sponsor, Year
-        All references must be verifiable and real."""
-    )
-    
-    follow_up_questions: List[str] = Field(
-        default_factory=list,
-        description="Should always be empty list [] after formal section is delivered"
-    )
-
-
 class ConversationSummaryResponse(BaseModel):
     summary_type: str
     content: str
