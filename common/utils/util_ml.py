@@ -1,6 +1,7 @@
 import tiktoken
 from typing import Any, Optional, Tuple
 import boto3
+from botocore.config import Config
 import logging
 from transformers import GPT2TokenizerFast
 from .config_settings import get_settings
@@ -58,7 +59,15 @@ def get_bedrock_model_config(model_path: str) -> Tuple[bool, Optional[Any]]:
         bedrock_model_name = model_path.replace("bedrock:", "")
         logger.info(f"Configuring Bedrock model: {bedrock_model_name}, region: {region}")
         
-        bedrock_client = boto3.client('bedrock-runtime', region_name=region)
+        bedrock_client = boto3.client(
+            'bedrock-runtime',
+            region_name=region,
+            config=Config(
+                read_timeout=300,
+                connect_timeout=30,
+                retries={'max_attempts': 3, 'mode': 'standard'}
+            )
+        )
         bedrock_model = BedrockConverseModel(
             model_name=bedrock_model_name,
             provider=BedrockProvider(bedrock_client=bedrock_client),
