@@ -9,7 +9,7 @@ from collections import defaultdict
 from common.sqlalchemy_models.sites.site import KitsaSite, KitsaSiteNameLocation, KitsaCtGovSiteMapping
 from common.sqlalchemy_models.sites.helpers import SiteConditions, SiteSponsors
 from common.sqlalchemy_models.sites.metrics import SiteStatistics
-from common.sqlalchemy_models.site_selection.my_site_selection import MySiteSelectionSites
+from common.sqlalchemy_models.my_trials.site_selection.my_site_selection import MySiteSelectionSites
 from common.sqlalchemy_models.sites.curation import (
     SiteCurationMaster, 
     SiteCurationVisibility, 

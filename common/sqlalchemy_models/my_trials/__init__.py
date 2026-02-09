@@ -4,6 +4,12 @@
 # Import general trial models
 from ._general import *
 
+# Import prescreening models (formerly smart_match)
+from .prescreening import *
+
+# Import site selection models
+from .site_selection import *
+
 __all__ = [
-    # All exports from _general
+    # All exports from _general, prescreening, and site_selection
 ]
