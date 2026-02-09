@@ -1,3 +1,3 @@
-from .terms_conditions import TermsConditionsDef, TermsConditionsUser
+from .terms_conditions import *
 
-__all__ = ['TermsConditionsDef', 'TermsConditionsUser']
+__all__ = []

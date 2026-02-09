@@ -1,3 +1,3 @@
-from .embeddings import CtgovContent, CtgovContentEmbedding
+from .embeddings import *
 
-__all__ = ['CtgovContent', 'CtgovContentEmbedding']
+__all__ = []
