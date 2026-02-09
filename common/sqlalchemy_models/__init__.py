@@ -15,7 +15,6 @@ from .apps import *  # Import apps models after user to allow Organization -> Or
 from .operations import *
 from .my_trials import *
 from .mlops import *
-from .modules import *
 from .terms_and_cond import *
 from .ehr import *
 from .ctgov import *
