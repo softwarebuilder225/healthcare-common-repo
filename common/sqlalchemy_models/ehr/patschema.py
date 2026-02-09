@@ -17,7 +17,7 @@ class MyVolunteers(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     ehr                         = Column(String)
 
     # Derived from fhir.fhir_patient
@@ -78,7 +78,7 @@ class MyVolunteersAddress(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     address_type                = Column(String, nullable=False)
 
@@ -110,7 +110,7 @@ class MyVolunteersDataStore(Base):
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'data_id', name='uq_my_volunteers_data_store'), {'schema': 'patschema'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     data_id                     = Column(String, nullable=False)
 
@@ -141,7 +141,7 @@ class MyVolunteersActivity(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     nct_id                      = Column(String, nullable=False)
     activity_id                 = Column(BigInteger, nullable=False)
@@ -166,7 +166,7 @@ class EnrollmentStatus(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     nct_id                      = Column(String, nullable=False)
     stage_id                    = Column(String, nullable=False)
@@ -201,7 +201,7 @@ class MyVolunteersCarePlan(Base):
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'source_id', name='uq_my_volunteers_care_plan'), {'schema': 'patschema'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     # IDs from FHIR Model
@@ -232,7 +232,7 @@ class MyVolunteersConditions(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     # IDs from FHIR Model
@@ -266,7 +266,7 @@ class MyVolunteersDiagnosticReport(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     # IDs from FHIR Model
@@ -306,7 +306,7 @@ class MyVolunteersDocumentReference(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     # IDs from FHIR Model
@@ -348,7 +348,7 @@ class MyVolunteersMedications(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     # IDs from FHIR Model
@@ -393,7 +393,7 @@ class MyVolunteersVitalSigns(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     # IDs from FHIR Model
@@ -439,7 +439,7 @@ class MyVolunteersLabResults(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     # IDs from FHIR Model
@@ -480,7 +480,7 @@ class MyVolunteersNotes(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     # IDs from FHIR Model
@@ -511,7 +511,7 @@ class MyVolunteersProcedures(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     # IDs from FHIR Model
@@ -548,7 +548,7 @@ class MyVolunteersMedicalHistory(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     # IDs from FHIR Model
     ehr                     = Column(String, nullable=False)
@@ -579,7 +579,7 @@ class MyVolunteersAllergyIntolerance(Base):
 
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
 
     # IDs from FHIR Model
@@ -612,7 +612,7 @@ class MyVolunteersQueries(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     query_title                 = Column(String, nullable=False)
     query                       = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     query_display               = Column(String)
@@ -634,7 +634,7 @@ class MyVolunteersDocuments(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     source_id               = Column(String, nullable=False)
 
@@ -668,7 +668,7 @@ class MyVolunteersEhrEmbeddings(Base):
     __table_args__ = (UniqueConstraint('org_id', 'volunteer_id', 'ehr', 'embedding_model_name', 'ehr_section_name', 'ehr_section_hash', 'chunk_id', name='uq_my_volunteers_ehr_embeddings'), {'schema': 'patschema'})
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     ehr                         = Column(String(50), nullable=False)
     
@@ -691,7 +691,7 @@ class MyVolunteersNotesEmbeddings(Base):
 
     id = Column(BigInteger, primary_key=True, autoincrement=True)    
 
-    org_id                      = Column(Integer,ForeignKey("users.organizations.id"), nullable=False)
+    org_id                      = Column(Integer,ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=False)
     volunteer_id                = Column(Integer, ForeignKey('patschema.my_volunteers.id', ondelete="CASCADE"), nullable=False)
     ehr                         = Column(String(50), nullable=False)
 
