@@ -6,7 +6,7 @@ import uuid
 
 from common.sqlalchemy_models.base_class import Base
 
-from common.sqlalchemy_models.site_selection.enum import SiteSelectionStatus, SiteStatus, ActivityType, PriorityType
+from common.sqlalchemy_models.my_trials.site_selection.enum import SiteSelectionStatus, SiteStatus, ActivityType, PriorityType
 
 
 class MySiteSelection(Base):

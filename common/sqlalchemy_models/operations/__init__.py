@@ -6,5 +6,9 @@ __all__ = [
     # From map_layers.py
     'LayerList', 'GroupOrgAccess', 'RefMetadataColumn', 'RefMetadataValue', 'RefUSCounty',
     'USCountyDiseaseClaimICD10', 'USCountyDiseaseClaimICD10Layer', 'USCountyDemographicsLayer',
-    # From pipelines.py (add the actual model names from that file)
+    # From pipelines.py - Enums
+    'PipelineRunStatus', 'PipelineStageStatus', 'RecurringScheduleType', 'RecurringRunStatus', 'ParameterType',
+    # From pipelines.py - Models
+    'PipelineDefinition', 'PipelineStageDefinition', 'PipelineRun', 'PipelineRunDetail',
+    'PipelineRecurringRun', 'PipelineParameter', 'PipelineStageParameterAssociation'
 ]
