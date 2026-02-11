@@ -344,6 +344,44 @@ def get_sync_session():
 # CLEANUP FUNCTIONS (SHARED)
 # =============================================================================
 
+def clear_db_cache() -> None:
+    """Clear database cache to force reconnection with new environment variables"""
+    global _async_engine, _async_session_factory, _sync_engine, _sync_session_factory, _ssh_tunnel
+    
+    try:
+        # Close and clear async engine
+        if _async_engine is not None:
+            try:
+                # Use sync dispose for cleanup
+                _async_engine.sync_engine.dispose()
+            except:
+                pass
+            _async_engine = None
+        
+        # Close and clear sync engine
+        if _sync_engine is not None:
+            _sync_engine.dispose()
+            _sync_engine = None
+        
+        # Clear session factories
+        _async_session_factory = None
+        _sync_session_factory = None
+        
+        # Close SSH tunnel
+        if _ssh_tunnel is not None:
+            if _ssh_tunnel.is_active:
+                try:
+                    _ssh_tunnel.stop()
+                except:
+                    pass
+            _ssh_tunnel = None
+        
+        logger.info("Database cache cleared successfully")
+    
+    except Exception as e:
+        logger.warning(f"Error while clearing database cache: {str(e)}")
+
+
 def close_ssh_tunnel() -> None:
     """Close SSH tunnel if active"""
     global _ssh_tunnel

@@ -230,6 +230,19 @@ def test_handler(
         else:
             logger.warning(f"Invalid db parameter: {db}. Use 'm' for main/website or 't' for trials/portal")
     
+    # Clear both settings and database caches to pick up new TYPE
+    try:
+        from common.utils.config_settings import clear_settings_cache
+        clear_settings_cache()
+    except (ImportError, AttributeError):
+        pass
+    
+    try:
+        from common.db.session import clear_db_cache
+        clear_db_cache()
+    except (ImportError, AttributeError):
+        pass
+    
     # Set RUN_LOCAL to enable DEBUG logging by default in tests
     if enable_logging and 'RUN_LOCAL' not in os.environ:
         os.environ['RUN_LOCAL'] = 'true'
