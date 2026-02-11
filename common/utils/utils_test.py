@@ -189,6 +189,7 @@ def test_handler(
     handler_func: Callable, 
     request_obj: Any, 
     stage: Optional[str] = None,
+    db: Optional[Literal['m', 't']] = None,
     enable_logging: bool = True,
     log_level: Optional[str] = None
 ) -> Any:
@@ -199,12 +200,16 @@ def test_handler(
         handler_func: The handler function to test
         request_obj: The request object to pass to the handler
         stage: Optional stage (dev/stg/prd) for database connection
+        db: Optional database selector - 'm' for main/website (default), 't' for trials/portal
         enable_logging: Whether to set up centralized logging (default: True)
         log_level: Optional log level override (DEBUG, INFO, WARNING, ERROR)
     
     Example:
-        # Basic usage - automatically enables DEBUG logging
+        # Basic usage - automatically enables DEBUG logging, uses main/website DB
         result = test_handler(handler_send_message, request, stage='dev')
+        
+        # Use trials/portal database
+        result = test_handler(handler_my_trials, request, stage='dev', db='t')
         
         # Custom log level
         result = test_handler(handler_send_message, request, stage='dev', log_level='INFO')
@@ -216,6 +221,15 @@ def test_handler(
         # Set environment variable for stage
         os.environ["STAGE"] = stage
     
+    # Set database type based on db parameter
+    if db:
+        if db == 't':
+            os.environ['TYPE'] = 'portal'
+        elif db == 'm':
+            os.environ['TYPE'] = 'website'
+        else:
+            logger.warning(f"Invalid db parameter: {db}. Use 'm' for main/website or 't' for trials/portal")
+    
     # Set RUN_LOCAL to enable DEBUG logging by default in tests
     if enable_logging and 'RUN_LOCAL' not in os.environ:
         os.environ['RUN_LOCAL'] = 'true'
@@ -223,6 +237,7 @@ def test_handler(
     # Initialize centralized logging if requested
     if enable_logging:
         setup_logging(log_level=log_level)
-        logger.info(f"🧪 Running test: {handler_func.__name__}")
+        db_info = f" [DB: {'portal' if db == 't' else 'website' if db == 'm' else 'default'}]" if db else ""
+        logger.info(f"🧪 Running test: {handler_func.__name__}{db_info}")
     
     return asyncio.run(run_handler_test(handler_func, request_obj))
