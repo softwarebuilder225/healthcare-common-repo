@@ -417,7 +417,13 @@ class SiteFilterProcessor:
             query = query.filter(func.lower(KitsaSiteNameLocation.zip) == func.lower(zip_code))
 
         if country := processed_filters.get("country"):
-            query = query.filter(func.lower(KitsaSiteNameLocation.country) == func.lower(country))
+            if isinstance(country, list):
+                # Use functional index on LOWER(country) for optimal performance
+                country_values = [c.lower() for c in country]
+                query = query.filter(func.lower(KitsaSiteNameLocation.country).in_(country_values))
+            else:
+                # Backward compatibility: handle single string value
+                query = query.filter(func.lower(KitsaSiteNameLocation.country) == func.lower(country))
         
         # Apply facility name filter (ilike for partial matching) - less selective
         if facility_name := processed_filters.get("facility_name"):
