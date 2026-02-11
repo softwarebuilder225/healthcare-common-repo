@@ -69,8 +69,8 @@ def get_boto3_client(service_name: str, region: Optional[str] = None) -> Any:
         
         # Optimized boto3 client configuration for better performance
         config = botocore.config.Config(
-            connect_timeout=2,      # Slightly increased for reliability
-            read_timeout=2,         # Slightly increased for reliability
+            connect_timeout=10,      # Increased for reliability
+            read_timeout=10,         # Increased for reliability
             retries={'max_attempts': 3, 'mode': 'standard'}, # Improved retry strategy
             tcp_keepalive=True
         )
