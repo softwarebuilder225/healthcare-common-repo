@@ -9,8 +9,8 @@ from uuid import uuid4
 
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.my_trials._general.enum import KnowledgeBaseType, KnowledgeBaseScope
-from common.sqlalchemy_models.ctgov import CtgovContent, CtgovContentEmbedding
+from common.sqlalchemy_models.my_trials._agent.enum import KnowledgeBaseType, KnowledgeBaseScope
+from common.sqlalchemy_models.my_trials._agent.ctgov_embeddings import CtgovContent, CtgovContentEmbedding
 
 
 # =========================================================================================
@@ -91,7 +91,7 @@ class KnowledgeBase(Base):
     )
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    deliverable_id              = Column(BigInteger, ForeignKey('my_trials.my_trials_deliverables.id', ondelete="CASCADE"), nullable=False)
+    deliverable_id              = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=False)
     
     # Knowledge base type and scope
     type                        = Column(Enum(KnowledgeBaseType, schema='my_trials', values_callable=lambda obj: [e.value for e in obj]), nullable=False)
@@ -99,8 +99,8 @@ class KnowledgeBase(Base):
     
     # Foreign keys to actual content (only one should be non-null based on type)
     kb_research_agent_id        = Column(BigInteger, ForeignKey('my_trials.kb_research_agent.id', ondelete="CASCADE"))
-    ctgov_content_id            = Column(BigInteger, ForeignKey('ctgov.ctgov_content.id', ondelete="CASCADE"))
-    my_trials_data_hub_id       = Column(BigInteger, ForeignKey('my_trials.my_trials_data_hub.id', ondelete="CASCADE")) 
+    ctgov_content_id            = Column(BigInteger, ForeignKey('my_trials.ctgov_content.id', ondelete="CASCADE"))
+    my_trials_data_hub_id       = Column(BigInteger, ForeignKey('my_trials.my_trial_data_hub.id', ondelete="CASCADE")) 
     
     # Protocol-specific metadata
     is_active                   = Column(Boolean, default=True, nullable=False)
@@ -108,10 +108,10 @@ class KnowledgeBase(Base):
     notes                       = Column(Text)  # User notes about this KB entry
     
     # Relationships
-    deliverable                 = relationship("MyTrialsDeliverables", back_populates="knowledge_bases", passive_deletes=True)
+    deliverable                 = relationship("MyTrialDeliverable", back_populates="knowledge_bases", passive_deletes=True)
     research_agent_content      = relationship("KnowledgeBaseResearchAgent", back_populates="knowledge_base_entries", passive_deletes=True)
     ctgov_content               = relationship("CtgovContent", back_populates="knowledge_base_entries", passive_deletes=True)
-    my_trials_data_hub_content  = relationship("MyTrialsDataHub", back_populates="knowledge_base_entries", passive_deletes=True)
+    my_trials_data_hub_content  = relationship("MyTrialDataHub", back_populates="knowledge_base_entries", passive_deletes=True)
 
 # =========================================================================================
 # RESEARCH AGENT TRACKING
@@ -129,7 +129,7 @@ class KnowledgeBaseResearchAgentResults(Base):
     )
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    deliverable_id              = Column(BigInteger, ForeignKey('my_trials.my_trials_deliverables.id', ondelete="CASCADE"), nullable=False)
+    deliverable_id              = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=False)
     conversation_id             = Column(BigInteger, nullable=False)
     
     # Search result details
@@ -146,5 +146,5 @@ class KnowledgeBaseResearchAgentResults(Base):
     search_query                = Column(Text)  # What query generated this result
 
     # Relationships
-    deliverable                 = relationship("MyTrialsDeliverables", back_populates="kb_research_agent_results", passive_deletes=True)
+    deliverable                 = relationship("MyTrialDeliverable", back_populates="kb_research_agent_results", passive_deletes=True)
     research_content            = relationship("KnowledgeBaseResearchAgent", back_populates="agent_results")

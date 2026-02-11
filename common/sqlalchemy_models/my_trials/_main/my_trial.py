@@ -1,0 +1,284 @@
+"""
+My Trial - Main hierarchy models
+
+5-Level Hierarchy:
+1. Trial → 2. Module → 3. Deliverable → 4. Section → 5. Stage
+"""
+
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Float
+from sqlalchemy.orm import relationship
+from sqlalchemy.dialects.postgresql import JSONB, ARRAY
+from sqlalchemy.sql import text, func
+from datetime import datetime, timezone
+import uuid
+
+from common.sqlalchemy_models.base_class import Base
+from .enum import TrialStatus, ModuleType, DeliverableType, SectionType
+
+
+# -------------------------------------------------------------------------
+# Level 1: Clinical Trial (Master)
+# -------------------------------------------------------------------------
+
+class MyTrial(Base):
+    """
+    Master Clinical Trial - organization agnostic
+    Top level of the hierarchy
+    """
+    __tablename__ = "my_trials"
+    __table_args__ = (
+        UniqueConstraint('trial_uq_id', name='uq_my_trials_trial_uq_id'),
+        {'schema': 'my_trials'}
+    )
+
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    trial_uq_id             = Column(String(16), nullable=False, unique=True)
+    
+    # Trial identifiers
+    trial_display_id        = Column(String(255))
+    trial_version           = Column(String(100))
+    trial_identifiers       = Column(ARRAY(String))
+    trial_title             = Column(String(512))
+    official_title          = Column(String(512))
+    
+    # Trial info
+    conditions              = Column(ARRAY(String))
+    interventions           = Column(ARRAY(String))
+    phase                   = Column(String(50))
+    study_type              = Column(String(100))
+    primary_sponsors        = Column(ARRAY(String))
+    all_sponsors            = Column(ARRAY(String))
+    study_duration          = Column(String(100))
+    target_enrollment       = Column(Integer)
+    
+    brief_summary           = Column(Text)
+    detailed_description    = Column(Text)
+    
+    status                  = Column(Enum(TrialStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, default="initialized")
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    notes                   = Column(Text)
+    
+    # Relationships
+    modules                 = relationship("MyTrialModule", back_populates="trial", cascade="all, delete-orphan", passive_deletes=True)
+    trial_access            = relationship("MyTrialAccess", back_populates="trial", cascade="all, delete-orphan", passive_deletes=True)
+    data_hub_documents      = relationship("MyTrialDataHub", back_populates="trial", cascade="all, delete-orphan", passive_deletes=True)
+    
+    @classmethod
+    def generate_trial_id(cls):
+        return f"kt-{uuid.uuid4().hex[:8]}"
+
+
+# -------------------------------------------------------------------------
+# Level 2: Trial Module
+# -------------------------------------------------------------------------
+
+class MyTrialModule(Base):
+    """
+    Module within a trial (pre-screening, site selection, deliverables, etc.)
+    Second level of hierarchy
+    """
+    __tablename__ = "my_trial_modules"
+    __table_args__ = (
+        UniqueConstraint('trial_id', 'module_type', name='uq_my_trial_modules_trial_type'),
+        {'schema': 'my_trials'}
+    )
+
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
+    
+    module_type             = Column(Enum(ModuleType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), 
+                                    nullable=False)
+    module_name             = Column(String(255), nullable=False)
+    module_description      = Column(Text)
+    
+    is_active               = Column(Boolean, default=True)
+    status                  = Column(Enum(TrialStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, default="initialized")
+    
+    module_config           = Column(JSONB, server_default=text("'{}'::jsonb"))
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    notes                   = Column(Text)
+    
+    # Relationships
+    trial                   = relationship("MyTrial", back_populates="modules", passive_deletes=True)
+    deliverables            = relationship("MyTrialDeliverable", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
+    module_access           = relationship("MyTrialModuleAccess", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
+
+
+# -------------------------------------------------------------------------
+# Level 3: Trial Deliverable
+# -------------------------------------------------------------------------
+
+class MyTrialDeliverable(Base):
+    """
+    Deliverable within a module (protocol, CSR, feasibility report, etc.)
+    Third level of hierarchy
+    """
+    __tablename__ = "my_trial_deliverables"
+    __table_args__ = (
+        {'schema': 'my_trials'}
+    )
+
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
+    module_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete="CASCADE"), nullable=False)
+    workflow_definition_id  = Column(BigInteger, ForeignKey('my_trials.workflow_definitions.id'), nullable=True)
+    
+    deliverable_type        = Column(Enum(DeliverableType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
+    deliverable_name        = Column(String(255), nullable=False)
+    deliverable_description = Column(Text)    
+    
+    is_active               = Column(Boolean, default=True)
+    status                  = Column(Enum(TrialStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, default="initialized")
+    
+    stage                   = Column(String(100))
+    category                = Column(String(100))
+    display_order           = Column(Integer)
+    
+    deliverable_config      = Column(JSONB, server_default=text("'{}'::jsonb"))
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    notes                   = Column(Text)
+    
+    # Relationships
+    module                  = relationship("MyTrialModule", back_populates="deliverables", passive_deletes=True)
+    workflow_definition     = relationship("WorkflowDefinition", passive_deletes=True)
+    sections                = relationship("MyTrialSection", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    deliverable_access      = relationship("MyTrialDeliverableAccess", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    deliverable_context     = relationship("MyTrialDeliverableContext", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    conversations           = relationship("Conversation", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    shared_conversations    = relationship("SharedConversation", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    section_agent_settings  = relationship("SectionAgentSettings", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    knowledge_bases         = relationship("KnowledgeBase", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    data_hub_associations   = relationship("MyTrialDataHubDeliverables", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    document_templates      = relationship("DocumentTemplate", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    generated_documents     = relationship("GeneratedDocument", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    workflow_stage_instances = relationship("WorkflowStageInstance", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    kb_research_agent_results = relationship("KnowledgeBaseResearchAgentResults", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+
+
+class MyTrialDeliverableContext(Base):
+    __tablename__ = "my_trial_deliverable_context"
+    __table_args__ = (
+        {'schema': 'my_trials'}
+    )
+
+    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
+    deliverable_id      = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=False)
+    
+    # Context fields
+    info_type               = Column(String(50), nullable=False)  # e.g., "background", "rationale", "documentation"
+    info_content            = Column(Text)
+    info_metadata           = Column(JSONB, server_default=text("'{}'::jsonb"))
+    
+    # Metadata
+    notes               = Column(Text)
+    tags                = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    
+    # Relationships
+    deliverable = relationship("MyTrialDeliverable", back_populates="deliverable_context", passive_deletes=True)
+
+
+
+# -------------------------------------------------------------------------
+# Level 4: Trial Section
+# -------------------------------------------------------------------------
+
+class MyTrialSection(Base):
+    """
+    Section within a deliverable (introduction, methods, results, etc.)
+    Fourth level of hierarchy
+    """
+    __tablename__ = "my_trial_sections"
+    __table_args__ = (
+        {'schema': 'my_trials'}
+    )
+
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
+    module_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete="CASCADE"), nullable=False)
+    deliverable_id          = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=False)
+    
+    section_type            = Column(Enum(SectionType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
+    section_name            = Column(String(255), nullable=False)
+    section_description     = Column(Text)
+    
+    is_active               = Column(Boolean, default=True)
+    status                  = Column(Enum(TrialStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, default="initialized")
+    
+    display_order           = Column(Integer)
+    
+    section_config          = Column(JSONB, server_default=text("'{}'::jsonb"))
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    notes                   = Column(Text)
+    
+    # Relationships
+    deliverable             = relationship("MyTrialDeliverable", back_populates="sections", passive_deletes=True)
+    stages                  = relationship("MyTrialStage", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    section_access          = relationship("MyTrialSectionAccess", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    section_context         = relationship("MyTrialSectionContext", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    
+    # Legacy section relationships (migrated from old SectionList)
+    agent_settings          = relationship("SectionAgentSettings", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    content_versions        = relationship("SectionContentVersion", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    workflow_stage_instances = relationship("WorkflowStageInstance", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    agent_states            = relationship("AgentState", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    event_logs              = relationship("SectionEventLog", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    conversations           = relationship("Conversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    shared_conversations    = relationship("SharedConversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+
+
+
+
+class MyTrialSectionContext(Base):
+    """Context information for trial sections."""
+    __tablename__ = "my_trial_section_context"
+    __table_args__ = {'schema': 'my_trials'}
+    
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
+    section_id      = Column(BigInteger, ForeignKey("my_trials.my_trial_sections.id", ondelete="CASCADE"), nullable=False)
+
+    info_type               = Column(String(50), nullable=False)  # e.g., "background", "rationale", "documentation"
+    info_content            = Column(Text)
+    info_metadata           = Column(JSONB, server_default=text("'{}'::jsonb"))
+
+    # Relationships
+    section = relationship("MyTrialSection", back_populates="section_context", passive_deletes=True)
+
+
+
+
+# -------------------------------------------------------------------------
+# Level 5: Trial Section Stage
+# -------------------------------------------------------------------------
+
+class MyTrialStage(Base):
+    """
+    Stage within a section (draft, review, approval, etc.)
+    Fifth and most granular level of hierarchy
+    """
+    __tablename__ = "my_trial_stages"
+    __table_args__ = (
+        {'schema': 'my_trials'}
+    )
+
+    id                      = Column(BigInteger, primary_key=True, autoincrement=True)
+    trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
+    module_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete="CASCADE"), nullable=False)
+    deliverable_id          = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=False)
+    section_id              = Column(BigInteger, ForeignKey('my_trials.my_trial_sections.id', ondelete="CASCADE"), nullable=False)
+    
+    stage_type              = Column(String(100), nullable=False)  # draft, review, approval, etc.
+    stage_name              = Column(String(255), nullable=False)
+    stage_description       = Column(Text)
+    
+    is_active               = Column(Boolean, default=True)
+    status                  = Column(String(50))
+    
+    display_order           = Column(Integer)
+    
+    stage_config            = Column(JSONB, server_default=text("'{}'::jsonb"))
+    tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    notes                   = Column(Text)
+    
+    # Relationships
+    section                 = relationship("MyTrialSection", back_populates="stages", passive_deletes=True)
+    stage_access            = relationship("MyTrialStageAccess", back_populates="stage", cascade="all, delete-orphan", passive_deletes=True)

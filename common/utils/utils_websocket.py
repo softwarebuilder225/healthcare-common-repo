@@ -481,7 +481,7 @@ class ConnectionManager:
         try:
             from common.db.session import get_async_session
             from sqlalchemy import update, or_
-            from common.sqlalchemy_models.my_trials._general.chat import Conversation
+            from common.sqlalchemy_models.my_trials._agent.chat import Conversation
             
             async with get_async_session() as db:
                 result = await db.execute(

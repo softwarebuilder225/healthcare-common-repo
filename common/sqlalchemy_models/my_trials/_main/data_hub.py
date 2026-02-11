@@ -15,20 +15,18 @@ from common.sqlalchemy_models.base_class import Base
 # ORGANIZATION-SPECIFIC CONTENT (Private documents)
 # =========================================================================================
 
-class MyTrialsDataHub(Base):
+class MyTrialDataHub(Base):
     """
-    Stores content for organization-specific private documents (uploaded PDFs, Word docs, etc.).
-    These are NOT shared across organizations. Each org has its own content.
-    Content is deduplicated within the organization using content hash.
+    Stores content for trial-specific documents (uploaded PDFs, Word docs, etc.).
+    Content is deduplicated using content hash.
     """
-    __tablename__ = "my_trials_data_hub"
+    __tablename__ = "my_trial_data_hub"
     __table_args__ = (
-        UniqueConstraint('org_id', 'source_content_hash', name='uq_my_trials_data_hub_content_hash'),
+        UniqueConstraint('trial_id', 'source_content_hash', name='uq_my_trial_data_hub_content_hash'),
         {'schema': 'my_trials'}
     )
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    org_id                  = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=False)  # Organization that owns this content
     trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete='CASCADE'), nullable=False)  # Trial ID associated with this content
 
     # Source identification
@@ -54,21 +52,20 @@ class MyTrialsDataHub(Base):
     additional_metadata     = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationships
-    organization            = relationship("Organization", back_populates="data_hub_documents", passive_deletes=True)
-    trial                   = relationship("MyTrials", back_populates="data_hub_documents", passive_deletes=True)
-    embeddings              = relationship("MyTrialsDataHubEmbedding", back_populates="data_hub_content", cascade="all, delete-orphan", passive_deletes=True)
-    deliverable_associations = relationship("MyTrialsDataHubDeliverables", back_populates="data_hub", cascade="all, delete-orphan", passive_deletes=True)
+    trial                   = relationship("MyTrial", back_populates="data_hub_documents", passive_deletes=True)
+    embeddings              = relationship("MyTrialDataHubEmbedding", back_populates="data_hub_content", cascade="all, delete-orphan", passive_deletes=True)
+    deliverable_associations = relationship("MyTrialDataHubDeliverables", back_populates="data_hub", cascade="all, delete-orphan", passive_deletes=True)
     knowledge_base_entries  = relationship("KnowledgeBase", back_populates="my_trials_data_hub_content", passive_deletes=True)
 
-class MyTrialsDataHubEmbedding(Base):
+class MyTrialDataHubEmbedding(Base):
     """
     Embeddings for organization-specific private content.
     """
-    __tablename__ = "my_trials_data_hub_embeddings"
+    __tablename__ = "my_trial_data_hub_embeddings"
     __table_args__ = {'schema': 'my_trials'}
     
     id                              = Column(BigInteger, primary_key=True, autoincrement=True)
-    data_hub_id                     = Column(BigInteger, ForeignKey('my_trials.my_trials_data_hub.id', ondelete="CASCADE"), nullable=False)
+    data_hub_id                     = Column(BigInteger, ForeignKey('my_trials.my_trial_data_hub.id', ondelete="CASCADE"), nullable=False)
     
     embedding_type                  = Column(String(50), nullable=False, default='summary')  # 'summary', 'full_text', 'chunk'
     chunk_index                     = Column(Integer)  # For chunked embeddings of large documents
@@ -78,24 +75,24 @@ class MyTrialsDataHubEmbedding(Base):
     embedding                       = Column(Vector(1536), nullable=False)  # text-embedding-3-large @ 1536 dimensions
     
     # Relationships
-    data_hub_content                = relationship("MyTrialsDataHub", back_populates="embeddings", passive_deletes=True)
+    data_hub_content                = relationship("MyTrialDataHub", back_populates="embeddings", passive_deletes=True)
 
 
-class MyTrialsDataHubDeliverables(Base):
+class MyTrialDataHubDeliverables(Base):
     """
-    Junction table for many-to-many relationship between MyTrialsDataHub and MyTrialsDeliverables.
+    Junction table for many-to-many relationship between MyTrialDataHub and MyTrialDeliverable.
     Allows one data hub artifact to be associated with multiple deliverables.
     """
-    __tablename__ = "my_trials_data_hub_deliverables"
+    __tablename__ = "my_trial_data_hub_deliverables"
     __table_args__ = (
         UniqueConstraint('data_hub_id', 'deliverable_id', name='uq_data_hub_deliverable'),
         {'schema': 'my_trials'}
     )
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    data_hub_id             = Column(BigInteger, ForeignKey('my_trials.my_trials_data_hub.id', ondelete="CASCADE"), nullable=False)
-    deliverable_id          = Column(BigInteger, ForeignKey('my_trials.my_trials_deliverables.id', ondelete="CASCADE"), nullable=False)
+    data_hub_id             = Column(BigInteger, ForeignKey('my_trials.my_trial_data_hub.id', ondelete="CASCADE"), nullable=False)
+    deliverable_id          = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=False)
         
     # Relationships
-    data_hub                = relationship("MyTrialsDataHub", back_populates="deliverable_associations", passive_deletes=True)
-    deliverable             = relationship("MyTrialsDeliverables", back_populates="data_hub_associations", passive_deletes=True)
+    data_hub                = relationship("MyTrialDataHub", back_populates="deliverable_associations", passive_deletes=True)
+    deliverable             = relationship("MyTrialDeliverable", back_populates="data_hub_associations", passive_deletes=True)

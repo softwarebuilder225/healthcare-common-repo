@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any, Union
 from uuid import uuid4
 
-from common.sqlalchemy_models.my_trials._general.enum import ConversationStatus, SectionType
+from common.sqlalchemy_models.my_trials._agent.enum import ConversationStatus
 
 from common.sqlalchemy_models.base_class import Base
 
@@ -19,8 +19,8 @@ class SharedConversation(Base):
     __table_args__ = {'schema': 'my_trials'}
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    deliverable_id              = Column(BigInteger, ForeignKey("my_trials.my_trials_deliverables.id", ondelete="CASCADE"), nullable=False)
-    section_id                  = Column(BigInteger, ForeignKey("my_trials.section_list.id", ondelete="CASCADE"), nullable=True)
+    deliverable_id              = Column(BigInteger, ForeignKey("my_trials.my_trial_deliverables.id", ondelete="CASCADE"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey("my_trials.my_trial_sections.id", ondelete="CASCADE"), nullable=True)
     agent_settings_id           = Column(BigInteger, ForeignKey("my_trials.section_agent_settings.id", ondelete="CASCADE"), nullable=True)
 
     title                       = Column(String(255))
@@ -37,8 +37,8 @@ class SharedConversation(Base):
     chat_metadata               = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationships
-    deliverable = relationship("MyTrialsDeliverables", back_populates="shared_conversations", passive_deletes=True)
-    section = relationship("SectionList", back_populates="shared_conversations", passive_deletes=True)
+    deliverable = relationship("MyTrialDeliverable", back_populates="shared_conversations", passive_deletes=True)
+    section = relationship("MyTrialSection", back_populates="shared_conversations", passive_deletes=True)
     agent = relationship("SectionAgentSettings", back_populates="shared_conversations", passive_deletes=True)
     messages = relationship("SharedConversationMessage", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
     summaries = relationship("SharedConversationSummary", back_populates="conversation", foreign_keys="SharedConversationSummary.conversation_id", cascade="all, delete-orphan", passive_deletes=True)
