@@ -17,7 +17,6 @@ from .my_trials import *
 from .mlops import *
 from .terms_and_cond import *
 from .ehr import *
-from .ctgov import *
 from .social import *
 
 # Make sure all models are properly registered

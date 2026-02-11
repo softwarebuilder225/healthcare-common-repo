@@ -49,7 +49,6 @@ class User(Base):
     security_events         = relationship("SecurityEvent"      , back_populates="user", cascade="all, delete-orphan")
 
     # Relationships with My Trials
-    my_trials_team_members       = relationship("MyTrialsTeamMember", back_populates="user", cascade="all, delete-orphan")
     conversations                = relationship("Conversation", back_populates="user", cascade="all, delete-orphan")
     section_event_logs           = relationship("SectionEventLog", back_populates="user")
     locked_contents              = relationship("SectionContentVersion", back_populates="user")

@@ -22,13 +22,14 @@ class CtgovContent(Base):
     __table_args__ = (
         UniqueConstraint('nct_id', name='uq_ctgov_content_nct_id'),
         UniqueConstraint('source_content_hash', name='uq_ctgov_content_hash'),
-        {'schema': 'ctgov'}
+        {'schema': 'my_trials'}
     )
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     
     # Link to ctgov.studies table
-    nct_id                  = Column(String(50), ForeignKey('ctgov.studies.nct_id', ondelete="CASCADE"), nullable=False, unique=True)
+    # TODO: Add FK to ctgov.studies.nct_id once ctgov schema is migrated to portal DB
+    nct_id                  = Column(String(50), nullable=False, unique=True)
     
     # Content and deduplication
     source_content_hash     = Column(String(64), nullable=False, unique=True)  # SHA-256 hash of processed content
@@ -39,6 +40,12 @@ class CtgovContent(Base):
     title                   = Column(String(512))  # Brief title from CTGov
     trial_title             = Column(String(1024))  # Official/full trial title from CTGov
     additional_metadata     = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))  # Phase, conditions, interventions, etc.
+    
+    # Audit columns
+    created_at              = Column(DateTime(timezone=True), server_default=text('now()'), nullable=False)
+    created_by              = Column(BigInteger)
+    updated_at              = Column(DateTime(timezone=True), server_default=text('now()'), nullable=False)
+    updated_by              = Column(BigInteger)
     
     # Relationships
     embeddings              = relationship("CtgovContentEmbedding", back_populates="ctgov_content", cascade="all, delete-orphan", passive_deletes=True)
@@ -51,10 +58,10 @@ class CtgovContentEmbedding(Base):
     Can have multiple embeddings per trial (summary, full text, eligibility criteria, etc.)
     """
     __tablename__ = "ctgov_content_embeddings"
-    __table_args__ = {'schema': 'ctgov'}
+    __table_args__ = {'schema': 'my_trials'}
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    ctgov_content_id        = Column(BigInteger, ForeignKey('ctgov.ctgov_content.id', ondelete="CASCADE"), nullable=False)
+    ctgov_content_id        = Column(BigInteger, ForeignKey('my_trials.ctgov_content.id', ondelete="CASCADE"), nullable=False)
     
     embedding_type          = Column(String(50), nullable=False, default='summary')  # 'summary', 'full_text', 'eligibility', 'interventions', etc.
     chunk_index             = Column(Integer)  # For chunked embeddings
@@ -62,6 +69,12 @@ class CtgovContentEmbedding(Base):
     text_content            = Column(Text, nullable=False)  # The text that was embedded
     content_token_length    = Column(Integer)
     embedding               = Column(Vector(1536), nullable=False)  # text-embedding-3-large @ 1536 dimensions
+    
+    # Audit columns
+    created_at              = Column(DateTime(timezone=True), server_default=text('now()'), nullable=False)
+    created_by              = Column(BigInteger)
+    updated_at              = Column(DateTime(timezone=True), server_default=text('now()'), nullable=False)
+    updated_by              = Column(BigInteger)
     
     # Relationships
     ctgov_content           = relationship("CtgovContent", back_populates="embeddings", passive_deletes=True)

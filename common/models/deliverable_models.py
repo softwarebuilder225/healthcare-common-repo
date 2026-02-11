@@ -2,7 +2,7 @@
 Models and configuration for deliverables and their sections
 """
 from typing import List, Dict
-from common.sqlalchemy_models.my_trials._general.enum import SectionType
+from common.sqlalchemy_models.my_trials._main.enum import SectionType
 
 
 class DeliverableSectionConfig:

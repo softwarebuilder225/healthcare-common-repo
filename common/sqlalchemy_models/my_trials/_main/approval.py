@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 from common.sqlalchemy_models.base_class import Base
 
-from common.sqlalchemy_models.my_trials._general.enum import (ContentVersionStatus, SectionStatus, WorkflowStageType,
+from common.sqlalchemy_models.my_trials._main.enum import (ContentVersionStatus, SectionStatus, WorkflowStageType,
                                                     WorkflowStatus, WorkflowAction, WorkflowType, CommentType)
 
 # Master Workflow Definition Tables
@@ -30,7 +30,7 @@ class WorkflowDefinition(Base):
     
     # Relationships
     workflow_stages     = relationship("WorkflowStage", back_populates="workflow_definition", cascade="all, delete-orphan", passive_deletes=True)
-    deliverables        = relationship("MyTrialsDeliverables", back_populates="workflow_definition", passive_deletes=True)
+    deliverables        = relationship("MyTrialDeliverable", back_populates="workflow_definition", passive_deletes=True)
 
 
 class WorkflowStage(Base):
@@ -68,8 +68,8 @@ class WorkflowStageInstance(Base):
     __table_args__  = {'schema': 'my_trials'}
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    deliverable_id              = Column(BigInteger, ForeignKey('my_trials.my_trials_deliverables.id', ondelete="CASCADE"), nullable=False)
-    section_id                  = Column(BigInteger, ForeignKey('my_trials.section_list.id', ondelete="CASCADE"), nullable=False)
+    deliverable_id              = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey('my_trials.my_trial_sections.id', ondelete="CASCADE"), nullable=True)
     workflow_stage_id           = Column(BigInteger, ForeignKey('my_trials.workflow_stages.id', ondelete="CASCADE"), nullable=False)
 
     #assignment details
@@ -81,8 +81,8 @@ class WorkflowStageInstance(Base):
     additional_metadata         = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     
     # Relationships
-    deliverable                 = relationship("MyTrialsDeliverables", back_populates="workflow_stage_instances", passive_deletes=True)
-    section                     = relationship("SectionList", back_populates="workflow_stage_instances", passive_deletes=True)
+    deliverable                 = relationship("MyTrialDeliverable", back_populates="workflow_stage_instances", passive_deletes=True)
+    section                     = relationship("MyTrialSection", back_populates="workflow_stage_instances", passive_deletes=True)
     workflow_stage              = relationship("WorkflowStage", back_populates="workflow_stage_instances", passive_deletes=True)
 
 
@@ -92,7 +92,7 @@ class SectionContentVersion(Base):
     __table_args__  = {'schema': 'my_trials'}
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    section_id              = Column(BigInteger, ForeignKey('my_trials.section_list.id', ondelete="CASCADE"), nullable=False)
+    section_id              = Column(BigInteger, ForeignKey('my_trials.my_trial_sections.id', ondelete="CASCADE"), nullable=True)
     
     version_number          = Column(Float, nullable=False)
     version_name            = Column(String(100))           # "Initial Draft", "Post-Review v1", etc.
@@ -107,7 +107,7 @@ class SectionContentVersion(Base):
     locked_by               = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=True)
 
     # Relationships
-    section                 = relationship("SectionList", back_populates="content_versions", passive_deletes=True)
+    section                 = relationship("MyTrialSection", back_populates="content_versions", passive_deletes=True)
     comment_anchors         = relationship("SectionCommentAnchor", back_populates="content_version", cascade="all, delete-orphan", passive_deletes=True)
     user                    = relationship("User", back_populates="locked_contents", passive_deletes=True)
 
@@ -202,7 +202,7 @@ class SectionEventLog(Base):
     __table_args__  = {'schema': 'my_trials'}
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    section_id                  = Column(BigInteger, ForeignKey('my_trials.section_list.id', ondelete="CASCADE"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey('my_trials.my_trial_sections.id', ondelete="CASCADE"), nullable=True)
     content_version_id          = Column(BigInteger, ForeignKey('my_trials.section_content_versions.id', ondelete="CASCADE"))
     
     # Action details
@@ -220,7 +220,7 @@ class SectionEventLog(Base):
     action_metadata             = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))  # Additional context for the action
     
     # Relationships
-    section                     = relationship("SectionList", back_populates="event_logs", passive_deletes=True)
+    section                     = relationship("MyTrialSection", back_populates="event_logs", passive_deletes=True)
     content_version             = relationship("SectionContentVersion", passive_deletes=True)
     from_stage                  = relationship("WorkflowStage", foreign_keys=[from_stage_id], passive_deletes=True)
     to_stage                    = relationship("WorkflowStage", foreign_keys=[to_stage_id], passive_deletes=True)

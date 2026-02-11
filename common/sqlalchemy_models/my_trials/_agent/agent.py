@@ -9,7 +9,7 @@ from sqlalchemy.sql import func, text
 import enum
 
 from common.sqlalchemy_models.base_class        import Base
-from common.sqlalchemy_models.my_trials._general.enum     import AgentType
+from common.sqlalchemy_models.my_trials._agent.enum     import AgentType
 
 
 class AgentMaster(Base):
@@ -55,7 +55,7 @@ class AgentState(Base):
     )
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    section_id                  = Column(BigInteger, ForeignKey("my_trials.section_list.id", ondelete="CASCADE"), nullable=True)
+    section_id                  = Column(BigInteger, ForeignKey("my_trials.my_trial_sections.id", ondelete="CASCADE"), nullable=True)
     conversation_id             = Column(BigInteger, ForeignKey("my_trials.conversations.id", ondelete="CASCADE"), nullable=True)
     
     # State tracking
@@ -68,7 +68,7 @@ class AgentState(Base):
     # Progress tracking
 
     # Relationships
-    section                     = relationship("SectionList", back_populates="agent_states", passive_deletes=True)
+    section                     = relationship("MyTrialSection", back_populates="agent_states", passive_deletes=True)
     conversation                = relationship("Conversation", back_populates="agent_states", passive_deletes=True)
 
 
@@ -107,3 +107,47 @@ class AgentModelList(Base):
     section_agent_settings      = relationship("SectionAgentSettings", back_populates="model", foreign_keys="SectionAgentSettings.model_id")
     conversation_messages       = relationship("ConversationMessage", back_populates="model", foreign_keys="ConversationMessage.model_id")
     shared_conversation_messages = relationship("SharedConversationMessage", back_populates="model", foreign_keys="SharedConversationMessage.model_id")
+
+
+class SectionAgentSettings(Base):
+    """
+    Agent configuration for a protocol section.
+    
+    Settings are copied from AgentMaster template on section initialization,
+    then can be customized per section. Self-contained for runtime performance
+    (no JOINs needed to execute agent).
+    
+    Each section has exactly ONE agent assigned (enforced by unique constraint).
+    Multi-agent collaboration happens via tool calling, not multiple DB records.
+    """
+    __tablename__ = "section_agent_settings"
+    __table_args__ = (
+        UniqueConstraint('deliverable_id', 'section_id', name='uq_section_agent_settings'),
+        {'schema': 'my_trials'}
+    )
+
+    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
+    deliverable_id              = Column(BigInteger, ForeignKey("my_trials.my_trial_deliverables.id", ondelete="CASCADE"), nullable=False)
+    section_id                  = Column(BigInteger, ForeignKey("my_trials.my_trial_sections.id", ondelete="CASCADE"), nullable=True)
+    agent_master_id             = Column(BigInteger, ForeignKey("my_trials.agent_master.id", ondelete="CASCADE"), nullable=False)
+    
+    instance_description        = Column(Text)
+    
+    # Agent execution settings (copied from AgentMaster, can be customized)
+    system_prompt               = Column(Text)  # Agent's instructions
+    model_id                    = Column(BigInteger, ForeignKey("my_trials.agent_model_list.id", ondelete="SET NULL"), nullable=True)
+    max_tokens                  = Column(Integer)  # Input context window limit
+    max_output_tokens           = Column(Integer)  # Generation output limit
+    temperature                 = Column(Float)    # Sampling temperature (0.0-2.0)
+    
+    # Instance state
+    instance_config             = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))  # Instance-specific configuration
+    
+    # Relationships
+    agent_master                = relationship("AgentMaster", back_populates="agent_section_settings", passive_deletes=True)
+    deliverable                 = relationship("MyTrialDeliverable", back_populates="section_agent_settings", passive_deletes=True)
+    section                     = relationship("MyTrialSection", back_populates="agent_settings", passive_deletes=True)
+    model                       = relationship("AgentModelList", foreign_keys=[model_id], passive_deletes=True)
+    conversations               = relationship("Conversation", back_populates="agent", cascade="all, delete-orphan", passive_deletes=True)
+    shared_conversations        = relationship("SharedConversation", back_populates="agent", cascade="all, delete-orphan", passive_deletes=True)
+
