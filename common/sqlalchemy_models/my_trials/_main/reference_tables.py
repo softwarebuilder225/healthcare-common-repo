@@ -3,24 +3,55 @@ from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from sqlalchemy.sql                 import text
 
 from common.sqlalchemy_models.base_class    import Base
-from .enum                                  import DeliverableType
+from .enum                                  import DeliverableType, SectionType
 
 
-
-
-class RefDeliverables(Base):
-    __tablename__ = "ref_deliverables"
+class RefModules(Base):
+    """Reference table for module definitions"""
+    __tablename__ = "ref_modules"
     __table_args__ = (
-        UniqueConstraint('deliverable_uq_id', name='uq_ref_deliverables_deliverable_uq_id'),
         {'schema': 'my_trials'}
     )
 
-    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    deliverable_uq_id   = Column(Enum(DeliverableType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, unique=True)
+    module_uq_id    = Column(String(100), primary_key=True, nullable=False)
+    sequence_order  = Column(Integer, nullable=True)
+    name            = Column(String(255), nullable=False)
+    description     = Column(Text)
+
+
+class RefDeliverables(Base):
+    """Reference table for deliverable definitions"""
+    __tablename__ = "ref_deliverables"
+    __table_args__ = (
+        {'schema': 'my_trials'}
+    )
+
+    deliverable_uq_id   = Column(Enum(DeliverableType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), primary_key=True, nullable=False)
+    module_uq_id        = Column(String(100), ForeignKey('my_trials.ref_modules.module_uq_id', ondelete='CASCADE'), nullable=False)
+    sequence_order      = Column(Integer, nullable=True)
     name                = Column(String(255), nullable=False)
     description         = Column(Text)
     stage               = Column(String(100))
     category            = Column(String(100))
-    display_order       = Column(Integer, nullable=True)
     notes               = Column(Text)
     tags                = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+
+
+class RefSections(Base):
+    """Reference table for section definitions"""
+    __tablename__ = "ref_sections"
+    __table_args__ = (
+        UniqueConstraint('deliverable_uq_id', 'section_type', name='uq_ref_sections_deliverable_section'),
+        {'schema': 'my_trials'}
+    )
+
+    section_uq_id       = Column(String(100), primary_key=True, nullable=False)
+    module_uq_id        = Column(String(100), ForeignKey('my_trials.ref_modules.module_uq_id', ondelete='CASCADE'), nullable=False)
+    deliverable_uq_id   = Column(Enum(DeliverableType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), ForeignKey('my_trials.ref_deliverables.deliverable_uq_id', ondelete='CASCADE'), nullable=False)
+    section_type        = Column(Enum(SectionType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
+    sequence_order      = Column(Integer, nullable=True)
+    section_number      = Column(String(50))
+    title               = Column(String(500), nullable=False)
+    description         = Column(Text)
+    is_virtual          = Column(Boolean, default=False, nullable=False)
+    auto_initialize     = Column(Boolean, default=False, nullable=False)

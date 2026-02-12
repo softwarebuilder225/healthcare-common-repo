@@ -22,12 +22,39 @@ class ModuleType(enum.Enum):
 
 
 class AccessLevel(enum.Enum):
-    """Permission levels - simple and clear"""
-    NONE        = "none"
-    VIEW        = "view"          # Can see but not edit
-    EDIT        = "edit"          # Can view and edit
-    MANAGE      = "manage"        # Can edit + manage users
-    ADMIN       = "admin"         # Full control
+    """Permission levels - simple and clear
+    
+    Three levels of access:
+    - VIEW: Read-only access (GET APIs, view content)
+    - MEMBER: Read + Write access (GET + POST/PUT/PATCH/DELETE APIs, edit content)
+    - ADMIN: Read + Write + User Management (all MEMBER permissions + grant/revoke permissions)
+    
+    Special levels:
+    - DENY: Explicit denial (overrides all grants from any source)
+    - NONE: No access granted (default)
+    """
+    DENY        = "deny"          # Explicit denial (overrides all grants)
+    NONE        = "none"          # No access
+    VIEW        = "view"          # Read-only access
+    MEMBER      = "member"        # Read + Write
+    ADMIN       = "admin"         # Read + Write + User Management
+    
+    def __lt__(self, other):
+        """Enable comparison: DENY < NONE < VIEW < MEMBER < ADMIN"""
+        if not isinstance(other, AccessLevel):
+            return NotImplemented
+        order = [AccessLevel.DENY, AccessLevel.NONE, AccessLevel.VIEW, 
+                 AccessLevel.MEMBER, AccessLevel.ADMIN]
+        return order.index(self) < order.index(other)
+    
+    def __le__(self, other):
+        return self == other or self < other
+    
+    def __gt__(self, other):
+        return not self <= other
+    
+    def __ge__(self, other):
+        return self == other or self > other
 
 
 
