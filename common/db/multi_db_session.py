@@ -55,7 +55,20 @@ def get_multi_db_connection_url(
         host = proxy_endpoint
         port = "5432"
     
-    return f"{dialect}://{secret['username']}:{secret['password']}@{host}:{port}/{secret['dbname']}"
+    # Build base URL
+    base_url = f"{dialect}://{secret['username']}:{secret['password']}@{host}:{port}/{secret['dbname']}"
+    
+    # Add SSL parameters for RDS Proxy (only when not using SSH tunnel)
+    if not use_tunnel:
+        if is_async:
+            # asyncpg: 'require' enforces TLS - connection fails if TLS unavailable
+            base_url += "?ssl=require"
+        else:
+            # psycopg2: 'require' enforces TLS - connection fails if TLS unavailable
+            base_url += "?sslmode=require"
+        logger.debug(f"Added SSL/TLS parameters for {db_type} RDS Proxy connection")
+    
+    return base_url
 
 
 def setup_ssh_tunnel_for_db(db_type: DBType) -> Optional[Any]:

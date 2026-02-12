@@ -46,7 +46,20 @@ def get_connection_url(config: Dict[str, str], is_async: bool = True, use_tunnel
         host = config["host"]
         port = config["port"]
     
-    return f"{dialect}://{config['username']}:{config['password']}@{host}:{port}/{config['database']}"
+    # Build base URL
+    base_url = f"{dialect}://{config['username']}:{config['password']}@{host}:{port}/{config['database']}"
+    
+    # Add SSL parameters for RDS Proxy (only when not using SSH tunnel)
+    if not use_tunnel:
+        if is_async:
+            # asyncpg: 'require' enforces TLS - connection fails if TLS unavailable
+            base_url += "?ssl=require"
+        else:
+            # psycopg2: 'require' enforces TLS - connection fails if TLS unavailable
+            base_url += "?sslmode=require"
+        logger.debug("Added SSL/TLS parameters for RDS Proxy connection")
+    
+    return base_url
 
 
 def setup_ssh_tunnel() -> Optional[Any]:
