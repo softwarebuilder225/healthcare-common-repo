@@ -9,81 +9,7 @@ from datetime import datetime, timezone
 from common.sqlalchemy_models.base_class import Base
 
 from common.sqlalchemy_models.my_trials._main.enum import (ContentVersionStatus, SectionStatus, WorkflowStageType,
-                                                    WorkflowStatus, WorkflowAction, WorkflowType, CommentType)
-
-# Master Workflow Definition Tables
-class WorkflowDefinition(Base):
-    """Master table for workflow definitions - reusable templates"""
-    __tablename__   = "workflow_definitions"
-    __table_args__  = {'schema': 'my_trials'}
-    
-    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    name                = Column(String(100), nullable=False)
-    description         = Column(Text)
-    workflow_type       = Column(Enum(WorkflowType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
-
-    is_active           = Column(Boolean, default=True)
-    is_default          = Column(Boolean, default=False)
-    
-    # Workflow stage configuration
-    stages_config       = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
-    
-    # Relationships
-    workflow_stages     = relationship("WorkflowStage", back_populates="workflow_definition", cascade="all, delete-orphan", passive_deletes=True)
-    deliverables        = relationship("MyTrialDeliverable", back_populates="workflow_definition", passive_deletes=True)
-
-
-class WorkflowStage(Base):
-    """Stages within a workflow definition"""
-    __tablename__   = "workflow_stages"
-    __table_args__  = {'schema': 'my_trials'}
-    
-    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    workflow_definition_id      = Column(BigInteger, ForeignKey('my_trials.workflow_definitions.id', ondelete="CASCADE"), nullable=False)
-    
-    stage_name                  = Column(String(100), nullable=False)
-    stage_type                  = Column(Enum(WorkflowStageType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
-    stage_order                 = Column(Integer, nullable=False)  # 1, 2, 3, etc.
-    
-    description                 = Column(Text)
-    is_required                 = Column(Boolean, default=True)
-    can_skip                    = Column(Boolean, default=False)
-    
-    # Assignment rules
-    min_approvers               = Column(Integer, default=1)
-    max_approvers               = Column(Integer, default=1)
-
-    # workflow actions - movement between stages
-    workflow_actions            = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
-
-    # Relationships
-    workflow_definition         = relationship("WorkflowDefinition", back_populates="workflow_stages", passive_deletes=True)
-    workflow_stage_instances    = relationship("WorkflowStageInstance", back_populates="workflow_stage", cascade="all, delete-orphan", passive_deletes=True)
-
-
-# Section-Specific Workflow Implementation
-class WorkflowStageInstance(Base):
-    """Protocol section specific workflow stage instances"""
-    __tablename__   = "workflow_stage_instances"
-    __table_args__  = {'schema': 'my_trials'}
-
-    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    deliverable_id              = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=False)
-    section_id                  = Column(BigInteger, ForeignKey('my_trials.my_trial_sections.id', ondelete="CASCADE"), nullable=True)
-    workflow_stage_id           = Column(BigInteger, ForeignKey('my_trials.workflow_stages.id', ondelete="CASCADE"), nullable=False)
-
-    #assignment details
-    member_ids                  = Column(ARRAY(BigInteger), nullable=False)
-    status                      = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, default=WorkflowStatus.NOT_STARTED)
-    is_current                  = Column(Boolean, default=False, nullable=False)
-    is_editable                 = Column(Boolean, default=False, nullable=False)
-
-    additional_metadata         = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
-    
-    # Relationships
-    deliverable                 = relationship("MyTrialDeliverable", back_populates="workflow_stage_instances", passive_deletes=True)
-    section                     = relationship("MyTrialSection", back_populates="workflow_stage_instances", passive_deletes=True)
-    workflow_stage              = relationship("WorkflowStage", back_populates="workflow_stage_instances", passive_deletes=True)
+                                                    WorkflowStatus, WorkflowAction, CommentType)
 
 
 # Content Management with Versioning and Locking
@@ -210,8 +136,8 @@ class SectionEventLog(Base):
     user_id                     = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=True)
 
     # State changes
-    from_stage_id               = Column(BigInteger, ForeignKey('my_trials.workflow_stages.id'))
-    to_stage_id                 = Column(BigInteger, ForeignKey('my_trials.workflow_stages.id'))
+    from_stage_uq_id            = Column(String(100), ForeignKey('my_trials.ref_stages.stage_uq_id'))
+    to_stage_uq_id              = Column(String(100), ForeignKey('my_trials.ref_stages.stage_uq_id'))
     from_status                 = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'))
     to_status                   = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'))
     
@@ -222,6 +148,4 @@ class SectionEventLog(Base):
     # Relationships
     section                     = relationship("MyTrialSection", back_populates="event_logs", passive_deletes=True)
     content_version             = relationship("SectionContentVersion", passive_deletes=True)
-    from_stage                  = relationship("WorkflowStage", foreign_keys=[from_stage_id], passive_deletes=True)
-    to_stage                    = relationship("WorkflowStage", foreign_keys=[to_stage_id], passive_deletes=True)
     user                        = relationship("User", back_populates="section_event_logs", passive_deletes=True)
