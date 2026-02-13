@@ -33,8 +33,6 @@ class RefDeliverables(Base):
     description         = Column(Text)
     stage               = Column(String(100))
     category            = Column(String(100))
-    notes               = Column(Text)
-    tags                = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
 
 
 class RefSections(Base):
