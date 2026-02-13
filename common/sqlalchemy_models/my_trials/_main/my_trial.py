@@ -90,6 +90,7 @@ class MyTrialModule(Base):
                                     nullable=False)
     module_name             = Column(String(255), nullable=False)
     module_description      = Column(Text)
+    sequence_order           = Column(Integer, nullable=True)
     
     is_active               = Column(Boolean, default=True)
     status                  = Column(Enum(TrialStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, default="initialized")
@@ -133,7 +134,7 @@ class MyTrialDeliverable(Base):
     
     stage                   = Column(String(100))
     category                = Column(String(100))
-    display_order           = Column(Integer)
+    sequence_order           = Column(Integer)
     
     deliverable_config      = Column(JSONB, server_default=text("'{}'::jsonb"))
     tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
@@ -205,7 +206,7 @@ class MyTrialSection(Base):
     is_active               = Column(Boolean, default=True)
     status                  = Column(Enum(TrialStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, default="initialized")
     
-    display_order           = Column(Integer)
+    sequence_order           = Column(Integer)
     
     section_config          = Column(JSONB, server_default=text("'{}'::jsonb"))
     tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
@@ -273,7 +274,7 @@ class MyTrialStage(Base):
     is_active               = Column(Boolean, default=True)
     status                  = Column(String(50))
     
-    display_order           = Column(Integer)
+    sequence_order           = Column(Integer)
     
     stage_config            = Column(JSONB, server_default=text("'{}'::jsonb"))
     tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
