@@ -121,7 +121,8 @@ class MyTrialDeliverable(Base):
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
     module_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete="CASCADE"), nullable=False)
-    workflow_definition_id  = Column(BigInteger, ForeignKey('my_trials.workflow_definitions.id'), nullable=True)
+    # TODO: Refactor - workflow_definitions table deleted, use RefStages instead
+    # workflow_definition_id  = Column(BigInteger, ForeignKey('my_trials.workflow_definitions.id'), nullable=True)
     
     deliverable_type        = Column(Enum(DeliverableType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
     deliverable_name        = Column(String(255), nullable=False)
@@ -140,7 +141,8 @@ class MyTrialDeliverable(Base):
     
     # Relationships
     module                  = relationship("MyTrialModule", back_populates="deliverables", passive_deletes=True)
-    workflow_definition     = relationship("WorkflowDefinition", passive_deletes=True)
+    # TODO: Refactor - WorkflowDefinition class deleted, use RefStages instead
+    # workflow_definition     = relationship("WorkflowDefinition", passive_deletes=True)
     sections                = relationship("MyTrialSection", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     deliverable_access      = relationship("MyTrialDeliverableAccess", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     deliverable_context     = relationship("MyTrialDeliverableContext", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
@@ -151,7 +153,6 @@ class MyTrialDeliverable(Base):
     data_hub_associations   = relationship("MyTrialDataHubDeliverables", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     document_templates      = relationship("DocumentTemplate", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     generated_documents     = relationship("GeneratedDocument", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
-    workflow_stage_instances = relationship("WorkflowStageInstance", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     kb_research_agent_results = relationship("KnowledgeBaseResearchAgentResults", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
 
 
@@ -219,7 +220,6 @@ class MyTrialSection(Base):
     # Legacy section relationships (migrated from old SectionList)
     agent_settings          = relationship("SectionAgentSettings", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     content_versions        = relationship("SectionContentVersion", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
-    workflow_stage_instances = relationship("WorkflowStageInstance", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     agent_states            = relationship("AgentState", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     event_logs              = relationship("SectionEventLog", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     conversations           = relationship("Conversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
