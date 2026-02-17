@@ -683,9 +683,253 @@ async def bulk_update_site_locations_without_approval(
         }
 
 
+async def bulk_rename_sites_without_approval(
+    db: Session, 
+    site_renames: List[Dict[str, Union[int, str]]], 
+    reason: str, 
+    renamed_by: int
+) -> Dict[str, Any]:
+    """
+    Bulk rename multiple sites immediately without approval workflow (optimized for performance)
+    Uses bulk SQL operations instead of processing sites one-by-one
+    
+    TRANSACTION SAFETY: All-or-nothing approach - if ANY operation fails, the entire batch is rolled back.
+    This ensures database consistency and prevents partial updates.
+    
+    Args:
+        db: Database session
+        site_renames: List of dictionaries with site_id and new_name keys
+        reason: Reason for rename
+        renamed_by: User ID performing the rename
+        
+    Returns:
+        dict: Result dictionary with success status and details
+    """
+    try:
+        if not site_renames:
+            return {
+                "success": False,
+                "error": "No site renames provided"
+            }
+        
+        current_time = datetime.now(timezone.utc)
+        
+        # Extract all site_ids
+        site_ids = [rename["site_id"] for rename in site_renames]
+        
+        # 1. Get all sites in one query
+        sites_query = select(KitsaSite).where(KitsaSite.id.in_(site_ids))
+        sites_result = await db.execute(sites_query)
+        sites = sites_result.scalars().all()
+        
+        # Map site_id to site object for tracking
+        sites_by_id = {site.id: site for site in sites}
+        found_site_ids = set(sites_by_id.keys())
+        missing_site_ids = set(site_ids) - found_site_ids
+        
+        # Build failed updates list for missing sites
+        failed_renames = [
+            {
+                "site_id": site_id,
+                "error": f"Site with ID {site_id} not found"
+            }
+            for site_id in missing_site_ids
+        ]
+        
+        if not sites:
+            return {
+                "success": False,
+                "error": f"None of the provided sites found",
+                "total_requested": len(site_renames),
+                "total_successful": 0,
+                "total_failed": len(site_renames),
+                "failed_renames": failed_renames
+            }
+        
+        # If some sites are missing, fail the entire operation (all-or-nothing)
+        if missing_site_ids:
+            logger.error(f"Cannot rename batch: {len(missing_site_ids)} sites not found: {sorted(missing_site_ids)}")
+            return {
+                "success": False,
+                "error": f"{len(missing_site_ids)} sites not found: {sorted(list(missing_site_ids)[:5])}{'...' if len(missing_site_ids) > 5 else ''}",
+                "total_requested": len(site_renames),
+                "total_successful": 0,
+                "total_failed": len(site_renames),
+                "failed_renames": failed_renames
+            }
+        
+        # Extract kitsa_ids for bulk operations
+        kitsa_ids = [site.kitsa_id for site in sites]
+        
+        # Build mapping of site_id -> new_name
+        site_id_to_new_name = {rename["site_id"]: rename["new_name"] for rename in site_renames}
+        
+        # ALL OPERATIONS BELOW ARE ATOMIC - if any fail, the entire transaction rolls back
+        
+        # 2. Bulk update SiteCurationMaster to UPDATED
+        update_master_stmt = (
+            update(SiteCurationMaster)
+            .where(SiteCurationMaster.kitsa_id.in_(kitsa_ids))
+            .values(action_type=CurationStatus.UPDATED)
+        )
+        master_result = await db.execute(update_master_stmt)
+        logger.info(f"Updated {master_result.rowcount} SiteCurationMaster records to UPDATED status")
+        
+        # 3. Bulk set existing SiteCurationName records to is_current = False
+        update_name_history_stmt = (
+            update(SiteCurationName)
+            .where(
+                and_(
+                    SiteCurationName.kitsa_id.in_(kitsa_ids),
+                    SiteCurationName.is_current == True
+                )
+            )
+            .values(is_current=False)
+        )
+        name_history_result = await db.execute(update_name_history_stmt)
+        logger.info(f"Updated {name_history_result.rowcount} SiteCurationName records to is_current=False")
+        
+        # 4. Bulk add new SiteCurationName records
+        new_name_records = []
+        for site in sites:
+            new_name = site_id_to_new_name[site.id]
+            new_name_record = SiteCurationName(
+                kitsa_id=site.kitsa_id,
+                name=new_name,
+                is_current=True,
+                change_reason=reason,
+                status=CurationVerificationStatus.APPROVED,
+                created_at=current_time,
+                updated_at=current_time
+            )
+            new_name_records.append(new_name_record)
+        
+        db.add_all(new_name_records)
+        logger.info(f"Created {len(new_name_records)} new SiteCurationName records")
+        
+        # 5. Bulk update KitsaSiteNameLocation records using CASE statements
+        from sqlalchemy import case
+        
+        # Batch the updates to avoid PostgreSQL parameter limit
+        # Safe batch size: 5,000 sites per batch
+        BATCH_SIZE = 5000
+        total_names_updated = 0
+        all_site_ids_list = list(found_site_ids)
+        
+        for i in range(0, len(all_site_ids_list), BATCH_SIZE):
+            batch_site_ids = all_site_ids_list[i:i + BATCH_SIZE]
+            
+            # Build CASE conditions for name updates
+            name_cases = [
+                (KitsaSiteNameLocation.site_id == site_id, site_id_to_new_name[site_id])
+                for site_id in batch_site_ids
+            ]
+            
+            # Build update values dictionary
+            update_values = {
+                "name": case(*name_cases, else_=KitsaSiteNameLocation.name),
+                "updated_at": current_time
+            }
+            
+            # Execute bulk update with CASE for this batch
+            update_names_stmt = (
+                update(KitsaSiteNameLocation)
+                .where(KitsaSiteNameLocation.site_id.in_(batch_site_ids))
+                .values(**update_values)
+            )
+            batch_result = await db.execute(update_names_stmt)
+            total_names_updated += batch_result.rowcount
+            logger.info(f"Batch {i//BATCH_SIZE + 1}: Updated {batch_result.rowcount} names")
+        
+        logger.info(f"Updated {total_names_updated} KitsaSiteNameLocation records total")
+        
+        # Verify all names were updated
+        if total_names_updated != len(sites):
+            error_msg = f"Expected to update {len(sites)} sites but only updated {total_names_updated}"
+            logger.error(error_msg)
+            raise Exception(error_msg)
+        
+        # Flush to ensure all operations are executed before verification
+        await db.flush()
+        
+        # === CRITICAL VERIFICATION: Ensure consistency before commit ===
+        
+        # 1. Verify all SiteCurationMaster records are marked as UPDATED
+        verify_master_query = (
+            select(func.count(SiteCurationMaster.id))
+            .where(
+                and_(
+                    SiteCurationMaster.kitsa_id.in_(kitsa_ids),
+                    SiteCurationMaster.action_type != CurationStatus.UPDATED
+                )
+            )
+        )
+        master_not_updated_result = await db.execute(verify_master_query)
+        master_not_updated_count = master_not_updated_result.scalar()
+        
+        if master_not_updated_count > 0:
+            error_msg = f"VERIFICATION FAILED: {master_not_updated_count} SiteCurationMaster records are not marked as UPDATED"
+            logger.error(error_msg)
+            raise Exception(error_msg)
+        
+        logger.info(f"Verified: All {len(kitsa_ids)} SiteCurationMaster records are marked as UPDATED")
+        
+        # 2. Verify all new SiteCurationName records are created with is_current=True
+        verify_name_query = (
+            select(func.count(SiteCurationName.id))
+            .where(
+                and_(
+                    SiteCurationName.kitsa_id.in_(kitsa_ids),
+                    SiteCurationName.is_current == True,
+                    SiteCurationName.status == CurationVerificationStatus.APPROVED
+                )
+            )
+        )
+        name_count_result = await db.execute(verify_name_query)
+        name_count = name_count_result.scalar()
+        
+        if name_count != len(kitsa_ids):
+            error_msg = f"VERIFICATION FAILED: Expected {len(kitsa_ids)} name records, found {name_count}"
+            logger.error(error_msg)
+            raise Exception(error_msg)
+        
+        logger.info(f"Verified: All {name_count} SiteCurationName records created with is_current=True")
+        
+        # All verifications passed - safe to commit
+        logger.info("All verifications passed - batch is consistent and ready for commit")
+        
+        # Build successful renames list
+        successful_renames = [
+            {
+                "site_id": site.id,
+                "kitsa_id": site.kitsa_id,
+                "profile_id": site.profile_id,
+                "new_name": site_id_to_new_name[site.id]
+            }
+            for site in sites
+        ]
+        
+        return {
+            "success": True,
+            "message": f"Renamed {len(successful_renames)} sites successfully",
+            "successful_renames": successful_renames,
+            "failed_renames": [],
+            "total_requested": len(site_renames),
+            "total_successful": len(successful_renames),
+            "total_failed": 0
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in bulk_rename_sites_without_approval: {str(e)}")
+        raise  # Re-raise to trigger rollback
+
+
 async def rename_sites_without_approval(db: Session, site_renames: List[Dict[str, Union[int, str]]], reason: str, renamed_by: int) -> Dict[str, Any]:
     """
     Rename multiple sites immediately without approval workflow (for admin/legacy use)
+    
+    DEPRECATED: Use bulk_rename_sites_without_approval for better performance.
+    This function processes sites one-by-one and is kept for backward compatibility only.
     
     Args:
         db: Database session
