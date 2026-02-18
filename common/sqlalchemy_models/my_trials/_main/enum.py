@@ -16,7 +16,7 @@ class TrialStatus(enum.Enum):
 
 class ModuleType(enum.Enum):
     """Module types"""
-    REGULATORY_DOCUMENTS = "regulatory_documents"
+    KSCRIBE              = "kscribe"
     SITE_SELECTION       = "site_selection"
     PRE_SCREENING        = "pre_screening"
 
