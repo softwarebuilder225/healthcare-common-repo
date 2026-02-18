@@ -39,6 +39,7 @@ from typing import Dict, Optional, Any, Callable
 from functools import wraps
 from contextlib import asynccontextmanager
 from fastapi import WebSocket
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from common.auth.dependencies import decode_token
 
@@ -213,6 +214,7 @@ class ConnectionManager:
         Should be called on application shutdown.
         """
         try:
+            # Set flag first so listener knows we're shutting down
             self._running = False
             
             if self.pubsub_task:
@@ -222,9 +224,15 @@ class ConnectionManager:
                 except asyncio.CancelledError:
                     pass
             
+            # Try to cleanly unsubscribe, but don't fail if Redis is already gone
             if self.pubsub:
-                await self.pubsub.unsubscribe()
-                await self.pubsub.close()
+                try:
+                    await self.pubsub.unsubscribe()
+                    await self.pubsub.close()
+                except (RedisConnectionError, ConnectionRefusedError, OSError) as e:
+                    # Redis already closed (e.g., during shutdown sequence)
+                    # This is fine - we were shutting down anyway
+                    logger.debug(f"Redis already closed during pub/sub cleanup: {e}")
             
             logger.info("WebSocket Redis Pub/Sub listener stopped")
             
@@ -273,6 +281,18 @@ class ConnectionManager:
             
         except asyncio.CancelledError:
             logger.info("Redis Pub/Sub listener task cancelled")
+        except (RedisConnectionError, ConnectionRefusedError, OSError) as e:
+            # During shutdown, Redis connection may close while we're listening
+            # This can happen if Redis cleanup occurs before WebSocket shutdown
+            if self._running:
+                # Still supposed to be running - likely shutdown race condition
+                # Redis resource cleanup happened before WebSocket shutdown
+                logger.info(f"Redis Pub/Sub listener stopped due to connection loss (likely shutdown race condition)")
+                # Set flag so stop_pubsub_listener knows we already stopped
+                self._running = False
+            else:
+                # Expected graceful shutdown
+                logger.debug(f"Redis connection closed during shutdown (expected): {type(e).__name__}")
         except Exception as e:
             logger.error(f"Redis Pub/Sub listener task error: {e}", exc_info=True)
     
