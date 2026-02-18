@@ -2,8 +2,15 @@
 Application-level WebSocket utilities for managing real-time connections.
 
 This module provides:
-1. WebSocket connection management (ConnectionManager)
+1. WebSocket connection management (ConnectionManager) with Redis Pub/Sub for multi-container support
 2. Database session management for WebSocket handlers (2 simple patterns)
+
+Architecture:
+- Each container maintains local WebSocket connections
+- Redis Pub/Sub coordinates message delivery across containers
+- When sending a message, publish to Redis channel
+- All containers receive the message and check if they have that user's connection
+- Container with the connection sends via WebSocket
 
 Quick Start:
 
@@ -121,38 +128,288 @@ def generate_connection_id(org_id: Optional[int] = None, user_id: Optional[int] 
 
 class ConnectionManager:
     """
-    Centralized WebSocket connection manager for the application.
+    Distributed WebSocket connection manager using Redis Pub/Sub.
+    
+    Architecture:
+    - Each container maintains local WebSocket connections (self.active_connections)
+    - Redis Pub/Sub coordinates message delivery across all containers
+    - Messages published to Redis channels are received by all containers
+    - Each container checks if it has the target connection and sends if present
     
     Features:
+    - Multi-container support (scales horizontally)
     - Multi-tab/multi-device support (each tab gets unique connection ID)
-    - User-level broadcasting (send to all user's tabs)
+    - User-level broadcasting (send to all user's tabs across all containers)
     - Automatic cleanup of stale connections
     - Dead connection detection and removal
     - Handshake protocol for client synchronization
-    - User online/offline tracking
+    
+    Redis Channels:
+    - ws:user:{org_id}-{user_id} - Send to specific user (all tabs)
+    - ws:broadcast - Send to all connections globally
     
     Usage:
         manager = ConnectionManager()
+        await manager.start_pubsub_listener()  # On app startup
         await manager.connect(websocket, token)
         await manager.send_message("ws-123-456-abc123", Message(...))
         await manager.send_to_user(123, 456, {"type": "notification", ...})
         manager.disconnect("ws-123-456-abc123")
+        await manager.stop_pubsub_listener()  # On app shutdown
     """
     
     def __init__(self):
-        # Map of connection_id -> WebSocket instance (one per tab)
+        # Map of connection_id -> WebSocket instance (LOCAL to this container)
         self.active_connections: Dict[str, WebSocket] = {}
         
-        # Map of user_key -> Set[connection_ids] (all user's tabs)
-        # user_key format: "org_id-user_id"
-        # This allows broadcasting to all of a user's connections
-        self.user_connections: Dict[str, set] = {}
+        # Redis Pub/Sub components
+        self.redis_client = None
+        self.pubsub = None
+        self.pubsub_task: Optional[asyncio.Task] = None
+        
+        # Track subscribed user channels: {"ws:user:org_id-user_id": reference_count}
+        # Reference count tracks how many local connections for this user
+        self.subscribed_channels: Dict[str, int] = {}
+        
+        # Flag to stop pub/sub listener
+        self._running = False
+    
+    async def start_pubsub_listener(self):
+        """
+        Start Redis Pub/Sub listener for cross-container message coordination.
+        Should be called on application startup.
+        
+        Subscribes to:
+        - ws:broadcast - Global broadcast channel
+        - User channels are subscribed dynamically when users connect
+        
+        Note: Uses exact channel subscriptions (not patterns) for Redis cluster mode compatibility.
+        Valkey/Redis in cluster mode does not support PSUBSCRIBE pattern matching.
+        """
+        try:
+            from common.cache.redis_config import get_redis_client
+            
+            self.redis_client = await get_redis_client()
+            self.pubsub = self.redis_client.pubsub()
+            
+            # Subscribe to broadcast channel only (exact match)
+            # User-specific channels are subscribed dynamically when users connect
+            await self.pubsub.subscribe("ws:broadcast")
+            
+            self._running = True
+            
+            # Start background task to listen for messages
+            self.pubsub_task = asyncio.create_task(self._pubsub_listener())
+            
+            logger.info("WebSocket Redis Pub/Sub listener started (cluster-compatible mode)")
+            
+        except Exception as e:
+            logger.error(f"Failed to start Redis Pub/Sub listener: {e}", exc_info=True)
+            raise
+    
+    async def stop_pubsub_listener(self):
+        """
+        Stop Redis Pub/Sub listener.
+        Should be called on application shutdown.
+        """
+        try:
+            self._running = False
+            
+            if self.pubsub_task:
+                self.pubsub_task.cancel()
+                try:
+                    await self.pubsub_task
+                except asyncio.CancelledError:
+                    pass
+            
+            if self.pubsub:
+                await self.pubsub.unsubscribe()
+                await self.pubsub.close()
+            
+            logger.info("WebSocket Redis Pub/Sub listener stopped")
+            
+        except Exception as e:
+            logger.error(f"Error stopping Redis Pub/Sub listener: {e}", exc_info=True)
+    
+    async def _pubsub_listener(self):
+        """
+        Background task that listens for Redis Pub/Sub messages.
+        When a message arrives, checks if this container has the target connection(s).
+        
+        Note: Only handles 'message' type (exact subscriptions), not 'pmessage' (patterns)
+        for Redis cluster mode compatibility.
+        """
+        try:
+            logger.info("Redis Pub/Sub listener task started")
+            
+            async for message in self.pubsub.listen():
+                if not self._running:
+                    break
+                
+                # Skip subscription confirmation messages (subscribe, unsubscribe)
+                if message['type'] != 'message':
+                    continue
+                
+                try:
+                    # Extract channel and data (exact subscription only)
+                    channel = message['channel'].decode('utf-8')
+                    data = message['data'].decode('utf-8')
+                    
+                    message_data = json.loads(data)
+                    
+                    # Route based on channel type
+                    if channel == 'ws:broadcast':
+                        # Global broadcast - send to all local connections
+                        await self._handle_broadcast_message(message_data)
+                    elif channel.startswith('ws:user:'):
+                        # User-specific message - send to matching local connections
+                        user_key = channel.replace('ws:user:', '')
+                        await self._handle_user_message(user_key, message_data)
+                    
+                except Exception as e:
+                    logger.error(f"Error processing pub/sub message: {e}", exc_info=True)
+            
+            logger.info("Redis Pub/Sub listener task stopped")
+            
+        except asyncio.CancelledError:
+            logger.info("Redis Pub/Sub listener task cancelled")
+        except Exception as e:
+            logger.error(f"Redis Pub/Sub listener task error: {e}", exc_info=True)
+    
+    async def _handle_broadcast_message(self, message_data: dict):
+        """
+        Handle global broadcast message from Redis.
+        Send to all local connections except excluded one.
+        """
+        exclude_conn_id = message_data.get('_exclude_connection_id')
+        
+        dead_connections = []
+        for connection_id, websocket in self.active_connections.items():
+            if connection_id == exclude_conn_id:
+                continue
+            try:
+                await websocket.send_json(message_data)
+            except Exception as e:
+                logger.error(f"Error broadcasting to {connection_id}: {e}")
+                dead_connections.append(connection_id)
+        
+        # Clean up dead connections
+        for connection_id in dead_connections:
+            await self._remove_dead_connection(connection_id)
+    
+    async def _handle_user_message(self, user_key: str, message_data: dict):
+        """
+        Handle user-specific message from Redis.
+        Send to any local connections matching the user_key.
+        
+        Args:
+            user_key: Format "org_id-user_id" or "None-user_id"
+            message_data: Message to send
+        """
+        # Find all local connections for this user
+        matching_connections = []
+        
+        for connection_id in self.active_connections.keys():
+            # Parse connection_id to extract user_key
+            # Format: ws-{org_id}-{user_id}-{uuid} or ws-{user_id}-{uuid}
+            parts = connection_id.split('-')
+            
+            conn_user_key = None
+            if len(parts) >= 4 and parts[0] == 'ws':  # ws-org-user-uuid
+                conn_user_key = f"{parts[1]}-{parts[2]}"
+            elif len(parts) >= 3 and parts[0] == 'ws' and parts[1] != 'unauth':  # ws-user-uuid
+                conn_user_key = f"None-{parts[1]}"
+            
+            if conn_user_key == user_key:
+                matching_connections.append(connection_id)
+        
+        # Send to matching connections
+        if matching_connections:
+            dead_connections = []
+            for conn_id in matching_connections:
+                try:
+                    await self.active_connections[conn_id].send_json(message_data)
+                except Exception as e:
+                    logger.error(f"Error sending to {conn_id}: {e}")
+                    dead_connections.append(conn_id)
+            
+            # Clean up dead connections
+            for conn_id in dead_connections:
+                await self._remove_dead_connection(conn_id)
+            
+            logger.debug(f"Sent message to {len(matching_connections)} local connection(s) for user {user_key}")
+        else:
+            # This container doesn't have this user - that's fine, another container does
+            logger.debug(f"No local connections for user {user_key} (handled by another container)")
+
+    async def _subscribe_to_user_channel(self, org_id: Optional[int], user_id: int):
+        """
+        Subscribe to a user-specific channel in Redis Pub/Sub.
+        Uses reference counting to avoid redundant subscriptions for multi-tab users.
+        
+        Args:
+            org_id: Organization ID (optional)
+            user_id: User ID (required)
+        """
+        try:
+            if not self.pubsub:
+                return
+            
+            # Build channel name
+            user_key = f"{org_id}-{user_id}" if org_id else f"None-{user_id}"
+            channel = f"ws:user:{user_key}"
+            
+            # Increment reference count or initialize
+            if channel in self.subscribed_channels:
+                self.subscribed_channels[channel] += 1
+                logger.debug(f"User channel {channel} already subscribed (ref_count={self.subscribed_channels[channel]})")
+            else:
+                # First subscription for this user in this container
+                await self.pubsub.subscribe(channel)
+                self.subscribed_channels[channel] = 1
+                logger.info(f"Subscribed to user channel: {channel}")
+                
+        except Exception as e:
+            logger.error(f"Error subscribing to user channel: {e}", exc_info=True)
+
+    async def _unsubscribe_from_user_channel(self, org_id: Optional[int], user_id: int):
+        """
+        Unsubscribe from a user-specific channel when no more local connections exist.
+        Uses reference counting to keep subscription if other tabs still connected.
+        
+        Args:
+            org_id: Organization ID (optional)
+            user_id: User ID (required)
+        """
+        try:
+            if not self.pubsub:
+                return
+            
+            # Build channel name
+            user_key = f"{org_id}-{user_id}" if org_id else f"None-{user_id}"
+            channel = f"ws:user:{user_key}"
+            
+            if channel not in self.subscribed_channels:
+                return
+            
+            # Decrement reference count
+            self.subscribed_channels[channel] -= 1
+            
+            # If no more local connections for this user, unsubscribe
+            if self.subscribed_channels[channel] <= 0:
+                await self.pubsub.unsubscribe(channel)
+                del self.subscribed_channels[channel]
+                logger.info(f"Unsubscribed from user channel: {channel}")
+            else:
+                logger.debug(f"User channel {channel} still has local connections (ref_count={self.subscribed_channels[channel]})")
+                
+        except Exception as e:
+            logger.error(f"Error unsubscribing from user channel: {e}", exc_info=True)
 
     async def connect(self, websocket: WebSocket, kitsa_access_token: Optional[str] = None) -> str:
         """
-        Connect a websocket with multi-tab support.
+        Connect a websocket and store it locally in this container.
         Each new tab/device gets a unique connection ID with a random suffix.
-        All of a user's connections are tracked together for broadcasting.
         
         Args:
             websocket: The WebSocket instance to connect
@@ -183,25 +440,18 @@ class ConnectionManager:
             
             await websocket.accept()
 
-            # Store connection
+            # Store connection locally in this container
             self.active_connections[connection_id] = websocket
-
-            # Track user's connections for broadcasting (if authenticated)
+            
+            # Subscribe to user-specific channel if not already subscribed
             if user_id:
-                # Support both org-based and non-org users
-                # user_key format: "org_id-user_id" or "None-user_id"
-                user_key = f"{org_id}-{user_id}"
-                if user_key not in self.user_connections:
-                    self.user_connections[user_key] = set()
-                self.user_connections[user_key].add(connection_id)
-                
-                org_info = f"org={org_id}" if org_id else "no_org"
-                logger.info(
-                    f"New WebSocket connection: {connection_id} "
-                    f"(user={user_id}, {org_info}, total_tabs={len(self.user_connections[user_key])})"
-                )
-            else:
-                logger.info(f"New unauthenticated WebSocket connection: {connection_id}")
+                await self._subscribe_to_user_channel(org_id, user_id)
+            
+            org_info = f"org={org_id}" if org_id else "no_org"
+            logger.info(
+                f"New WebSocket connection: {connection_id} "
+                f"(user={user_id}, {org_info}, local_connections={len(self.active_connections)})"
+            )
 
             # Handshake so client knows their connection_id
             try:
@@ -222,72 +472,36 @@ class ConnectionManager:
 
     def disconnect(self, connection_id: str):
         """
-        Disconnect a WebSocket connection and cleanup user tracking.
+        Disconnect a WebSocket connection from local tracking.
         
         Args:
             connection_id: The connection identifier to disconnect
         """
         try:
-            if connection_id not in self.active_connections:
-                # Still need to clean up user_connections even if not in active
-                self._cleanup_user_connection(connection_id)
-                return
-            
-            # Remove from active connections
-            del self.active_connections[connection_id]
-
-            # Remove from user connections tracking
-            self._cleanup_user_connection(connection_id)
+            if connection_id in self.active_connections:
+                # Extract user info from connection_id to unsubscribe if needed
+                parts = connection_id.split('-')
+                org_id = None
+                user_id = None
+                
+                if len(parts) >= 4 and parts[0] == 'ws':  # ws-org-user-uuid
+                    org_id = int(parts[1]) if parts[1] != 'None' else None
+                    user_id = int(parts[2])
+                elif len(parts) >= 3 and parts[0] == 'ws' and parts[1] != 'unauth':  # ws-user-uuid
+                    user_id = int(parts[1])
+                
+                del self.active_connections[connection_id]
+                
+                # Unsubscribe from user channel if no more connections for this user
+                if user_id:
+                    asyncio.create_task(self._unsubscribe_from_user_channel(org_id, user_id))
+                
+                logger.info(f"WebSocket disconnected: {connection_id} (local_connections={len(self.active_connections)})")
+            else:
+                logger.debug(f"WebSocket disconnect called for non-existent connection: {connection_id}")
                 
         except Exception as e:
             logger.error(f"Error disconnecting WebSocket {connection_id}: {e}")
-    
-    def _cleanup_user_connection(self, connection_id: str):
-        """
-        Helper to clean up user_connections tracking for a connection.
-        Handles all connection ID formats.
-        
-        Args:
-            connection_id: The connection identifier to clean up
-        """
-        try:
-            # Parse connection_id to extract user_key
-            # Format: 
-            #   - With org: ws-{org_id}-{user_id}-{uuid} (4 parts)
-            #   - No org: ws-{user_id}-{uuid} (3 parts)
-            #   - Unauthenticated: ws-unauth-{uuid} (3 parts)
-            parts = connection_id.split('-')
-            
-            user_key = None
-            
-            if len(parts) >= 4 and parts[0] == 'ws':  # ws-org-user-uuid
-                # Handle case where UUID might have dashes
-                org_id_part = parts[1]
-                user_id_part = parts[2]
-                user_key = f"{org_id_part}-{user_id_part}"
-            elif len(parts) >= 3 and parts[0] == 'ws' and parts[1] != 'unauth':  # ws-user-uuid
-                user_id_part = parts[1]
-                user_key = f"None-{user_id_part}"
-            else:
-                # Unauthenticated or unrecognized format - no user_connections to clean
-                logger.debug(f"WebSocket disconnected: {connection_id} (no user tracking)")
-                return
-            
-            if user_key and user_key in self.user_connections:
-                self.user_connections[user_key].discard(connection_id)
-                remaining_tabs = len(self.user_connections[user_key])
-                
-                if not self.user_connections[user_key]:
-                    del self.user_connections[user_key]
-                    org_info = "with org" if parts[1] != "None" else "without org"
-                    logger.info(f"WebSocket disconnected: {connection_id} (user went offline, {org_info})")
-                else:
-                    logger.info(
-                        f"WebSocket disconnected: {connection_id} "
-                        f"(user still has {remaining_tabs} tab(s) open)"
-                    )
-        except Exception as e:
-            logger.error(f"Error cleaning up user connection {connection_id}: {e}")
 
     async def send_message(self, connection_id: str, message: Message):
         """
@@ -308,8 +522,14 @@ class ConnectionManager:
 
     async def send_to_user(self, org_id: Optional[int], user_id: int, message: dict):
         """
-        Send message to ALL of a user's connections (all tabs/devices).
-        This is the key method for multi-tab support!
+        Send message to ALL of a user's connections across ALL containers.
+        Uses Redis Pub/Sub to broadcast to all containers.
+        
+        Multi-container/multi-tab flow:
+        1. Publish message to Redis channel "ws:user:{org_id}-{user_id}"
+        2. ALL containers receive the message via their Pub/Sub listener
+        3. Each container checks if it has any connections for this user
+        4. Containers with matching connections send via WebSocket
         
         Supports both:
         - Org-based users: send_to_user(123, 456, message)
@@ -335,58 +555,51 @@ class ConnectionManager:
                 message={"type": "welcome", "message": "Please select an organization"}
             )
         """
-        # Support both org-based and non-org users
-        # user_key format: "org_id-user_id" or "None-user_id"
-        user_key = f"{org_id}-{user_id}"
+        try:
+            # Build user_key: "org_id-user_id" or "None-user_id"
+            user_key = f"{org_id}-{user_id}"
+            
+            # Publish to Redis - ALL containers will receive this
+            channel = f"ws:user:{user_key}"
+            
+            if self.redis_client:
+                await self.redis_client.publish(channel, json.dumps(message))
+                logger.debug(f"Published message to Redis channel: {channel}")
+            else:
+                logger.error("Redis client not initialized - cannot send message")
         
-        if user_key not in self.user_connections:
-            org_info = f"in org {org_id}" if org_id else "without org_id"
-            logger.warning(f"No connections found for user {user_id} {org_info}")
-            return
-        
-        # Send to all user's connections (all their tabs)
-        dead_connections = []
-        connection_ids = list(self.user_connections[user_key])  # Copy to avoid modification during iteration
-        
-        for conn_id in connection_ids:
-            if conn_id in self.active_connections:
-                try:
-                    await self.active_connections[conn_id].send_json(message)
-                except Exception as e:
-                    logger.error(f"Error sending to {conn_id}: {e}")
-                    dead_connections.append(conn_id)
-        
-        # Clean up dead connections
-        for conn_id in dead_connections:
-            await self._remove_dead_connection(conn_id)
-        
-        org_info = f"in org {org_id}" if org_id else "without org_id"
-        logger.debug(
-            f"Sent message to user {user_id} {org_info} "
-            f"({len(connection_ids)} tab(s), {len(dead_connections)} failed)"
-        )
+        except Exception as e:
+            logger.error(f"Error publishing message to user {user_id}: {e}", exc_info=True)
 
     async def broadcast(self, message: Message, exclude: Optional[str] = None):
         """
-        Broadcast a message to all active connections.
+        Broadcast a message to all active connections across ALL containers.
+        Uses Redis Pub/Sub to reach all containers.
+        
+        Multi-container flow:
+        1. Publish message to Redis channel "ws:broadcast"
+        2. ALL containers receive the message via their Pub/Sub listener
+        3. Each container sends to all its local connections (except excluded)
         
         Args:
             message: Message to broadcast
             exclude: Optional connection_id to exclude from broadcast
         """
-        dead_connections = []
-        for connection_id, websocket in self.active_connections.items():
-            if connection_id == exclude:
-                continue
-            try:
-                await websocket.send_text(json.dumps(message.to_dict()))
-            except Exception as e:
-                logger.error(f"Error broadcasting to {connection_id}: {e}")
-                dead_connections.append(connection_id)
+        try:
+            # Prepare message with exclusion info
+            message_dict = message.to_dict()
+            if exclude:
+                message_dict['_exclude_connection_id'] = exclude
+            
+            # Publish to Redis - ALL containers will receive this
+            if self.redis_client:
+                await self.redis_client.publish('ws:broadcast', json.dumps(message_dict))
+                logger.debug("Published broadcast message to Redis")
+            else:
+                logger.error("Redis client not initialized - cannot broadcast")
         
-        # Clean up dead connections
-        for connection_id in dead_connections:
-            await self._remove_dead_connection(connection_id)
+        except Exception as e:
+            logger.error(f"Error broadcasting message: {e}", exc_info=True)
 
     async def _remove_dead_connection(self, connection_id: str):
         """
@@ -400,34 +613,73 @@ class ConnectionManager:
         self.disconnect(connection_id)
 
     def get_connection_count(self) -> int:
-        """Get the total number of active connections (all tabs)."""
+        """Get the total number of active connections in this container."""
         return len(self.active_connections)
     
     def get_user_connection_count(self, org_id: Optional[int], user_id: int) -> int:
-        """Get the number of active connections for a specific user (number of tabs)."""
+        """
+        Get the number of active connections for a specific user in this container only.
+        Note: In multi-container setup, user may have more connections in other containers.
+        """
         user_key = f"{org_id}-{user_id}"
-        return len(self.user_connections.get(user_key, set()))
+        
+        # Count local connections matching this user
+        count = 0
+        for connection_id in self.active_connections.keys():
+            parts = connection_id.split('-')
+            conn_user_key = None
+            
+            if len(parts) >= 4 and parts[0] == 'ws':
+                conn_user_key = f"{parts[1]}-{parts[2]}"
+            elif len(parts) >= 3 and parts[0] == 'ws' and parts[1] != 'unauth':
+                conn_user_key = f"None-{parts[1]}"
+            
+            if conn_user_key == user_key:
+                count += 1
+        
+        return count
     
     def is_user_online(self, org_id: Optional[int], user_id: int) -> bool:
-        """Check if a user has any active connections (is online)."""
+        """
+        Check if a user has any active connections in this container.
+        Note: In multi-container setup, user may be online in other containers.
+        """
         return self.get_user_connection_count(org_id, user_id) > 0
 
     def is_connected(self, connection_id: str) -> bool:
-        """Check if a specific connection ID is currently connected."""
+        """Check if a specific connection ID is currently connected in this container."""
         return connection_id in self.active_connections
     
     def get_online_users_count(self) -> int:
-        """Get the number of unique online users (regardless of how many tabs they have)."""
-        return len(self.user_connections)
+        """
+        Get the number of unique online users in this container.
+        Note: In multi-container setup, total online users may be higher.
+        """
+        unique_users = set()
+        
+        for connection_id in self.active_connections.keys():
+            parts = connection_id.split('-')
+            user_key = None
+            
+            if len(parts) >= 4 and parts[0] == 'ws':
+                user_key = f"{parts[1]}-{parts[2]}"
+            elif len(parts) >= 3 and parts[0] == 'ws' and parts[1] != 'unauth':
+                user_key = f"None-{parts[1]}"
+            
+            if user_key:
+                unique_users.add(user_key)
+        
+        return len(unique_users)
     
     async def graceful_shutdown(self):
         """
-        Gracefully shutdown all WebSocket connections.
+        Gracefully shutdown all WebSocket connections and Redis Pub/Sub.
         
         Called during server shutdown to:
         1. Notify all clients of shutdown
         2. Close all connections cleanly
-        3. Reset any stuck conversations to 'active' status
+        3. Stop Redis Pub/Sub listener
+        4. Reset any stuck conversations to 'active' status
         
         This prevents conversations from being stuck in 'in_progress' state
         after server restart.
@@ -463,7 +715,9 @@ class ConnectionManager:
         
         # Clear all tracking
         self.active_connections.clear()
-        self.user_connections.clear()
+        
+        # Stop Redis Pub/Sub listener
+        await self.stop_pubsub_listener()
         
         # Reset stuck conversations in database
         try:
