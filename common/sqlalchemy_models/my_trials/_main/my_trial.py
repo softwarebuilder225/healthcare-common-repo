@@ -116,6 +116,7 @@ class MyTrialDeliverable(Base):
     """
     __tablename__ = "my_trial_deliverables"
     __table_args__ = (
+        UniqueConstraint('module_id', 'deliverable_type', name='uq_my_trial_deliverables_module_deliverable_type'),
         {'schema': 'my_trials'}
     )
 
@@ -191,6 +192,7 @@ class MyTrialSection(Base):
     """
     __tablename__ = "my_trial_sections"
     __table_args__ = (
+        UniqueConstraint('deliverable_id', 'section_type', name='uq_my_trial_sections_deliverable_section_type'),
         {'schema': 'my_trials'}
     )
 
