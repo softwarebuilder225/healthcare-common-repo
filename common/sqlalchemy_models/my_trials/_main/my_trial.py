@@ -269,6 +269,7 @@ class MyTrialStage(Base):
     deliverable_id          = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=False)
     section_id              = Column(BigInteger, ForeignKey('my_trials.my_trial_sections.id', ondelete="CASCADE"), nullable=False)
     
+    workflow_id             = Column(Integer, nullable=False)
     stage_type              = Column(String(100), nullable=False)  # draft, review, approval, etc.
     stage_name              = Column(String(255), nullable=False)
     stage_description       = Column(Text)
