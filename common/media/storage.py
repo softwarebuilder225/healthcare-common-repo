@@ -156,3 +156,15 @@ class S3MediaStorage:
         """
         objects = self.list_objects(prefix)
         return self.delete_objects(objects)
+
+    def download(self, s3_key: str) -> Optional[bytes]:
+        """Download file from S3"""
+        try:
+            response = self.s3_client.get_object(
+                Bucket=self.bucket,
+                Key=s3_key
+            )
+            return response['Body'].read()
+        except ClientError as e:
+            logger.error(f"Error downloading from S3: {str(e)}")
+            return None

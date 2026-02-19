@@ -1,5 +1,15 @@
 import os
-from litellm import completion
+from litellm import completion, logging
+from enum import Enum
+from logging import getLogger
+
+logging = getLogger(__name__)
+
+
+class ModelProvider(Enum):
+    BEDROCK_CLAUDE_SONNET_4_5 = "bedrock/us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+    BEDROCK_CLAUDE_SONNET_4_6 = "bedrock/us.anthropic.claude-sonnet-4-6"
+    OPENAI_5_mini = "gpt-5-mini"
 
 class LiteLLMClient:
     """
@@ -7,12 +17,12 @@ class LiteLLMClient:
     Allows flexible model selection and configuration.
     """
 
-    def __init__(self, variable_name, model_name: str, api_key: str = None, **kwargs):
+    def __init__(self, model_name: str, variable_name: str = None, api_key: str = None, **kwargs):
         """
         Initialize the LiteLLM client with a model and optional configuration.
         
         Args:
-            variable_name (str): Environment variable name to store the API key
+            variable_name (str, optional): Environment variable name to store the API key
             model_name (str): Name of the model (e.g., 'gpt-3.5-turbo', 'claude-3-opus', etc.)
             api_key (str, optional): API key for the model provider
             **kwargs: Additional parameters for model configuration
@@ -23,7 +33,10 @@ class LiteLLMClient:
 
         # Set API key in environment if provided
         if self.api_key:
-            os.environ[variable_name] = self.api_key
+            if variable_name:
+                os.environ[variable_name] = self.api_key
+            else:
+                os.environ["ANTHROPIC_API_KEY"] = self.api_key
         
     def generate_response(self, prompt: str, system_prompt: str = None, **call_kwargs) -> str:
         """
@@ -54,8 +67,8 @@ class LiteLLMClient:
                 **combined_kwargs
             )
 
-            # Extract and return the response content
-            print("this is the response: ", response.choices[0].message.content.strip())
+            # Extract and return the response             
+            logging.debug("this is the response: %s", response.choices[0].message.content.strip())
             return response.choices[0].message.content.strip()
 
 
