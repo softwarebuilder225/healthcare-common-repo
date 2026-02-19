@@ -279,7 +279,11 @@ class MyTrialStage(Base):
     
     sequence_order           = Column(Integer)
     
-    stage_config            = Column(JSONB, server_default=text("'{}'::jsonb"))
+    is_required             = Column(Boolean, default=True, nullable=False, server_default='true')
+    can_skip                = Column(Boolean, default=False, nullable=False, server_default='false')
+    min_approvers           = Column(Integer, default=1, nullable=False, server_default='1')
+    max_approvers           = Column(Integer, default=1, nullable=False, server_default='1')
+    workflow_actions        = Column(JSONB, server_default=text("'{}'::jsonb"))
     tags                    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     notes                   = Column(Text)
     
