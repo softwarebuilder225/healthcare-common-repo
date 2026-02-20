@@ -60,7 +60,8 @@ class MyTrial(Base):
     
     # Relationships
     modules                 = relationship("MyTrialModule", back_populates="trial", cascade="all, delete-orphan", passive_deletes=True)
-    trial_access            = relationship("MyTrialAccess", back_populates="trial", cascade="all, delete-orphan", passive_deletes=True)
+    trial_users             = relationship("MyTrialUser", cascade="all, delete-orphan", passive_deletes=True)
+    trial_access            = relationship("MyTrialUserTrialAccess", back_populates="trial", cascade="all, delete-orphan", passive_deletes=True)
     data_hub_documents      = relationship("MyTrialDataHub", back_populates="trial", cascade="all, delete-orphan", passive_deletes=True)
     
     @classmethod
@@ -102,7 +103,7 @@ class MyTrialModule(Base):
     # Relationships
     trial                   = relationship("MyTrial", back_populates="modules", passive_deletes=True)
     deliverables            = relationship("MyTrialDeliverable", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
-    module_access           = relationship("MyTrialModuleAccess", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
+    module_access           = relationship("MyTrialUserModuleAccess", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
 
 
 # -------------------------------------------------------------------------
@@ -146,7 +147,7 @@ class MyTrialDeliverable(Base):
     # TODO: Refactor - WorkflowDefinition class deleted, use RefStages instead
     # workflow_definition     = relationship("WorkflowDefinition", passive_deletes=True)
     sections                = relationship("MyTrialSection", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
-    deliverable_access      = relationship("MyTrialDeliverableAccess", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    deliverable_access      = relationship("MyTrialUserDeliverableAccess", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     deliverable_context     = relationship("MyTrialDeliverableContext", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     conversations           = relationship("Conversation", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     shared_conversations    = relationship("SharedConversation", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
@@ -217,7 +218,7 @@ class MyTrialSection(Base):
     # Relationships
     deliverable             = relationship("MyTrialDeliverable", back_populates="sections", passive_deletes=True)
     stages                  = relationship("MyTrialStage", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
-    section_access          = relationship("MyTrialSectionAccess", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    section_access          = relationship("MyTrialUserSectionAccess", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     section_context         = relationship("MyTrialSectionContext", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     
     # Legacy section relationships (migrated from old SectionList)
@@ -289,4 +290,4 @@ class MyTrialStage(Base):
     
     # Relationships
     section                 = relationship("MyTrialSection", back_populates="stages", passive_deletes=True)
-    stage_access            = relationship("MyTrialStageAccess", back_populates="stage", cascade="all, delete-orphan", passive_deletes=True)
+    stage_access            = relationship("MyTrialUserStageAccess", back_populates="stage", cascade="all, delete-orphan", passive_deletes=True)

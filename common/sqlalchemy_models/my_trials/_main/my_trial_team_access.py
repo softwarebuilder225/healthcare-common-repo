@@ -16,6 +16,7 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from common.sqlalchemy_models.base_class import Base
+from .enum import AccessLevel
 
 
 # -------------------------------------------------------------------------
@@ -41,11 +42,6 @@ class MyTrialTeam(Base):
     
     is_active       = Column(Boolean, default=True)
     
-    # Metadata
-    created_by_user_id = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"))
-    created_at         = Column(DateTime(timezone=True), default=func.now())
-    updated_at         = Column(DateTime(timezone=True), default=func.now(), onupdate=func.now())
-    
     # Relationships
     members         = relationship("MyTrialTeamMember", back_populates="team", cascade="all, delete-orphan")
 
@@ -66,10 +62,7 @@ class MyTrialTeamMember(Base):
     user_id         = Column(BigInteger, ForeignKey('users.users.id', ondelete="CASCADE"), nullable=False)
     org_id          = Column(BigInteger, ForeignKey('users.organizations.id', ondelete="CASCADE"), nullable=False)
     
-    # Metadata
-    added_by_user_id = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"))
-    added_at         = Column(DateTime(timezone=True), default=func.now())
-    is_active        = Column(Boolean, default=True)
+    is_active       = Column(Boolean, default=True)
     
     # Relationships
     team            = relationship("MyTrialTeam", back_populates="members")
@@ -79,11 +72,11 @@ class MyTrialTeamMember(Base):
 # Team-Based Permissions (one table per hierarchy level)
 # -------------------------------------------------------------------------
 
-class MyTrialTeamAccess(Base):
+class MyTrialTeamTrialAccess(Base):
     """Team permissions at TRIAL level"""
-    __tablename__ = "my_trial_team_access"
+    __tablename__ = "my_trial_team_trial_access"
     __table_args__ = (
-        UniqueConstraint('trial_id', 'team_id', name='uq_my_trial_team_access'),
+        UniqueConstraint('trial_id', 'team_id', name='uq_my_trial_team_trial_access'),
         {'schema': 'my_trials'}
     )
 
@@ -91,8 +84,7 @@ class MyTrialTeamAccess(Base):
     trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
     team_id                 = Column(BigInteger, ForeignKey('my_trials.my_trial_teams.id', ondelete="CASCADE"), nullable=False)
     
-    access_level            = Column(Enum('deny', 'none', 'view', 'member', 'admin', 
-                                         name='access_level', schema='my_trials'), 
+    access_level            = Column(Enum(AccessLevel, values_callable=lambda x: [e.value for e in x], schema='my_trials'),
                                     nullable=False, default="view")
     
     # Metadata
@@ -115,8 +107,7 @@ class MyTrialTeamModuleAccess(Base):
     module_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete="CASCADE"), nullable=False)
     team_id                 = Column(BigInteger, ForeignKey('my_trials.my_trial_teams.id', ondelete="CASCADE"), nullable=False)
     
-    access_level            = Column(Enum('deny', 'none', 'view', 'member', 'admin', 
-                                         name='access_level', schema='my_trials'), 
+    access_level            = Column(Enum(AccessLevel, values_callable=lambda x: [e.value for e in x], schema='my_trials'),
                                     nullable=False, default="view")
     
     granted_by_user_id      = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"))
@@ -139,8 +130,7 @@ class MyTrialTeamDeliverableAccess(Base):
     deliverable_id          = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=False)
     team_id                 = Column(BigInteger, ForeignKey('my_trials.my_trial_teams.id', ondelete="CASCADE"), nullable=False)
     
-    access_level            = Column(Enum('deny', 'none', 'view', 'member', 'admin', 
-                                         name='access_level', schema='my_trials'), 
+    access_level            = Column(Enum(AccessLevel, values_callable=lambda x: [e.value for e in x], schema='my_trials'),
                                     nullable=False, default="view")
     
     granted_by_user_id      = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"))
@@ -164,8 +154,7 @@ class MyTrialTeamSectionAccess(Base):
     section_id              = Column(BigInteger, ForeignKey('my_trials.my_trial_sections.id', ondelete="CASCADE"), nullable=False)
     team_id                 = Column(BigInteger, ForeignKey('my_trials.my_trial_teams.id', ondelete="CASCADE"), nullable=False)
     
-    access_level            = Column(Enum('deny', 'none', 'view', 'member', 'admin', 
-                                         name='access_level', schema='my_trials'), 
+    access_level            = Column(Enum(AccessLevel, values_callable=lambda x: [e.value for e in x], schema='my_trials'),
                                     nullable=False, default="view")
     
     granted_by_user_id      = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"))
