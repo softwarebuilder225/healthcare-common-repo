@@ -16,11 +16,11 @@ from common.sqlalchemy_models.my_trials._main import (
     MyTrialDeliverable,
     MyTrialSection,
     MyTrialStage,
-    MyTrialAccess,
-    MyTrialModuleAccess,
-    MyTrialDeliverableAccess,
-    MyTrialSectionAccess,
-    MyTrialStageAccess,
+    MyTrialUserTrialAccess,
+    MyTrialUserModuleAccess,
+    MyTrialUserDeliverableAccess,
+    MyTrialUserSectionAccess,
+    MyTrialUserStageAccess,
     AccessLevel
 )
 from common.sqlalchemy_models.user import OrganizationMember
@@ -68,11 +68,11 @@ class TrialPermissionChecker:
         
         # Choose the right access table based on level
         access_table = {
-            "trial": MyTrialAccess,
-            "module": MyTrialModuleAccess,
-            "deliverable": MyTrialDeliverableAccess,
-            "section": MyTrialSectionAccess,
-            "stage": MyTrialStageAccess
+            "trial": MyTrialUserTrialAccess,
+            "module": MyTrialUserModuleAccess,
+            "deliverable": MyTrialUserDeliverableAccess,
+            "section": MyTrialUserSectionAccess,
+            "stage": MyTrialUserStageAccess
         }[level]
         
         # ID column name
@@ -121,11 +121,11 @@ class TrialPermissionChecker:
         org_ids = self.get_user_orgs(user_id)
         
         access_table = {
-            "trial": MyTrialAccess,
-            "module": MyTrialModuleAccess,
-            "deliverable": MyTrialDeliverableAccess,
-            "section": MyTrialSectionAccess,
-            "stage": MyTrialStageAccess
+            "trial": MyTrialUserTrialAccess,
+            "module": MyTrialUserModuleAccess,
+            "deliverable": MyTrialUserDeliverableAccess,
+            "section": MyTrialUserSectionAccess,
+            "stage": MyTrialUserStageAccess
         }[level]
         
         id_column_name = f"{level}_id"
@@ -184,11 +184,11 @@ class TrialPermissionChecker:
         
         # Access table
         access_table = {
-            "trial": MyTrialAccess,
-            "module": MyTrialModuleAccess,
-            "deliverable": MyTrialDeliverableAccess,
-            "section": MyTrialSectionAccess,
-            "stage": MyTrialStageAccess
+            "trial": MyTrialUserTrialAccess,
+            "module": MyTrialUserModuleAccess,
+            "deliverable": MyTrialUserDeliverableAccess,
+            "section": MyTrialUserSectionAccess,
+            "stage": MyTrialUserStageAccess
         }[level]
         
         # Build query
@@ -224,12 +224,12 @@ class TrialPermissionChecker:
         """
         org_ids = self.get_user_orgs(user_id)
         
-        owner_access = self.db.query(MyTrialAccess).filter(
-            MyTrialAccess.trial_id == trial_id,
-            MyTrialAccess.is_owner == True,
-            MyTrialAccess.is_active == True,
-            MyTrialAccess.user_id == user_id,
-            MyTrialAccess.org_id.in_(org_ids)
+        owner_access = self.db.query(MyTrialUserTrialAccess).filter(
+            MyTrialUserTrialAccess.trial_id == trial_id,
+            MyTrialUserTrialAccess.is_owner == True,
+            MyTrialUserTrialAccess.is_active == True,
+            MyTrialUserTrialAccess.user_id == user_id,
+            MyTrialUserTrialAccess.org_id.in_(org_ids)
         ).first()
         
         return owner_access is not None
@@ -318,11 +318,11 @@ def grant_access(db: Session,
     }[level]
     
     access_table = {
-        "trial": MyTrialAccess,
-        "module": MyTrialModuleAccess,
-        "deliverable": MyTrialDeliverableAccess,
-        "section": MyTrialSectionAccess,
-        "stage": MyTrialStageAccess
+        "trial": MyTrialUserTrialAccess,
+        "module": MyTrialUserModuleAccess,
+        "deliverable": MyTrialUserDeliverableAccess,
+        "section": MyTrialUserSectionAccess,
+        "stage": MyTrialUserStageAccess
     }[level]
     
     # Fetch the entity to get ancestor IDs
@@ -387,11 +387,11 @@ def revoke_access(db: Session,
     
     # Get access table
     access_table = {
-        "trial": MyTrialAccess,
-        "module": MyTrialModuleAccess,
-        "deliverable": MyTrialDeliverableAccess,
-        "section": MyTrialSectionAccess,
-        "stage": MyTrialStageAccess
+        "trial": MyTrialUserTrialAccess,
+        "module": MyTrialUserModuleAccess,
+        "deliverable": MyTrialUserDeliverableAccess,
+        "section": MyTrialUserSectionAccess,
+        "stage": MyTrialUserStageAccess
     }[level]
     
     # Find and deactivate access
@@ -432,15 +432,15 @@ def revoke_all_trial_access(db: Session, user_id: int, trial_id: int,
     
     # Revoke at all levels using trial_id
     filter_conditions = [
-        MyTrialAccess.trial_id == trial_id,
-        MyTrialModuleAccess.trial_id == trial_id,
-        MyTrialDeliverableAccess.trial_id == trial_id,
-        MyTrialSectionAccess.trial_id == trial_id,
-        MyTrialStageAccess.trial_id == trial_id,
+        MyTrialUserTrialAccess.trial_id == trial_id,
+        MyTrialUserModuleAccess.trial_id == trial_id,
+        MyTrialUserDeliverableAccess.trial_id == trial_id,
+        MyTrialUserSectionAccess.trial_id == trial_id,
+        MyTrialUserStageAccess.trial_id == trial_id,
     ]
     
-    for access_table in [MyTrialAccess, MyTrialModuleAccess, MyTrialDeliverableAccess, 
-                         MyTrialSectionAccess, MyTrialStageAccess]:
+    for access_table in [MyTrialUserTrialAccess, MyTrialUserModuleAccess, MyTrialUserDeliverableAccess, 
+                         MyTrialUserSectionAccess, MyTrialUserStageAccess]:
         query = db.query(access_table).filter(access_table.trial_id == trial_id)
         
         if target_user_id:

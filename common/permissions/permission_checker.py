@@ -12,16 +12,16 @@ from datetime import datetime, timedelta
 import json
 
 from common.sqlalchemy_models.my_trials._main.enum import AccessLevel
-from common.sqlalchemy_models.my_trials._main.my_trial_permissions import (
-    MyTrialAccess,
-    MyTrialModuleAccess,
-    MyTrialDeliverableAccess,
-    MyTrialSectionAccess,
+from common.sqlalchemy_models.my_trials._main.my_trial_user_access import (
+    MyTrialUserTrialAccess,
+    MyTrialUserModuleAccess,
+    MyTrialUserDeliverableAccess,
+    MyTrialUserSectionAccess,
 )
-from common.sqlalchemy_models.my_trials._main.my_trial_teams import (
+from common.sqlalchemy_models.my_trials._main.my_trial_team_access import (
     MyTrialTeam,
     MyTrialTeamMember,
-    MyTrialTeamAccess,
+    MyTrialTeamTrialAccess,
     MyTrialTeamModuleAccess,
     MyTrialTeamDeliverableAccess,
     MyTrialTeamSectionAccess,
@@ -247,11 +247,11 @@ class PermissionChecker:
         
         # Fetch user direct permission
         user_perm_result = await self.db.execute(
-            select(MyTrialAccess.access_level).where(
-                MyTrialAccess.trial_id == trial_id,
-                MyTrialAccess.user_id == user_id,
-                MyTrialAccess.org_id == org_id,
-                MyTrialAccess.is_active == True
+            select(MyTrialUserTrialAccess.access_level).where(
+                MyTrialUserTrialAccess.trial_id == trial_id,
+                MyTrialUserTrialAccess.user_id == user_id,
+                MyTrialUserTrialAccess.org_id == org_id,
+                MyTrialUserTrialAccess.is_active == True
             )
         )
         user_perm = user_perm_result.scalar_one_or_none()
@@ -264,10 +264,10 @@ class PermissionChecker:
         team_perms = []
         if team_ids:
             team_perm_result = await self.db.execute(
-                select(MyTrialTeamAccess.access_level).where(
-                    MyTrialTeamAccess.trial_id == trial_id,
-                    MyTrialTeamAccess.team_id.in_(team_ids),
-                    MyTrialTeamAccess.is_active == True
+                select(MyTrialTeamTrialAccess.access_level).where(
+                    MyTrialTeamTrialAccess.trial_id == trial_id,
+                    MyTrialTeamTrialAccess.team_id.in_(team_ids),
+                    MyTrialTeamTrialAccess.is_active == True
                 )
             )
             team_perms = [row[0] for row in team_perm_result.fetchall()]
@@ -299,11 +299,11 @@ class PermissionChecker:
         
         # Fetch module-level permissions (user + teams)
         user_perm_result = await self.db.execute(
-            select(MyTrialModuleAccess.access_level).where(
-                MyTrialModuleAccess.module_id == module_id,
-                MyTrialModuleAccess.user_id == user_id,
-                MyTrialModuleAccess.org_id == org_id,
-                MyTrialModuleAccess.is_active == True
+            select(MyTrialUserModuleAccess.access_level).where(
+                MyTrialUserModuleAccess.module_id == module_id,
+                MyTrialUserModuleAccess.user_id == user_id,
+                MyTrialUserModuleAccess.org_id == org_id,
+                MyTrialUserModuleAccess.is_active == True
             )
         )
         user_module_perm = user_perm_result.scalar_one_or_none()
@@ -349,11 +349,11 @@ class PermissionChecker:
         
         # Fetch deliverable-level permissions
         user_perm_result = await self.db.execute(
-            select(MyTrialDeliverableAccess.access_level).where(
-                MyTrialDeliverableAccess.deliverable_id == deliverable_id,
-                MyTrialDeliverableAccess.user_id == user_id,
-                MyTrialDeliverableAccess.org_id == org_id,
-                MyTrialDeliverableAccess.is_active == True
+            select(MyTrialUserDeliverableAccess.access_level).where(
+                MyTrialUserDeliverableAccess.deliverable_id == deliverable_id,
+                MyTrialUserDeliverableAccess.user_id == user_id,
+                MyTrialUserDeliverableAccess.org_id == org_id,
+                MyTrialUserDeliverableAccess.is_active == True
             )
         )
         user_deliv_perm = user_perm_result.scalar_one_or_none()
@@ -399,11 +399,11 @@ class PermissionChecker:
         
         # Fetch section-level permissions
         user_perm_result = await self.db.execute(
-            select(MyTrialSectionAccess.access_level).where(
-                MyTrialSectionAccess.section_id == section_id,
-                MyTrialSectionAccess.user_id == user_id,
-                MyTrialSectionAccess.org_id == org_id,
-                MyTrialSectionAccess.is_active == True
+            select(MyTrialUserSectionAccess.access_level).where(
+                MyTrialUserSectionAccess.section_id == section_id,
+                MyTrialUserSectionAccess.user_id == user_id,
+                MyTrialUserSectionAccess.org_id == org_id,
+                MyTrialUserSectionAccess.is_active == True
             )
         )
         user_section_perm = user_perm_result.scalar_one_or_none()
