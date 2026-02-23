@@ -388,7 +388,9 @@ def with_cache_invalidation(
                         except Exception as e:
                             logger.warning(f"Cache invalidation error: {e}")
                     
-                    asyncio.create_task(invalidate())
+                    # Await invalidation to ensure it completes before returning
+                    # This prevents race conditions where the next request gets stale cached data
+                    await invalidate()
             
             return result
         
