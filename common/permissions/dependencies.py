@@ -21,15 +21,14 @@ from typing import Callable
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from common.db.dependencies import get_db
-from common.auth.dependencies import get_current_user
+from common.db.session import get_async_db
+from common.auth.dependencies import get_current_user_context
 from common.sqlalchemy_models.my_trials._main.enum import AccessLevel
-from common.sqlalchemy_models.users.users import User
 from .permission_checker import PermissionChecker
 
 
 async def get_permission_checker(
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_async_db)
 ) -> PermissionChecker:
     """Get PermissionChecker instance"""
     return PermissionChecker(db)
@@ -58,12 +57,12 @@ def require_trial_access(required_level: AccessLevel = AccessLevel.VIEW):
     """
     async def check_access(
         trial_id: int,
-        user: User = Depends(get_current_user),
+        user_context: dict = Depends(get_current_user_context),
         checker: PermissionChecker = Depends(get_permission_checker)
-    ) -> User:
+    ) -> dict:
         has_access, actual_level = await checker.check_trial_access(
-            user_id=user.id,
-            org_id=user.active_org_id,  # Assumes user has active_org_id
+            user_id=user_context["user_id"],
+            org_id=user_context["active_org_id"],
             trial_id=trial_id,
             required_level=required_level
         )
@@ -74,9 +73,8 @@ def require_trial_access(required_level: AccessLevel = AccessLevel.VIEW):
                 detail=f"Insufficient permissions. Required: {required_level.value}, Actual: {actual_level.value}"
             )
         
-        # Attach permission info to user object for later use
-        user.trial_access_level = actual_level
-        return user
+        user_context["trial_access_level"] = actual_level
+        return user_context
     
     return check_access
 
@@ -97,12 +95,12 @@ def require_module_access(required_level: AccessLevel = AccessLevel.VIEW):
     async def check_access(
         trial_id: int,
         module_id: int,
-        user: User = Depends(get_current_user),
+        user_context: dict = Depends(get_current_user_context),
         checker: PermissionChecker = Depends(get_permission_checker)
-    ) -> User:
+    ) -> dict:
         has_access, actual_level = await checker.check_module_access(
-            user_id=user.id,
-            org_id=user.active_org_id,
+            user_id=user_context["user_id"],
+            org_id=user_context["active_org_id"],
             trial_id=trial_id,
             module_id=module_id,
             required_level=required_level
@@ -114,8 +112,8 @@ def require_module_access(required_level: AccessLevel = AccessLevel.VIEW):
                 detail=f"Insufficient permissions. Required: {required_level.value}, Actual: {actual_level.value}"
             )
         
-        user.module_access_level = actual_level
-        return user
+        user_context["module_access_level"] = actual_level
+        return user_context
     
     return check_access
 
@@ -138,12 +136,12 @@ def require_deliverable_access(required_level: AccessLevel = AccessLevel.VIEW):
         trial_id: int,
         module_id: int,
         deliverable_id: int,
-        user: User = Depends(get_current_user),
+        user_context: dict = Depends(get_current_user_context),
         checker: PermissionChecker = Depends(get_permission_checker)
-    ) -> User:
+    ) -> dict:
         has_access, actual_level = await checker.check_deliverable_access(
-            user_id=user.id,
-            org_id=user.active_org_id,
+            user_id=user_context["user_id"],
+            org_id=user_context["active_org_id"],
             trial_id=trial_id,
             module_id=module_id,
             deliverable_id=deliverable_id,
@@ -156,8 +154,8 @@ def require_deliverable_access(required_level: AccessLevel = AccessLevel.VIEW):
                 detail=f"Insufficient permissions. Required: {required_level.value}, Actual: {actual_level.value}"
             )
         
-        user.deliverable_access_level = actual_level
-        return user
+        user_context["deliverable_access_level"] = actual_level
+        return user_context
     
     return check_access
 
@@ -182,12 +180,12 @@ def require_section_access(required_level: AccessLevel = AccessLevel.VIEW):
         module_id: int,
         deliverable_id: int,
         section_id: int,
-        user: User = Depends(get_current_user),
+        user_context: dict = Depends(get_current_user_context),
         checker: PermissionChecker = Depends(get_permission_checker)
-    ) -> User:
+    ) -> dict:
         has_access, actual_level = await checker.check_section_access(
-            user_id=user.id,
-            org_id=user.active_org_id,
+            user_id=user_context["user_id"],
+            org_id=user_context["active_org_id"],
             trial_id=trial_id,
             module_id=module_id,
             deliverable_id=deliverable_id,
@@ -201,15 +199,15 @@ def require_section_access(required_level: AccessLevel = AccessLevel.VIEW):
                 detail=f"Insufficient permissions. Required: {required_level.value}, Actual: {actual_level.value}"
             )
         
-        user.section_access_level = actual_level
-        return user
+        user_context["section_access_level"] = actual_level
+        return user_context
     
     return check_access
 
 
 async def get_current_user_permissions(
     trial_id: int,
-    user: User = Depends(get_current_user),
+    user_context: dict = Depends(get_current_user_context),
     checker: PermissionChecker = Depends(get_permission_checker)
 ) -> dict:
     """
@@ -220,13 +218,15 @@ async def get_current_user_permissions(
     Returns:
         Dict with permission levels at all hierarchy levels
     """
+    user_id = user_context["user_id"]
+    org_id = user_context["active_org_id"]
     has_trial, trial_level = await checker.check_trial_access(
-        user.id, user.active_org_id, trial_id, AccessLevel.VIEW
+        user_id, org_id, trial_id, AccessLevel.VIEW
     )
     
     return {
-        "user_id": user.id,
-        "org_id": user.active_org_id,
+        "user_id": user_id,
+        "org_id": org_id,
         "trial_id": trial_id,
         "trial_access_level": trial_level.value if has_trial else "none",
         "can_view_trial": trial_level >= AccessLevel.VIEW,
