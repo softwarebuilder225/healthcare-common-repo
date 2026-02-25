@@ -54,7 +54,7 @@ class MyTrialDataHub(Base):
     # Relationships
     trial                   = relationship("MyTrial", back_populates="data_hub_documents", passive_deletes=True)
     embeddings              = relationship("MyTrialDataHubEmbedding", back_populates="data_hub_content", cascade="all, delete-orphan", passive_deletes=True)
-    deliverable_associations = relationship("MyTrialDataHubDeliverables", back_populates="data_hub", cascade="all, delete-orphan", passive_deletes=True)
+    associations            = relationship("MyTrialDataHubAssociations", back_populates="data_hub", cascade="all, delete-orphan", passive_deletes=True)
     knowledge_base_entries  = relationship("KnowledgeBase", back_populates="my_trials_data_hub_content", passive_deletes=True)
 
 class MyTrialDataHubEmbedding(Base):
@@ -78,21 +78,26 @@ class MyTrialDataHubEmbedding(Base):
     data_hub_content                = relationship("MyTrialDataHub", back_populates="embeddings", passive_deletes=True)
 
 
-class MyTrialDataHubDeliverables(Base):
+class MyTrialDataHubAssociations(Base):
     """
-    Junction table for many-to-many relationship between MyTrialDataHub and MyTrialDeliverable.
-    Allows one data hub artifact to be associated with multiple deliverables.
+    Junction table linking a MyTrialDataHub document to a trial, module, and/or deliverable.
+    Supports trial-level (trial_id set, others null), module-level (trial_id + module_id set,
+    deliverable_id null), and deliverable-level (all set) associations.
     """
-    __tablename__ = "my_trial_data_hub_deliverables"
+    __tablename__ = "my_trial_data_hub_associations"
     __table_args__ = (
-        UniqueConstraint('data_hub_id', 'deliverable_id', name='uq_data_hub_deliverable'),
+        UniqueConstraint('data_hub_id', 'trial_id', 'module_id', 'deliverable_id', name='uq_data_hub_association'),
         {'schema': 'my_trials'}
     )
-    
+
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     data_hub_id             = Column(BigInteger, ForeignKey('my_trials.my_trial_data_hub.id', ondelete="CASCADE"), nullable=False)
-    deliverable_id          = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=False)
-        
+    trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=True)
+    module_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete="CASCADE"), nullable=True)
+    deliverable_id          = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=True)
+
     # Relationships
-    data_hub                = relationship("MyTrialDataHub", back_populates="deliverable_associations", passive_deletes=True)
+    data_hub                = relationship("MyTrialDataHub", back_populates="associations", passive_deletes=True)
+    trial                   = relationship("MyTrial", passive_deletes=True)
+    module                  = relationship("MyTrialModule", back_populates="data_hub_associations", passive_deletes=True)
     deliverable             = relationship("MyTrialDeliverable", back_populates="data_hub_associations", passive_deletes=True)
