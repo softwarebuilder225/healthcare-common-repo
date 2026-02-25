@@ -41,6 +41,7 @@ from common.sqlalchemy_models.my_trials._main.my_trial_team_access import (
 from common.sqlalchemy_models.my_trials._main.my_trial import (
     MyTrialModule,
     MyTrialDeliverable,
+    MyTrialSection,
 )
 from common.cache.redis_session import get_redis_client
 
@@ -75,6 +76,16 @@ class PermissionChecker:
 
         # L1 cache for the module-type trial-list queries (separate concern).
         self._list_cache: Dict[str, List[int]] = {}
+
+        # Parent metadata for all IDs in _explicit — populated by _load_parent_meta().
+        # Enables get_accessible_trial_ids_for_module() to work from the snapshot with
+        # 0 extra DB queries for granular (module/deliverable/section) grants.
+        # module_id → {"trial_id": int, "module_type": str}
+        self._module_meta: Dict[int, Dict] = {}
+        # deliv_id → {"trial_id": int, "module_id": int, "module_type": str}
+        self._deliv_meta: Dict[int, Dict] = {}
+        # section_id → {"trial_id": int, "module_id": int, "deliv_id": int, "module_type": str}
+        self._section_meta: Dict[int, Dict] = {}
 
     # ──────────────────────────────────────────────────────────────────────────
     # Public: per-component access checks
@@ -162,15 +173,44 @@ class PermissionChecker:
         """
         Return all trial IDs where the user has VIEW+ access to a given module type.
 
-        Uses the full permission snapshot from _load() plus 1–2 small queries:
-          • Always:   SELECT module_id, trial_id WHERE module_type = X
-                      (to know which trials have this module and what their module_id is)
-          • Optional: resolve deliv_id → (trial_id, module_id) for any deliverable-level
-                      grants in _explicit (only issued when user has deliv-level grants)
+        After _load() has run, the parent metadata (_module_meta, _deliv_meta,
+        _section_meta) lets us resolve everything entirely in Python — zero extra DB
+        queries.  All data (including trial-level and owner grants) is pre-fetched
+        in _load_parent_meta() and stored in the Redis snapshot.
 
-        DENY propagation and grant resolution are handled by _resolve_effective (pure Python).
-        Result cached under access:trials_for_module:{user_id}:{org_id}:{module_type}.
+        Kitsa admin fast path uses its own cache key so stale per-user data is
+        never returned to admin callers.
+
+        Result cached under:
+          Regular:     access:trials_for_module:{user_id}:{org_id}:{module_type}
+          Kitsa admin: access:trials_for_module:admin:{org_id}:{module_type}
         """
+        # ── Kitsa admin fast path — own cache key, checked first ─────────────
+        if is_kitsa_admin:
+            admin_key = f"access:trials_for_module:admin:{org_id}:{module_type}"
+            if admin_key in self._list_cache:
+                return list(self._list_cache[admin_key])
+            await self._ensure_redis()
+            if self.redis:
+                try:
+                    cached = await self.redis.get(admin_key)
+                    if cached:
+                        ids: List[int] = json.loads(cached.decode())
+                        self._list_cache[admin_key] = ids
+                        return ids
+                except Exception:
+                    pass
+            result = await self.db.execute(
+                select(MyTrialModule.trial_id).where(
+                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.is_active == True,
+                )
+            )
+            ids = list({row[0] for row in result.fetchall()})
+            await self._store_list(admin_key, ids)
+            return ids
+
+        # ── Per-user path ─────────────────────────────────────────────────────
         cache_key = f"access:trials_for_module:{user_id}:{org_id}:{module_type}"
 
         if cache_key in self._list_cache:
@@ -187,106 +227,55 @@ class PermissionChecker:
             except Exception:
                 pass
 
-        # Fast path: kitsa admin sees every trial with this module
-        if is_kitsa_admin:
-            result = await self.db.execute(
-                select(MyTrialModule.trial_id).where(
-                    MyTrialModule.module_type == module_type,
-                    MyTrialModule.is_active == True,
-                )
-            )
-            ids = list({row[0] for row in result.fetchall()})
-            await self._store_list(cache_key, ids)
-            return ids
-
-        # Load full permission snapshot (5 queries or Redis hit = 0 queries).
-        # This also populates _owner_trial_ids.
+        # Load full snapshot + parent meta (5 + 0–4 queries cold, 0 on Redis hit)
         await self._load(user_id, org_id)
 
-        # Query 1: all active modules of this type → (module_id, trial_id)
-        module_rows = (await self.db.execute(
-            select(MyTrialModule.id, MyTrialModule.trial_id).where(
-                MyTrialModule.module_type == module_type,
-                MyTrialModule.is_active == True,
-            )
-        )).all()
-
-        if not module_rows:
-            await self._store_list(cache_key, [])
-            return []
-
-        # trial_id → module_id  (each trial has at most one module per type)
-        trial_module_map: Dict[int, int] = {t_id: m_id for m_id, t_id in module_rows}
-        # module_id → trial_id
-        module_to_trial: Dict[int, int] = {m_id: t_id for m_id, t_id in module_rows}
-        all_type_trial_ids: Set[int] = set(trial_module_map)
-
-        # Build candidate set: trial IDs that have any explicit entry in _explicit
-        candidate_trial_ids: Set[int] = set()
-
-        # Owners are always candidates
-        candidate_trial_ids |= (self._owner_trial_ids & all_type_trial_ids)
-
-        # Trial-level entries in _explicit
-        for k in self._explicit:
-            if k.startswith('trial:'):
-                t_id = int(k[6:])
-                if t_id in all_type_trial_ids:
-                    candidate_trial_ids.add(t_id)
-
-        # Module-level entries in _explicit for this module_type
-        for k in self._explicit:
-            if k.startswith('module:'):
-                m_id = int(k[7:])
-                t_id = module_to_trial.get(m_id)
-                if t_id is not None:
-                    candidate_trial_ids.add(t_id)
-
-        # Deliverable-level entries: optional 2nd query to resolve trial_id + module_id
-        deliv_ids_in_explicit: Set[int] = {int(k[6:]) for k in self._explicit if k.startswith('deliv:')}
-        # deliv_id → (trial_id, module_id) for deliverables belonging to this module_type
-        deliv_to_module: Dict[int, Tuple[int, int]] = {}
-        if deliv_ids_in_explicit:
-            d_rows = (await self.db.execute(
-                select(MyTrialDeliverable.id, MyTrialDeliverable.module_id, MyTrialModule.trial_id)
-                .join(MyTrialModule, MyTrialModule.id == MyTrialDeliverable.module_id)
-                .where(
-                    MyTrialDeliverable.id.in_(list(deliv_ids_in_explicit)),
-                    MyTrialModule.module_type == module_type,
-                    MyTrialModule.is_active == True,
-                    MyTrialDeliverable.is_active == True,
-                )
-            )).all()
-            for d_id, m_id, t_id in d_rows:
-                deliv_to_module[d_id] = (t_id, m_id)
-                candidate_trial_ids.add(t_id)
-
-        if not candidate_trial_ids:
-            await self._store_list(cache_key, [])
-            return []
-
-        # Resolve access for each candidate using pure Python _resolve_effective
         accessible: Set[int] = set()
+        checked_trials: Set[int] = set()
 
-        # Owners: always accessible (DENY does not apply to owners)
-        accessible |= (self._owner_trial_ids & all_type_trial_ids)
+        # ── Pure Python — all grants resolved from _module_meta / _deliv_meta /
+        #    _section_meta.  _load_parent_meta() ensures trial-level + owner grants
+        #    are also represented in _module_meta, so zero extra DB queries needed.
 
-        # Non-owner candidates: resolve via _resolve_effective (handles DENY + inheritance)
-        for trial_id in candidate_trial_ids - accessible:
-            module_id = trial_module_map[trial_id]
-            # For deliverable-level candidates, pass deliverable_id so _resolve_effective
-            # can find the grant (without it, the method wouldn't look at that level)
-            trial_delivs = [d_id for d_id, (t_id, _) in deliv_to_module.items() if t_id == trial_id]
-            if trial_delivs:
-                for d_id in trial_delivs:
-                    level = self._resolve_effective(trial_id, module_id=module_id, deliverable_id=d_id)
-                    if level >= AccessLevel.VIEW:
-                        accessible.add(trial_id)
-                        break
-            else:
-                level = self._resolve_effective(trial_id, module_id=module_id)
-                if level >= AccessLevel.VIEW:
-                    accessible.add(trial_id)
+        for m_id, meta in self._module_meta.items():
+            if meta["module_type"] != module_type:
+                continue
+            t_id = meta["trial_id"]
+            if t_id in self._owner_trial_ids:
+                accessible.add(t_id)
+            elif self._resolve_effective(t_id, module_id=m_id) >= AccessLevel.VIEW:
+                accessible.add(t_id)
+            checked_trials.add(t_id)
+
+        for d_id, meta in self._deliv_meta.items():
+            if meta["module_type"] != module_type:
+                continue
+            t_id = meta["trial_id"]
+            if t_id in checked_trials:
+                continue
+            m_id = meta["module_id"]
+            if t_id in self._owner_trial_ids:
+                accessible.add(t_id)
+            elif self._resolve_effective(t_id, module_id=m_id, deliverable_id=d_id) >= AccessLevel.VIEW:
+                accessible.add(t_id)
+            checked_trials.add(t_id)
+
+        for s_id, meta in self._section_meta.items():
+            if meta["module_type"] != module_type:
+                continue
+            t_id = meta["trial_id"]
+            if t_id in checked_trials:
+                continue
+            m_id, d_id = meta["module_id"], meta["deliv_id"]
+            if t_id in self._owner_trial_ids:
+                accessible.add(t_id)
+            elif self._resolve_effective(t_id, module_id=m_id, deliverable_id=d_id, section_id=s_id) >= AccessLevel.VIEW:
+                accessible.add(t_id)
+            checked_trials.add(t_id)
+
+        # Owner + trial-level grants are fully covered by Step 1:
+        # _load_parent_meta() now eagerly adds ALL modules for owner/trial-level-grant
+        # trials into _module_meta, so no extra DB query is ever needed here.
 
         final_ids = list(accessible)
         await self._store_list(cache_key, final_ids)
@@ -361,6 +350,9 @@ class PermissionChecker:
                     data = json.loads(cached)
                     self._explicit = {k: AccessLevel(v) for k, v in data["explicit"].items()}
                     self._owner_trial_ids = set(data["owner_trial_ids"])
+                    self._module_meta = {int(k): v for k, v in data.get("module_meta", {}).items()}
+                    self._deliv_meta = {int(k): v for k, v in data.get("deliv_meta", {}).items()}
+                    self._section_meta = {int(k): v for k, v in data.get("section_meta", {}).items()}
                     return
             except Exception:
                 pass
@@ -384,6 +376,9 @@ class PermissionChecker:
             if (resolved := self._resolve_perm_list(levels)) != AccessLevel.NONE
         }
 
+        # Fetch parent metadata for granular grants (0–3 conditional queries)
+        await self._load_parent_meta()
+
         # Cache in Redis
         if self.redis:
             try:
@@ -393,10 +388,108 @@ class PermissionChecker:
                     json.dumps({
                         "explicit": {k: v.value for k, v in self._explicit.items()},
                         "owner_trial_ids": list(self._owner_trial_ids),
+                        "module_meta": {str(k): v for k, v in self._module_meta.items()},
+                        "deliv_meta": {str(k): v for k, v in self._deliv_meta.items()},
+                        "section_meta": {str(k): v for k, v in self._section_meta.items()},
                     }),
                 )
             except Exception:
                 pass
+
+    async def _load_parent_meta(self) -> None:
+        """
+        Fetch parent chain + module_type metadata for every ID in _explicit.
+
+        0–3 targeted queries, each only issued if that level has explicit grants:
+          • module_ids in _explicit  → SELECT from my_trial_modules
+          • deliv_ids  in _explicit  → SELECT + JOIN to get module_type
+          • section_ids in _explicit → SELECT + JOIN to get module_type
+
+        Stored in _module_meta, _deliv_meta, _section_meta.
+        These enable get_accessible_trial_ids_for_module() to resolve module-type
+        membership with ZERO extra DB queries for granular grants.
+        """
+        module_ids = [int(k[7:]) for k in self._explicit if k.startswith("module:")]
+        if module_ids:
+            rows = (await self.db.execute(
+                select(MyTrialModule.id, MyTrialModule.trial_id, MyTrialModule.module_type)
+                .where(MyTrialModule.id.in_(module_ids))
+            )).all()
+            self._module_meta = {
+                m_id: {
+                    "trial_id": t_id,
+                    "module_type": mt.value if hasattr(mt, "value") else str(mt),
+                }
+                for m_id, t_id, mt in rows
+            }
+
+        deliv_ids = [int(k[6:]) for k in self._explicit if k.startswith("deliv:")]
+        if deliv_ids:
+            rows = (await self.db.execute(
+                select(
+                    MyTrialDeliverable.id,
+                    MyTrialDeliverable.trial_id,
+                    MyTrialDeliverable.module_id,
+                    MyTrialModule.module_type,
+                )
+                .join(MyTrialModule, MyTrialModule.id == MyTrialDeliverable.module_id)
+                .where(MyTrialDeliverable.id.in_(deliv_ids))
+            )).all()
+            self._deliv_meta = {
+                d_id: {
+                    "trial_id": t_id,
+                    "module_id": m_id,
+                    "module_type": mt.value if hasattr(mt, "value") else str(mt),
+                }
+                for d_id, t_id, m_id, mt in rows
+            }
+
+        section_ids = [int(k[8:]) for k in self._explicit if k.startswith("section:")]
+        if section_ids:
+            rows = (await self.db.execute(
+                select(
+                    MyTrialSection.id,
+                    MyTrialSection.trial_id,
+                    MyTrialSection.module_id,
+                    MyTrialSection.deliverable_id,
+                    MyTrialModule.module_type,
+                )
+                .join(MyTrialModule, MyTrialModule.id == MyTrialSection.module_id)
+                .where(MyTrialSection.id.in_(section_ids))
+            )).all()
+            self._section_meta = {
+                s_id: {
+                    "trial_id": t_id,
+                    "module_id": m_id,
+                    "deliv_id": d_id,
+                    "module_type": mt.value if hasattr(mt, "value") else str(mt),
+                }
+                for s_id, t_id, m_id, d_id, mt in rows
+            }
+
+        # Trial-level grants (owner trials + explicit trial:* entries):
+        # Eagerly fetch ALL active modules for those trials so that
+        # get_accessible_trial_ids_for_module() is pure Python with zero extra DB
+        # queries after _load() completes — everything lives in _module_meta (and
+        # therefore in the Redis snapshot).
+        trial_ids_with_grants: Set[int] = set(self._owner_trial_ids)
+        for k in self._explicit:
+            if k.startswith("trial:"):
+                trial_ids_with_grants.add(int(k[6:]))
+        if trial_ids_with_grants:
+            rows = (await self.db.execute(
+                select(MyTrialModule.id, MyTrialModule.trial_id, MyTrialModule.module_type)
+                .where(
+                    MyTrialModule.trial_id.in_(trial_ids_with_grants),
+                    MyTrialModule.is_active == True,
+                )
+            )).all()
+            for m_id, t_id, mt in rows:
+                # Upsert — may already be present from direct module grants above; that's fine
+                self._module_meta[m_id] = {
+                    "trial_id": t_id,
+                    "module_type": mt.value if hasattr(mt, "value") else str(mt),
+                }
 
     async def _fetch_raw_perms(
         self, user_id: int, org_id: int
