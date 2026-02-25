@@ -104,6 +104,7 @@ class MyTrialModule(Base):
     trial                   = relationship("MyTrial", back_populates="modules", passive_deletes=True)
     deliverables            = relationship("MyTrialDeliverable", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
     module_access           = relationship("MyTrialUserModuleAccess", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
+    data_hub_associations   = relationship("MyTrialDataHubAssociations", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
 
 
 # -------------------------------------------------------------------------
@@ -153,7 +154,7 @@ class MyTrialDeliverable(Base):
     shared_conversations    = relationship("SharedConversation", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     section_agent_settings  = relationship("SectionAgentSettings", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     knowledge_bases         = relationship("KnowledgeBase", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
-    data_hub_associations   = relationship("MyTrialDataHubDeliverables", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    data_hub_associations   = relationship("MyTrialDataHubAssociations", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     document_templates      = relationship("DocumentTemplate", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     generated_documents     = relationship("GeneratedDocument", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     kb_research_agent_results = relationship("KnowledgeBaseResearchAgentResults", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
