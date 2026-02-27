@@ -136,8 +136,8 @@ class SectionEventLog(Base):
     user_id                     = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=True)
 
     # State changes
-    from_stage_uq_id            = Column(String(100), ForeignKey('my_trials.ref_stages.stage_uq_id'))
-    to_stage_uq_id              = Column(String(100), ForeignKey('my_trials.ref_stages.stage_uq_id'))
+    from_stage_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_stages.id', ondelete="SET NULL"), nullable=True)
+    to_stage_id                 = Column(BigInteger, ForeignKey('my_trials.my_trial_stages.id', ondelete="SET NULL"), nullable=True)
     from_status                 = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'))
     to_status                   = Column(Enum(WorkflowStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'))
     
@@ -149,3 +149,5 @@ class SectionEventLog(Base):
     section                     = relationship("MyTrialSection", back_populates="event_logs", passive_deletes=True)
     content_version             = relationship("SectionContentVersion", passive_deletes=True)
     user                        = relationship("User", back_populates="section_event_logs", passive_deletes=True)
+    from_stage                  = relationship("MyTrialStage", foreign_keys=[from_stage_id], passive_deletes=True)
+    to_stage                    = relationship("MyTrialStage", foreign_keys=[to_stage_id], passive_deletes=True)
