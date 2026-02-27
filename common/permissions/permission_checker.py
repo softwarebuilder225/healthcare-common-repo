@@ -1,16 +1,18 @@
 """
 Permission Checker Service
 
-Clean hybrid per-trial caching design:
-  • Each trial's permissions cached separately: access:{org_id}:{user_id}:{trial_id}
-  • Trial list cached separately: access:trials:{org_id}:{user_id}
-  • Granular invalidation (single trial or all trials)
-  • On-demand loading (only load trials you access)
+Consistent user-first caching design:
+  • Hierarchical permissions: access:user:{user_id}:{org_id}:trial:{trial_id}
+  • Stage permissions: access:user:{user_id}:{org_id}:trial:{trial_id}:stages:{section_id}
+  • User trial list: access:user:{user_id}:{org_id}:trials
+  • Org trial list (admin): access:org:{org_id}:trials
+  • Granular invalidation at any level
   • 5 queries per trial on cold load, 0 on cache hit
 
 Resolution rules:
   • Trial owners → automatic ADMIN, DENY does not apply
   • Kitsa admins → bypass via is_kitsa_admin param (checked at call-site)
+  • Stages → explicit assignment required (even for owners/admins)
   • DENY at any level wins over all grants
   • Most specific grant wins (section > deliverable > module > trial)
   • No explicit grant → NONE
@@ -30,6 +32,7 @@ from common.sqlalchemy_models.my_trials._main.my_trial_user_access import (
     MyTrialUserModuleAccess,
     MyTrialUserDeliverableAccess,
     MyTrialUserSectionAccess,
+    MyTrialUserStageAccess,
 )
 from common.sqlalchemy_models.my_trials._main.my_trial_team_access import (
     MyTrialTeam,
@@ -44,6 +47,7 @@ from common.sqlalchemy_models.my_trials._main.my_trial import (
     MyTrialModule,
     MyTrialDeliverable,
     MyTrialSection,
+    MyTrialStage,
 )
 from common.cache.redis_session import get_redis_client
 
@@ -139,6 +143,80 @@ class PermissionChecker:
         level = self._resolve_effective(perms, trial_id, module_id, deliverable_id, section_id)
         return (level >= required_level, level)
 
+    async def check_stage_access(
+        self,
+        user_id: int,
+        org_id: int,
+        trial_id: int,
+        section_id: int,
+        stage_id: int,
+        required_level: AccessLevel = AccessLevel.MEMBER,
+    ) -> Tuple[bool, AccessLevel]:
+        """
+        Check if user has access to a workflow stage.
+        
+        Stages are managed through the workflow system (MyTrialUserStageAccess),
+        NOT through hierarchical permissions. Stage access must be explicitly granted.
+        
+        IMPORTANT: Even trial owners and Kitsa admins must be explicitly assigned
+        to a stage to have access. This ensures workflow integrity.
+        """
+        # Get cached stage permissions for this section
+        stage_perms = await self.get_section_stage_permissions(user_id, org_id, trial_id, section_id)
+        
+        if stage_id in stage_perms:
+            level = stage_perms[stage_id]
+            return (level >= required_level, level)
+        
+        return (False, AccessLevel.NONE)
+
+    async def get_section_stage_permissions(
+        self, user_id: int, org_id: int, trial_id: int, section_id: int
+    ) -> Dict[int, AccessLevel]:
+        """
+        Get all stage permissions for a section (cached).
+        
+        Returns: Dict mapping stage_id → AccessLevel
+        Cache key: access:user:{user_id}:{org_id}:trial:{trial_id}:stages:{section_id}
+        """
+        cache_key = f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:{section_id}"
+        await self._ensure_redis()
+        
+        # Check cache
+        if self.redis:
+            try:
+                cached = await self.redis.get(cache_key)
+                if cached:
+                    data = json.loads(cached.decode())
+                    return {int(k): AccessLevel(v) for k, v in data.items()}
+            except Exception:
+                pass
+        
+        # Load from DB
+        result = await self.db.execute(
+            select(
+                MyTrialUserStageAccess.stage_id,
+                MyTrialUserStageAccess.access_level,
+            ).where(
+                MyTrialUserStageAccess.section_id == section_id,
+                MyTrialUserStageAccess.user_id == user_id,
+                MyTrialUserStageAccess.org_id == org_id,
+                MyTrialUserStageAccess.is_active == True,
+            )
+        )
+        
+        stage_perms = {row[0]: AccessLevel(row[1]) for row in result.all()}
+        
+        # Cache result
+        if self.redis:
+            try:
+                cache_data = {str(k): v.value for k, v in stage_perms.items()}
+                await self.redis.setex(cache_key, self.CACHE_TTL, json.dumps(cache_data))
+            except Exception:
+                pass
+        
+        return stage_perms
+
     # ──────────────────────────────────────────────────────────────────────────
     # Public: Trial access summary (for handlers)
     # ──────────────────────────────────────────────────────────────────────────
@@ -201,7 +279,7 @@ class PermissionChecker:
         """
         # Kitsa admin fast path
         if is_kitsa_admin:
-            cache_key = f"access:trials:admin:{org_id}"
+            cache_key = f"access:org:{org_id}:trials"
             await self._ensure_redis()
             if self.redis:
                 try:
@@ -227,7 +305,7 @@ class PermissionChecker:
             return trial_ids
 
         # Regular user path
-        cache_key = f"access:trials:{org_id}:{user_id}"
+        cache_key = f"access:user:{user_id}:{org_id}:trials"
         await self._ensure_redis()
         if self.redis:
             try:
@@ -377,13 +455,55 @@ class PermissionChecker:
         
         try:
             if trial_id is not None:
-                # Granular: single trial + trial list
-                await self.redis.delete(f"access:{org_id}:{user_id}:{trial_id}")
-                await self.redis.delete(f"access:trials:{org_id}:{user_id}")
+                # Granular: single trial (hierarchical + stages) + trial list
+                await self.redis.delete(f"access:user:{user_id}:{org_id}:trial:{trial_id}")
+                keys = await self.redis.keys(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:*")
+                if keys:
+                    await self.redis.delete(*keys)
+                await self.redis.delete(f"access:user:{user_id}:{org_id}:trials")
             else:
-                # Global: all trials + trial list
-                await self.redis.delete(f"access:trials:{org_id}:{user_id}")
-                keys = await self.redis.keys(f"access:{org_id}:{user_id}:*")
+                # Global: all trials + all stages + trial list
+                await self.redis.delete(f"access:user:{user_id}:{org_id}:trials")
+                keys = await self.redis.keys(f"access:user:{user_id}:{org_id}:trial:*")
+                if keys:
+                    await self.redis.delete(*keys)
+        except Exception:
+            pass
+
+    async def invalidate_org_cache(self, org_id: int) -> None:
+        """
+        Invalidate org-level cache (for admin queries).
+        Call when trials are added/removed from org.
+        """
+        await self._ensure_redis()
+        if not self.redis:
+            return
+        
+        try:
+            await self.redis.delete(f"access:org:{org_id}:trials")
+        except Exception:
+            pass
+
+    async def invalidate_stage_cache(
+        self, user_id: int, org_id: int, trial_id: int, section_id: Optional[int] = None
+    ) -> None:
+        """
+        Invalidate stage permission cache.
+        
+        If section_id provided: invalidate only that section's stages.
+        If section_id is None: invalidate all stages in that trial.
+        """
+        await self._ensure_redis()
+        if not self.redis:
+            return
+        
+        try:
+            if section_id is not None:
+                # Granular: single section
+                await self.redis.delete(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:{section_id}")
+            else:
+                # All stages in trial
+                keys = await self.redis.keys(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:*")
                 if keys:
                     await self.redis.delete(*keys)
         except Exception:
@@ -424,7 +544,7 @@ class PermissionChecker:
         2. Load from DB (5 queries) and cache to Redis
         """
         # Check Redis cache
-        cache_key = f"access:{org_id}:{user_id}:{trial_id}"
+        cache_key = f"access:user:{user_id}:{org_id}:trial:{trial_id}"
         await self._ensure_redis()
         if self.redis:
             try:
