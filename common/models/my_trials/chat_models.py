@@ -24,6 +24,7 @@ class GetConversationsForm(BaseModel):
     """Form for getting all conversations for a section"""
     
     user_id: int
+    org_id: int
     deliverable_id: int
     section_id: int
 
@@ -31,6 +32,7 @@ class GetConversationsForm(BaseModel):
 class GetConversationHistoryForm(BaseModel):
     """Form for getting conversation history with timestamp-based pagination"""
     user_id: int
+    org_id: int
     deliverable_id: int
     conversation_id: int
     limit: Optional[int] = 50  # Number of messages to fetch
@@ -41,29 +43,30 @@ class GetConversationHistoryForm(BaseModel):
 class SendMessageForm(BaseModel):
     """Form for sending a message"""
     
-    deliverable_id: int  # Added back for simplicity
+    user_id: int
+    org_id: int
+    deliverable_id: int
     conversation_id: int
     message: str
-    user_id: Optional[int] = None
-    active_org_id: Optional[int] = None  # For WebSocket multi-tab streaming
     additional_metadata: Optional[Dict[str, Any]] = {}
     # Removed: model_id, section_id, section_type (still derived from conversation)
 
 
 class LoadMoreMessagesForm(BaseModel):
     """Form for loading more messages in a conversation"""
+    user_id: int
+    org_id: int
     deliverable_id: int
     conversation_id: int
     before_timestamp: str  # ISO format timestamp - get messages before this time
     limit: Optional[int] = 50
-
-    user_id         : Optional[int] = None
 
 
 class DeleteConversationForm(BaseModel):
     """Form for deleting a conversation"""
     
     user_id: int
+    org_id: int
     deliverable_id: int
     conversation_id: int
 
