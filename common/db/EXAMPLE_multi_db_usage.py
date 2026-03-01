@@ -1,17 +1,26 @@
 # Example usage file - not to be included in app
 """
-HOW TO USE MULTI-DATABASE SUPPORT IN YOUR FASTAPI ROUTES
+HOW TO USE MULTI-DATABASE SUPPORT IN FASTAPI ROUTES AND WEBSOCKET HANDLERS
 
 This file demonstrates how to use the multi-database session management
-in your FastAPI routes to access both website and portal databases.
+in your FastAPI REST routes and WebSocket handlers to access both website
+and portal databases.
+
+KEY PRINCIPLE: REST API and WebSocket use the SAME pattern and nomenclature.
+When you change REST API, you change WebSocket the same way.
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, WebSocket
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+import asyncio
+import json
 
-# Import the database type annotations
+# Import the database type annotations (for REST API)
 from common.db.multi_db_dependencies import WebsiteDB, PortalDB, DBSession
+
+# Import direct session getter (for WebSocket)
+from common.db.multi_db_session import get_multi_db_session
 
 router = APIRouter()
 
@@ -242,3 +251,182 @@ async def get_database_stats(
             "organizations": portal_stats.org_count
         }
     }
+
+
+# ============================================================================
+# WEBSOCKET EXAMPLES - SAME PATTERN AS REST API
+# ============================================================================
+"""
+WebSocket handlers use the EXACT SAME pattern as REST API routes:
+1. Get db_m (website) and db_t (portal) sessions in the route handler
+2. Pass them to your handler function
+3. Handler accepts db_m and db_t parameters (same as REST API)
+
+This keeps REST API and WebSocket consistent - when you change one, you change both!
+"""
+
+# ============================================================================
+# EXAMPLE 8: WebSocket with both databases (like REST API)
+# ============================================================================
+
+# In your websocket_routes.py file:
+"""
+from common.db.multi_db_session import get_multi_db_session
+
+async def handle_websocket_action(
+    message: dict,
+    connection_id: str,
+    user_id: int,
+    org_id: Optional[int]
+):
+    '''
+    Route handler gets DB sessions and passes to handler function.
+    EXACT SAME PATTERN as REST API routes with db_m and db_t.
+    '''
+    try:
+        # Get database sessions (like REST API pattern with db_m and db_t)
+        async with get_multi_db_session("website") as db_m:
+            async with get_multi_db_session("portal") as db_t:
+                # Parse and validate client message into Pydantic form
+                form = MyActionForm(**message)
+                
+                # Call handler with DB sessions (REST API pattern)
+                await my_action_handler(form, db_m, db_t, connection_id, user_id, org_id)
+    
+    except ValidationError as e:
+        await websocket_manager.send_message(
+            connection_id,
+            Message(type='error', message=f'Invalid request: {str(e)}')
+        )
+    except Exception as e:
+        await websocket_manager.send_message(
+            connection_id,
+            Message(type='error', message=f'Operation failed: {str(e)}')
+        )
+"""
+
+# In your handler file (e.g., handler_my_action.py):
+"""
+from pydantic import BaseModel
+from common.utils.utils_websocket import websocket_manager, Message
+
+class MyActionForm(BaseModel):
+    action: str
+    data_id: int
+
+async def my_action_handler(
+    form: MyActionForm,
+    db_m,  # Website database (WebsiteDB) - like REST API pattern
+    db_t,  # Portal database (PortalDB) - like REST API pattern
+    connection_id: str,
+    user_id: int,
+    org_id: Optional[int]
+):
+    '''
+    Handler accepts db_m and db_t just like REST API routes!
+    Uses only what it needs (usually just db_t for my_trials data).
+    '''
+    
+    # Use db_t (portal) for my_trials/workflow/chat data
+    from sqlalchemy import select
+    from common.sqlalchemy_models.my_trials.trial import Trial
+    
+    result = await db_t.execute(
+        select(Trial).where(Trial.id == form.data_id)
+    )
+    trial = result.scalar_one_or_none()
+    
+    if not trial:
+        await websocket_manager.send_message(
+            connection_id,
+            Message(type='error', message='Trial not found')
+        )
+        return
+    
+    # If you needed user data, you'd use db_m (website)
+    # from common.sqlalchemy_models.auth.user import User
+    # user_result = await db_m.execute(select(User).where(User.id == user_id))
+    
+    await websocket_manager.send_message(
+        connection_id,
+        Message(type='data', message=json.dumps({'trial_name': trial.name}))
+    )
+"""
+
+# ============================================================================
+# EXAMPLE 9: Real WebSocket handler pattern (from your codebase)
+# ============================================================================
+
+# This is how your chat handler works (handler_chat_websocket.py):
+"""
+async def handler(
+    form: SendChatMessageForm,
+    db_m,  # Website database (WebsiteDB) - like REST API pattern
+    db_t,  # Portal database (PortalDB) - like REST API pattern
+    connection_id: str,
+    user_id: int,
+    org_id: Optional[int]
+):
+    '''
+    Chat handler uses the SAME pattern as workflow REST API routes.
+    Accepts db_m and db_t, but only uses db_t (where chat data lives).
+    '''
+    
+    # Use db_t (portal) for chat operations
+    from sqlalchemy import update
+    from common.sqlalchemy_models.my_trials._agent.chat import Conversation
+    
+    # Set conversation status
+    result = await db_t.execute(
+        update(Conversation)
+        .where(Conversation.id == form.conversation_id)
+        .values(status='in_progress')
+    )
+    await db_t.commit()
+    
+    # ... streaming logic ...
+    
+    # Reset conversation status
+    await db_t.execute(
+        update(Conversation)
+        .where(Conversation.id == form.conversation_id)
+        .values(status='active')
+    )
+    await db_t.commit()
+"""
+
+# ============================================================================
+# KEY TAKEAWAYS
+# ============================================================================
+"""
+✅ REST API and WebSocket use the SAME pattern:
+   - db_m (WebsiteDB) for website database
+   - db_t (PortalDB) for portal database
+
+✅ Database assignment (SAME for both REST API and WebSocket):
+   - db_m (website): Users, organizations, permissions
+   - db_t (portal): my_trials, workflow, chat, site_selection, agents
+
+✅ Pattern consistency:
+   REST API:  handler(form, db_t) or handler(form, db_m, db_t)
+   WebSocket: handler(form, db_m, db_t, connection_id, user_id, org_id)
+   
+   Same db_m and db_t parameters - just with extra WebSocket context!
+
+✅ When you change REST API, you change WebSocket the same way:
+   - Same database connections
+   - Same nomenclature  
+   - Same transaction handling
+   
+✅ Import paths:
+   REST API:  from common.db.multi_db_dependencies import WebsiteDB, PortalDB
+   WebSocket: from common.db.multi_db_session import get_multi_db_session
+   
+   But both use the same underlying get_multi_db_session() function!
+
+✅ WebSocket Architecture:
+   - ConnectionManager (utils_websocket.py) manages WebSocket connections
+   - WebSocketPubSubManager (cache/redis_pubsub.py) handles Redis Pub/Sub
+   - Clean separation: Connection lifecycle vs Redis coordination
+   - All Redis utilities centralized in cache/ folder
+"""

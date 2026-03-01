@@ -3,11 +3,11 @@ Application-level WebSocket utilities for managing real-time connections.
 
 This module provides:
 1. WebSocket connection management (ConnectionManager) with Redis Pub/Sub for multi-container support
-2. Database session management for WebSocket handlers (2 simple patterns)
+2. Database session management for WebSocket handlers
 
 Architecture:
 - Each container maintains local WebSocket connections
-- Redis Pub/Sub coordinates message delivery across containers
+- Redis Pub/Sub (via WebSocketPubSubManager in cache/) coordinates message delivery across containers
 - When sending a message, publish to Redis channel
 - All containers receive the message and check if they have that user's connection
 - Container with the connection sends via WebSocket
@@ -17,31 +17,29 @@ Quick Start:
 # 1. Connect a WebSocket
 connection_id = await websocket_manager.connect(websocket, token)
 
-# 2. Most common: Handle a WebSocket request with DB access (⭐ Use this 90% of the time)
-async def generate_report(form, db):
-    result = await db.execute(query)
-    return {"data": result}
+# 2. ⭐ RECOMMENDED: Explicit database selection (like REST API)
+# In websocket_routes.py:
+async with get_multi_db_session("website") as db_m:
+    async with get_multi_db_session("portal") as db_t:
+        await handler(form, db_m, db_t, connection_id, user_id, org_id)
 
-async def handler(form, connection_id):
-    await handle_websocket_db_request(connection_id, generate_report, form)
+# In your handler:
+async def handler(form, db_m, db_t, connection_id, user_id, org_id):
+    result = await db_t.execute(query)
+    await websocket_manager.send_message(connection_id, Message(...))
 
-# 3. Advanced: Manual control over multiple DB operations
-async def handler_complex(form, connection_id):
-    async with get_websocket_db_session(connection_id) as db:
-        result = await db.execute(query)
-        await websocket_manager.send_message(connection_id, Message(...))
+# Note: The helper functions (handle_websocket_db_request, get_websocket_db_session)
+# are deprecated. Use explicit database selection for better control.
 """
 import logging
 import json
 import uuid
 import asyncio
-from typing import Dict, Optional, Any, Callable
-from functools import wraps
-from contextlib import asynccontextmanager
+from typing import Dict, Optional
 from fastapi import WebSocket
-from redis.exceptions import ConnectionError as RedisConnectionError
 
 from common.auth.dependencies import decode_token
+from common.cache.redis_pubsub import WebSocketPubSubManager
 
 logger = logging.getLogger(__name__)
 
@@ -133,7 +131,7 @@ class ConnectionManager:
     
     Architecture:
     - Each container maintains local WebSocket connections (self.active_connections)
-    - Redis Pub/Sub coordinates message delivery across all containers
+    - Redis Pub/Sub (via WebSocketPubSubManager) coordinates message delivery across containers
     - Messages published to Redis channels are received by all containers
     - Each container checks if it has the target connection and sends if present
     
@@ -145,7 +143,7 @@ class ConnectionManager:
     - Dead connection detection and removal
     - Handshake protocol for client synchronization
     
-    Redis Channels:
+    Redis Channels (managed by WebSocketPubSubManager):
     - ws:user:{org_id}-{user_id} - Send to specific user (all tabs)
     - ws:broadcast - Send to all connections globally
     
@@ -163,47 +161,19 @@ class ConnectionManager:
         # Map of connection_id -> WebSocket instance (LOCAL to this container)
         self.active_connections: Dict[str, WebSocket] = {}
         
-        # Redis Pub/Sub components
-        self.redis_client = None
-        self.pubsub = None
-        self.pubsub_task: Optional[asyncio.Task] = None
-        
-        # Track subscribed user channels: {"ws:user:org_id-user_id": reference_count}
-        # Reference count tracks how many local connections for this user
-        self.subscribed_channels: Dict[str, int] = {}
-        
-        # Flag to stop pub/sub listener
-        self._running = False
+        # Redis Pub/Sub manager for multi-container coordination
+        self.pubsub_manager = WebSocketPubSubManager(message_handler=self._handle_redis_message)
     
     async def start_pubsub_listener(self):
         """
         Start Redis Pub/Sub listener for cross-container message coordination.
         Should be called on application startup.
         
-        Subscribes to:
-        - ws:broadcast - Global broadcast channel
-        - User channels are subscribed dynamically when users connect
-        
-        Note: Uses exact channel subscriptions (not patterns) for Redis cluster mode compatibility.
-        Valkey/Redis in cluster mode does not support PSUBSCRIBE pattern matching.
+        Delegates to WebSocketPubSubManager from cache/redis_pubsub.py
         """
         try:
-            from common.cache.redis_config import get_redis_client
-            
-            self.redis_client = await get_redis_client()
-            self.pubsub = self.redis_client.pubsub()
-            
-            # Subscribe to broadcast channel only (exact match)
-            # User-specific channels are subscribed dynamically when users connect
-            await self.pubsub.subscribe("ws:broadcast")
-            
-            self._running = True
-            
-            # Start background task to listen for messages
-            self.pubsub_task = asyncio.create_task(self._pubsub_listener())
-            
-            logger.info("WebSocket Redis Pub/Sub listener started (cluster-compatible mode)")
-            
+            await self.pubsub_manager.start()
+            logger.info("WebSocket ConnectionManager: Redis Pub/Sub listener started")
         except Exception as e:
             logger.error(f"Failed to start Redis Pub/Sub listener: {e}", exc_info=True)
             raise
@@ -212,94 +182,41 @@ class ConnectionManager:
         """
         Stop Redis Pub/Sub listener.
         Should be called on application shutdown.
+        
+        Delegates to WebSocketPubSubManager from cache/redis_pubsub.py
         """
         try:
-            # Set flag first so listener knows we're shutting down
-            self._running = False
-            
-            if self.pubsub_task:
-                self.pubsub_task.cancel()
-                try:
-                    await self.pubsub_task
-                except asyncio.CancelledError:
-                    pass
-            
-            # Try to cleanly unsubscribe, but don't fail if Redis is already gone
-            if self.pubsub:
-                try:
-                    await self.pubsub.unsubscribe()
-                    await self.pubsub.close()
-                except (RedisConnectionError, ConnectionRefusedError, OSError) as e:
-                    # Redis already closed (e.g., during shutdown sequence)
-                    # This is fine - we were shutting down anyway
-                    logger.debug(f"Redis already closed during pub/sub cleanup: {e}")
-            
-            logger.info("WebSocket Redis Pub/Sub listener stopped")
-            
+            await self.pubsub_manager.stop()
+            logger.info("WebSocket ConnectionManager: Redis Pub/Sub listener stopped")
         except Exception as e:
             logger.error(f"Error stopping Redis Pub/Sub listener: {e}", exc_info=True)
     
-    async def _pubsub_listener(self):
+    async def _handle_redis_message(self, channel: str, message_data: dict):
         """
-        Background task that listens for Redis Pub/Sub messages.
-        When a message arrives, checks if this container has the target connection(s).
+        Message handler callback for Redis Pub/Sub messages.
+        Routes messages to appropriate WebSocket connections.
         
-        Note: Only handles 'message' type (exact subscriptions), not 'pmessage' (patterns)
-        for Redis cluster mode compatibility.
+        Args:
+            channel: Redis channel name (ws:broadcast or ws:user:xxx)
+            message_data: Message dict from Redis
         """
         try:
-            logger.info("Redis Pub/Sub listener task started")
-            
-            async for message in self.pubsub.listen():
-                if not self._running:
-                    break
-                
-                # Skip subscription confirmation messages (subscribe, unsubscribe)
-                if message['type'] != 'message':
-                    continue
-                
-                try:
-                    # Extract channel and data (exact subscription only)
-                    channel = message['channel'].decode('utf-8')
-                    data = message['data'].decode('utf-8')
-                    
-                    message_data = json.loads(data)
-                    
-                    # Route based on channel type
-                    if channel == 'ws:broadcast':
-                        # Global broadcast - send to all local connections
-                        await self._handle_broadcast_message(message_data)
-                    elif channel.startswith('ws:user:'):
-                        # User-specific message - send to matching local connections
-                        user_key = channel.replace('ws:user:', '')
-                        await self._handle_user_message(user_key, message_data)
-                    
-                except Exception as e:
-                    logger.error(f"Error processing pub/sub message: {e}", exc_info=True)
-            
-            logger.info("Redis Pub/Sub listener task stopped")
-            
-        except asyncio.CancelledError:
-            logger.info("Redis Pub/Sub listener task cancelled")
-        except (RedisConnectionError, ConnectionRefusedError, OSError) as e:
-            # During shutdown, Redis connection may close while we're listening
-            # This can happen if Redis cleanup occurs before WebSocket shutdown
-            if self._running:
-                # Still supposed to be running - likely shutdown race condition
-                # Redis resource cleanup happened before WebSocket shutdown
-                logger.info(f"Redis Pub/Sub listener stopped due to connection loss (likely shutdown race condition)")
-                # Set flag so stop_pubsub_listener knows we already stopped
-                self._running = False
-            else:
-                # Expected graceful shutdown
-                logger.debug(f"Redis connection closed during shutdown (expected): {type(e).__name__}")
+            if channel == 'ws:broadcast':
+                # Global broadcast - send to all local connections
+                await self._send_broadcast_to_local_connections(message_data)
+            elif channel.startswith('ws:user:'):
+                # User-specific message - send to matching local connections
+                user_key = channel.replace('ws:user:', '')
+                await self._send_to_local_user_connections(user_key, message_data)
         except Exception as e:
-            logger.error(f"Redis Pub/Sub listener task error: {e}", exc_info=True)
+            logger.error(f"Error handling Redis message from {channel}: {e}", exc_info=True)
     
-    async def _handle_broadcast_message(self, message_data: dict):
+    async def _send_broadcast_to_local_connections(self, message_data: dict):
         """
-        Handle global broadcast message from Redis.
-        Send to all local connections except excluded one.
+        Send broadcast message to all local connections except excluded one.
+        
+        Args:
+            message_data: Message dict (may contain _exclude_connection_id)
         """
         exclude_conn_id = message_data.get('_exclude_connection_id')
         
@@ -317,10 +234,9 @@ class ConnectionManager:
         for connection_id in dead_connections:
             await self._remove_dead_connection(connection_id)
     
-    async def _handle_user_message(self, user_key: str, message_data: dict):
+    async def _send_to_local_user_connections(self, user_key: str, message_data: dict):
         """
-        Handle user-specific message from Redis.
-        Send to any local connections matching the user_key.
+        Send message to any local connections matching the user_key.
         
         Args:
             user_key: Format "org_id-user_id" or "None-user_id"
@@ -359,72 +275,30 @@ class ConnectionManager:
             
             logger.debug(f"Sent message to {len(matching_connections)} local connection(s) for user {user_key}")
         else:
-            # This container doesn't have this user - that's fine, another container does
+            # This container doesn't have this user - another container handles it
             logger.debug(f"No local connections for user {user_key} (handled by another container)")
 
     async def _subscribe_to_user_channel(self, org_id: Optional[int], user_id: int):
         """
         Subscribe to a user-specific channel in Redis Pub/Sub.
-        Uses reference counting to avoid redundant subscriptions for multi-tab users.
+        Delegates to WebSocketPubSubManager.
         
         Args:
             org_id: Organization ID (optional)
             user_id: User ID (required)
         """
-        try:
-            if not self.pubsub:
-                return
-            
-            # Build channel name
-            user_key = f"{org_id}-{user_id}" if org_id else f"None-{user_id}"
-            channel = f"ws:user:{user_key}"
-            
-            # Increment reference count or initialize
-            if channel in self.subscribed_channels:
-                self.subscribed_channels[channel] += 1
-                logger.debug(f"User channel {channel} already subscribed (ref_count={self.subscribed_channels[channel]})")
-            else:
-                # First subscription for this user in this container
-                await self.pubsub.subscribe(channel)
-                self.subscribed_channels[channel] = 1
-                logger.info(f"Subscribed to user channel: {channel}")
-                
-        except Exception as e:
-            logger.error(f"Error subscribing to user channel: {e}", exc_info=True)
+        await self.pubsub_manager.subscribe_user_channel(org_id, user_id)
 
     async def _unsubscribe_from_user_channel(self, org_id: Optional[int], user_id: int):
         """
-        Unsubscribe from a user-specific channel when no more local connections exist.
-        Uses reference counting to keep subscription if other tabs still connected.
+        Unsubscribe from a user-specific channel.
+        Delegates to WebSocketPubSubManager.
         
         Args:
             org_id: Organization ID (optional)
             user_id: User ID (required)
         """
-        try:
-            if not self.pubsub:
-                return
-            
-            # Build channel name
-            user_key = f"{org_id}-{user_id}" if org_id else f"None-{user_id}"
-            channel = f"ws:user:{user_key}"
-            
-            if channel not in self.subscribed_channels:
-                return
-            
-            # Decrement reference count
-            self.subscribed_channels[channel] -= 1
-            
-            # If no more local connections for this user, unsubscribe
-            if self.subscribed_channels[channel] <= 0:
-                await self.pubsub.unsubscribe(channel)
-                del self.subscribed_channels[channel]
-                logger.info(f"Unsubscribed from user channel: {channel}")
-            else:
-                logger.debug(f"User channel {channel} still has local connections (ref_count={self.subscribed_channels[channel]})")
-                
-        except Exception as e:
-            logger.error(f"Error unsubscribing from user channel: {e}", exc_info=True)
+        await self.pubsub_manager.unsubscribe_user_channel(org_id, user_id)
 
     async def connect(self, websocket: WebSocket, kitsa_access_token: Optional[str] = None) -> str:
         """
@@ -575,21 +449,7 @@ class ConnectionManager:
                 message={"type": "welcome", "message": "Please select an organization"}
             )
         """
-        try:
-            # Build user_key: "org_id-user_id" or "None-user_id"
-            user_key = f"{org_id}-{user_id}"
-            
-            # Publish to Redis - ALL containers will receive this
-            channel = f"ws:user:{user_key}"
-            
-            if self.redis_client:
-                await self.redis_client.publish(channel, json.dumps(message))
-                logger.debug(f"Published message to Redis channel: {channel}")
-            else:
-                logger.error("Redis client not initialized - cannot send message")
-        
-        except Exception as e:
-            logger.error(f"Error publishing message to user {user_id}: {e}", exc_info=True)
+        await self.pubsub_manager.publish_to_user(org_id, user_id, message)
 
     async def broadcast(self, message: Message, exclude: Optional[str] = None):
         """
@@ -605,21 +465,8 @@ class ConnectionManager:
             message: Message to broadcast
             exclude: Optional connection_id to exclude from broadcast
         """
-        try:
-            # Prepare message with exclusion info
-            message_dict = message.to_dict()
-            if exclude:
-                message_dict['_exclude_connection_id'] = exclude
-            
-            # Publish to Redis - ALL containers will receive this
-            if self.redis_client:
-                await self.redis_client.publish('ws:broadcast', json.dumps(message_dict))
-                logger.debug("Published broadcast message to Redis")
-            else:
-                logger.error("Redis client not initialized - cannot broadcast")
-        
-        except Exception as e:
-            logger.error(f"Error broadcasting message: {e}", exc_info=True)
+        message_dict = message.to_dict()
+        await self.pubsub_manager.publish_broadcast(message_dict, exclude_connection_id=exclude)
 
     async def _remove_dead_connection(self, connection_id: str):
         """
@@ -776,144 +623,3 @@ class ConnectionManager:
 
 # Global singleton instance for application-wide use
 websocket_manager = ConnectionManager()
-
-
-# ============================================================================
-# DATABASE SESSION MANAGEMENT FOR WEBSOCKET HANDLERS
-# ============================================================================
-
-async def handle_websocket_db_request(
-    connection_id: str,
-    operation: Callable,
-    form: Any,
-    success_message_type: str = 'data'
-) -> Any:
-    """
-    Handle a WebSocket request that needs database access.
-    ⭐ USE THIS for 90% of WebSocket handlers.
-    
-    Automatically handles:
-    - Status messages (processing → complete)
-    - Database session creation and cleanup
-    - Error handling and error messages to client
-    - Sending result back to client
-    
-    Args:
-        connection_id: WebSocket connection ID
-        operation: Your async function that takes (form, db) and returns result dict
-        form: Your request data (form/model)
-        success_message_type: Message type for result (default: 'data')
-    
-    Returns:
-        Result from your operation
-    
-    Example:
-        # 1. Define your operation function
-        async def generate_split(form, db):
-            result = await db.execute(query)
-            return {"status": "success", "data": result}
-        
-        # 2. Use in your WebSocket handler
-        async def handler_split(form, connection_id):
-            await handle_websocket_db_request(
-                connection_id=connection_id,
-                operation=generate_split,
-                form=form
-            )
-        
-        # 3. Call from WebSocket route
-        asyncio.create_task(handler_split(form, connection_id))
-    """
-    await websocket_manager.send_message(
-        connection_id, 
-        Message(type='status', message='processing')
-    )
-    
-    try:
-        from common.db.session import get_async_session
-        
-        async with get_async_session() as db:
-            # Execute your operation
-            result = await operation(form, db)
-            
-            # Send result to client
-            await websocket_manager.send_message(
-                connection_id,
-                Message(type=success_message_type, message=json.dumps(result))
-            )
-            
-            return result
-            
-    except Exception as e:
-        logger.error(f"WebSocket DB operation failed: {str(e)}", exc_info=True)
-        await websocket_manager.send_message(
-            connection_id,
-            Message(type='error', message=f"Operation failed: {str(e)}")
-        )
-        raise
-    finally:
-        await websocket_manager.send_message(
-            connection_id, 
-            Message(type='status', message='complete')
-        )
-
-
-@asynccontextmanager
-async def get_websocket_db_session(connection_id: str, send_error_on_exception: bool = True):
-    """
-    Get a database session for WebSocket handler with automatic cleanup.
-    USE THIS when you need manual control over status messages and multiple DB operations.
-    
-    Provides:
-    - Fresh DB session
-    - Automatic cleanup (commit/rollback)
-    - Optional error messages to client
-    
-    Args:
-        connection_id: WebSocket connection ID
-        send_error_on_exception: If True, automatically send errors to client
-    
-    Example:
-        async def handler_complex(form, connection_id):
-            # You control the status messages
-            await websocket_manager.send_message(
-                connection_id, 
-                Message(type='status', message='starting')
-            )
-            
-            async with get_websocket_db_session(connection_id) as db:
-                # Do multiple DB operations
-                result1 = await db.execute(query1)
-                
-                await websocket_manager.send_message(
-                    connection_id,
-                    Message(type='progress', message='Step 1 complete')
-                )
-                
-                result2 = await db.execute(query2)
-                
-                # Send result
-                await websocket_manager.send_message(
-                    connection_id,
-                    Message(type='data', message=json.dumps(result2))
-                )
-            
-            # Session auto-commits and closes here
-            await websocket_manager.send_message(
-                connection_id, 
-                Message(type='status', message='complete')
-            )
-    """
-    try:
-        from common.db.session import get_async_session
-        
-        async with get_async_session() as db:
-            yield db
-    except Exception as e:
-        logger.error(f"WebSocket DB session error: {str(e)}", exc_info=True)
-        if send_error_on_exception:
-            await websocket_manager.send_message(
-                connection_id,
-                Message(type='error', message=f"Database operation failed: {str(e)}")
-            )
-        raise
