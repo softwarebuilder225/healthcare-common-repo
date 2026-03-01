@@ -258,6 +258,12 @@ class PipeLineBase:
         except Exception as ex:
             await self.handle_exception(ex)
             return False, ex
+        finally:
+            try:
+                await self.post_process()
+            except Exception as cleanup_ex:
+                # Log but don't raise - don't mask the original error
+                logger.error(f"post_process failed during cleanup: {cleanup_ex}")
     
     async def process_self_managed(self) -> Dict[str, Any]:
         """
