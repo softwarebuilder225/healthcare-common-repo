@@ -1,30 +1,26 @@
 import os
 from litellm import completion
 
+from common.utils.config_settings            import get_settings
+
+
 class LiteLLMClient:
     """
     A general-purpose class to interact with various language models using LiteLLM.
     Allows flexible model selection and configuration.
     """
 
-    def __init__(self, variable_name, model_name: str, api_key: str = None, **kwargs):
+    def __init__(self, **kwargs):
         """
         Initialize the LiteLLM client with a model and optional configuration.
         
         Args:
-            variable_name (str): Environment variable name to store the API key
-            model_name (str): Name of the model (e.g., 'gpt-3.5-turbo', 'claude-3-opus', etc.)
-            api_key (str, optional): API key for the model provider
             **kwargs: Additional parameters for model configuration
         """
-        self.model_name = model_name
-        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY")  # Fallback to env variable
+        settings = get_settings()
+        self.model_name = settings.DEFAULT_LLM_MODEL
         self.kwargs = kwargs  # Store additional parameters like temperature, max_tokens, etc.
 
-        # Set API key in environment if provided
-        if self.api_key:
-            os.environ[variable_name] = self.api_key
-        
     def generate_response(self, prompt: str, system_prompt: str = None, **call_kwargs) -> str:
         """
         Generate a response from the model based on a prompt.
@@ -85,8 +81,6 @@ class LiteLLMClient:
 # if __name__ == "__main__":
 #     # Initialize the client with a model (e.g., OpenAI's GPT-3.5-turbo)
 #     client = LiteLLMClient(
-#         model_name="gpt-3.5-turbo",
-#         api_key="your-api-key-here",
 #         temperature=0.7,
 #         max_tokens=150
 #     )
