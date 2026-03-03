@@ -1802,56 +1802,113 @@ async def bulk_merge_sites_without_approval(
         
         # === BULK OPERATIONS ACROSS ALL GROUPS ===
         
-        # 0. Update MySiteSelectionSites references BEFORE merging to prevent cascade deletion
+        # 0. Update MySiteSelectionSites references BEFORE merging to prevent data loss
         # This ensures users don't lose their site selections when child sites are deleted
+        # Use bulk SQL operations to avoid ORM tracking issues with cascade deletions
         site_selection_updates = 0
         site_selection_deletes = 0
         
         for parent_id, child_ids in parent_to_children.items():
             # Find all MySiteSelectionSites records that reference child sites
-            child_selection_query = select(MySiteSelectionSites).where(
+            # Using raw query to get IDs only, avoiding ORM object tracking
+            child_selection_query = select(
+                MySiteSelectionSites.id,
+                MySiteSelectionSites.site_selection_id,
+                MySiteSelectionSites.tags,
+                MySiteSelectionSites.notes
+            ).where(
                 MySiteSelectionSites.site_id.in_(child_ids)
             )
             child_selection_result = await db.execute(child_selection_query)
-            child_site_selection_records = child_selection_result.scalars().all()
+            child_site_selection_records = child_selection_result.all()
             
             if not child_site_selection_records:
                 continue
             
-            for record in child_site_selection_records:
+            # Process each child selection record
+            records_to_delete = []
+            records_to_update = []
+            
+            for record_id, site_selection_id, tags, notes in child_site_selection_records:
                 # Check if parent site already exists for this site_selection_id
-                check_query = select(MySiteSelectionSites).where(
-                    MySiteSelectionSites.site_selection_id == record.site_selection_id,
+                check_query = select(
+                    MySiteSelectionSites.id,
+                    MySiteSelectionSites.tags,
+                    MySiteSelectionSites.notes
+                ).where(
+                    MySiteSelectionSites.site_selection_id == site_selection_id,
                     MySiteSelectionSites.site_id == parent_id
                 )
                 check_result = await db.execute(check_query)
-                existing_parent_record = check_result.scalar_one_or_none()
+                existing_parent = check_result.first()
                 
-                if existing_parent_record:
-                    # Parent already exists - merge tags/notes and delete duplicate child record
-                    if record.tags:
-                        existing_tags = set(existing_parent_record.tags or [])
-                        new_tags = set(record.tags)
-                        existing_parent_record.tags = list(existing_tags | new_tags)
+                if existing_parent:
+                    # Parent already exists - merge tags/notes into parent, then delete child
+                    existing_parent_id, existing_tags, existing_notes = existing_parent
                     
-                    if record.notes:
-                        if existing_parent_record.notes:
-                            existing_parent_record.notes += f"\n---\n{record.notes}"
+                    # Build merged tags
+                    merged_tags = None
+                    if tags or existing_tags:
+                        existing_tags_set = set(existing_tags or [])
+                        new_tags_set = set(tags or [])
+                        merged_tags = list(existing_tags_set | new_tags_set)
+                    
+                    # Build merged notes
+                    merged_notes = None
+                    if notes:
+                        if existing_notes:
+                            merged_notes = existing_notes + f"\n---\n{notes}"
                         else:
-                            existing_parent_record.notes = record.notes
+                            merged_notes = notes
+                    elif existing_notes:
+                        merged_notes = existing_notes
                     
-                    await db.delete(record)
-                    site_selection_deletes += 1
+                    # Update parent with merged data
+                    update_values = {}
+                    if merged_tags is not None:
+                        update_values['tags'] = merged_tags
+                    if merged_notes is not None:
+                        update_values['notes'] = merged_notes
+                    
+                    if update_values:
+                        update_parent_stmt = (
+                            update(MySiteSelectionSites)
+                            .where(MySiteSelectionSites.id == existing_parent_id)
+                            .values(**update_values)
+                        )
+                        await db.execute(update_parent_stmt)
+                    
+                    # Mark child for deletion
+                    records_to_delete.append(record_id)
                 else:
-                    # No parent record - update child to point to parent
-                    record.site_id = parent_id
-                    site_selection_updates += 1
+                    # No parent record - mark child for update to point to parent
+                    records_to_update.append(record_id)
+            
+            # Execute bulk delete for duplicate child records
+            if records_to_delete:
+                delete_stmt = delete(MySiteSelectionSites).where(
+                    MySiteSelectionSites.id.in_(records_to_delete)
+                )
+                delete_result = await db.execute(delete_stmt)
+                site_selection_deletes += delete_result.rowcount
+            
+            # Execute bulk update for child records to point to parent
+            if records_to_update:
+                update_stmt = (
+                    update(MySiteSelectionSites)
+                    .where(MySiteSelectionSites.id.in_(records_to_update))
+                    .values(site_id=parent_id)
+                )
+                update_result = await db.execute(update_stmt)
+                site_selection_updates += update_result.rowcount
         
         if site_selection_updates > 0 or site_selection_deletes > 0:
             logger.info(
                 f"Updated MySiteSelectionSites: {site_selection_updates} records updated, "
                 f"{site_selection_deletes} duplicates deleted"
             )
+            # Flush to ensure MySiteSelectionSites changes are committed before proceeding
+            await db.flush()
         
         # 1. Handle chain merging - check if any children were previously parents
         existing_children_query = select(SiteCurationMerge).where(
