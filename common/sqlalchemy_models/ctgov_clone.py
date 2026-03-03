@@ -217,6 +217,18 @@ class BriefSummaries(Base):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
 
+class DetailedDescriptions(Base):
+    __tablename__ = 'detailed_descriptions'
+    __table_args__ = (UniqueConstraint('nct_id', name='uq_detailed_descriptions_nct_id'), {'schema': 'ctgov'})
+
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    description                 = Column(Text)
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
 class BrowseConditions(Base):
     __tablename__ = 'browse_conditions'
     __table_args__ = {'schema': 'ctgov'}
