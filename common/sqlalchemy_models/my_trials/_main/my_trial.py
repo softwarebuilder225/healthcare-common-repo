@@ -63,6 +63,7 @@ class MyTrial(Base):
     trial_users             = relationship("MyTrialUser", cascade="all, delete-orphan", passive_deletes=True)
     trial_access            = relationship("MyTrialUserTrialAccess", back_populates="trial", cascade="all, delete-orphan", passive_deletes=True)
     data_hub_documents      = relationship("MyTrialDataHub", back_populates="trial", cascade="all, delete-orphan", passive_deletes=True)
+    kb_associations         = relationship("KnowledgeBaseAssociations", back_populates="trial", cascade="all, delete-orphan", passive_deletes=True)
     
     @classmethod
     def generate_trial_id(cls):
@@ -105,6 +106,7 @@ class MyTrialModule(Base):
     deliverables            = relationship("MyTrialDeliverable", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
     module_access           = relationship("MyTrialUserModuleAccess", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
     data_hub_associations   = relationship("MyTrialDataHubAssociations", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
+    kb_associations         = relationship("KnowledgeBaseAssociations", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
 
 
 # -------------------------------------------------------------------------
@@ -153,11 +155,10 @@ class MyTrialDeliverable(Base):
     conversations           = relationship("Conversation", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     shared_conversations    = relationship("SharedConversation", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     section_agent_settings  = relationship("SectionAgentSettings", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
-    knowledge_bases         = relationship("KnowledgeBase", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    kb_associations         = relationship("KnowledgeBaseAssociations", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     data_hub_associations   = relationship("MyTrialDataHubAssociations", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     document_templates      = relationship("DocumentTemplate", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     generated_documents     = relationship("GeneratedDocument", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
-    kb_research_agent_results = relationship("KnowledgeBaseResearchAgentResults", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class MyTrialDeliverableContext(Base):
@@ -221,6 +222,7 @@ class MyTrialSection(Base):
     stages                  = relationship("MyTrialStage", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     section_access          = relationship("MyTrialUserSectionAccess", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     section_context         = relationship("MyTrialSectionContext", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    kb_associations         = relationship("KnowledgeBaseAssociations", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     
     # Legacy section relationships (migrated from old SectionList)
     agent_settings          = relationship("SectionAgentSettings", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
