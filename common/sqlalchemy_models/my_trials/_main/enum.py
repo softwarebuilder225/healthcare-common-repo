@@ -205,3 +205,20 @@ class WorkflowAction(enum.Enum):
 class CommentType(enum.Enum):
     COMMENT   = "comment"
     FEEDBACK  = "feedback"
+
+
+# ----------------------------------------------------------------------------------------
+# Knowledge Base Enums
+# ----------------------------------------------------------------------------------------
+
+class KnowledgeBaseType(enum.Enum):
+    """Source types for knowledge base entries"""
+    DATA_HUB            = "data_hub"              # Uploaded documents
+    CTGOV               = "ctgov"                 # ClinicalTrials.gov
+    RESEARCH_AGENT      = "research_agent"        # Perplexity/web research
+
+
+class KnowledgeBaseScope(enum.Enum):
+    """Scope of knowledge base entry visibility"""
+    GLOBAL    = "global"     # Visible across all trials (public content)
+    PROTOCOL  = "protocol"   # Trial-specific content

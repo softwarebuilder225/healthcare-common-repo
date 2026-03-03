@@ -16,8 +16,8 @@ from .chat import *
 # Import shared chat models
 from .shared_chat import *
 
-# Import knowledge base models
-from .knowledge_base import *
+# Import knowledge base research agent models
+from .kb_research_agent import *
 
 # Import generate models
 from .generate import *
