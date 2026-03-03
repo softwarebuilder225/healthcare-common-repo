@@ -9,5 +9,6 @@ from .my_trial_team_access import *
 from .data_hub import *
 from .approval import *
 from .reference_tables import *
+from .knowledge_base import *
 
 __all__ = []
