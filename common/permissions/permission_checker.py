@@ -462,17 +462,17 @@ class PermissionChecker:
             if trial_id is not None:
                 # Granular: single trial (hierarchical + stages) + trial list
                 await self.redis.delete(f"access:user:{user_id}:{org_id}:trial:{trial_id}")
-                keys = await self.redis.keys(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:*")
+                keys = await self._scan_keys(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:*")
                 if keys:
                     await self.redis.delete(*keys)
                 await self.redis.delete(f"access:user:{user_id}:{org_id}:trials")
             else:
                 # Global: all trials + all stages + trial list
                 await self.redis.delete(f"access:user:{user_id}:{org_id}:trials")
-                keys = await self.redis.keys(f"access:user:{user_id}:{org_id}:trial:*")
+                keys = await self._scan_keys(f"access:user:{user_id}:{org_id}:trial:*")
                 if keys:
                     await self.redis.delete(*keys)
-        except Exception:
+        except Exception as e:
             pass
 
     async def invalidate_org_cache(self, org_id: int) -> None:
@@ -508,7 +508,7 @@ class PermissionChecker:
                 await self.redis.delete(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:{section_id}")
             else:
                 # All stages in trial
-                keys = await self.redis.keys(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:*")
+                keys = await self._scan_keys(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:*")
                 if keys:
                     await self.redis.delete(*keys)
         except Exception:
@@ -890,3 +890,17 @@ class PermissionChecker:
             return
         self.redis = await get_redis_client()
         self._redis_initialized = True
+
+    async def _scan_keys(self, pattern: str) -> List[bytes]:
+        """
+        Cluster-safe key scanning using SCAN instead of KEYS.
+        KEYS is disabled on AWS ElastiCache cluster mode and is O(N) blocking.
+        """
+        keys: List[bytes] = []
+        cursor = 0
+        while True:
+            cursor, batch = await self.redis.scan(cursor, match=pattern, count=100)
+            keys.extend(batch)
+            if cursor == 0:
+                break
+        return keys
