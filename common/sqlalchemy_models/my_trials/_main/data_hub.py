@@ -55,7 +55,6 @@ class MyTrialDataHub(Base):
     trial                   = relationship("MyTrial", back_populates="data_hub_documents", passive_deletes=True)
     embeddings              = relationship("MyTrialDataHubEmbedding", back_populates="data_hub_content", cascade="all, delete-orphan", passive_deletes=True)
     associations            = relationship("MyTrialDataHubAssociations", back_populates="data_hub", cascade="all, delete-orphan", passive_deletes=True)
-    knowledge_base_entries  = relationship("KnowledgeBase", back_populates="my_trials_data_hub_content", passive_deletes=True)
 
 class MyTrialDataHubEmbedding(Base):
     """

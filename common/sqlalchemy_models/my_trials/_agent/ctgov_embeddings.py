@@ -49,7 +49,6 @@ class CtgovContent(Base):
     
     # Relationships
     embeddings              = relationship("CtgovContentEmbedding", back_populates="ctgov_content", cascade="all, delete-orphan", passive_deletes=True)
-    knowledge_base_entries  = relationship("KnowledgeBase", back_populates="ctgov_content", passive_deletes=True)
 
 
 class CtgovContentEmbedding(Base):

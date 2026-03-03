@@ -233,7 +233,8 @@ class PermissionChecker:
           {
             "broad_access": False,
             "accessible_modules": [10, 20, ...],
-            "accessible_deliverables": [100, 200, ...]
+            "accessible_deliverables": [100, 200, ...],
+            "accessible_sections": [1000, 2000, ...]
           }
         """
         perms = await self._load_trial(user_id, org_id, trial_id)
@@ -248,6 +249,7 @@ class PermissionChecker:
         # Collect accessible modules and deliverables
         accessible_modules = []
         accessible_deliverables = []
+        accessible_sections = []
         
         for key, level_val in perms.explicit.items():
             level = AccessLevel(level_val)
@@ -257,11 +259,14 @@ class PermissionChecker:
                 accessible_modules.append(int(key[7:]))
             elif key.startswith("deliv:"):
                 accessible_deliverables.append(int(key[6:]))
+            elif key.startswith("section:"):
+                accessible_sections.append(int(key[8:]))
         
         return {
             "broad_access": False,
             "accessible_modules": accessible_modules,
             "accessible_deliverables": accessible_deliverables,
+            "accessible_sections": accessible_sections,
         }
 
     # ──────────────────────────────────────────────────────────────────────────

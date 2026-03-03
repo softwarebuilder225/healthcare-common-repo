@@ -44,6 +44,7 @@ class Conversation(Base):
     summaries = relationship("ConversationSummary", back_populates="conversation", foreign_keys="ConversationSummary.conversation_id", cascade="all, delete-orphan", passive_deletes=True)
     last_summary = relationship("ConversationSummary", foreign_keys=[last_summary_message_id], passive_deletes=True)
     user = relationship("User", back_populates="conversations", passive_deletes=True)
+    kb_research_agent_results = relationship("KnowledgeBaseResearchAgentResults", back_populates="conversation", cascade="all, delete-orphan", passive_deletes=True)
 
     @property 
     def agent_master_id(self) -> int:
