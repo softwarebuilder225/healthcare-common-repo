@@ -216,6 +216,75 @@ class BedrockEmbedder:
         result = self._invoke_model(text)
         return result["embedding"]
 
+    def _invoke_model_image(self, image_bytes: bytes, image_format: str = "png") -> Dict:
+        """
+        Invoke Bedrock model to get embedding for a single image.
+        
+        Args:
+            image_bytes: Raw image bytes
+            image_format: Image format string (png, jpeg, gif, webp)
+            
+        Returns:
+            Dict with 'embedding' and 'token_length'
+        """
+        import base64
+        try:
+            request_body = {
+                "schemaVersion": BedrockEmbedderConfig.SCHEMA_VERSION,
+                "taskType": "SINGLE_EMBEDDING",
+                "singleEmbeddingParams": {
+                    "embeddingPurpose": self.embedding_purpose,
+                    "embeddingDimension": self.dimensions,
+                    "image": {
+                        "format": image_format,
+                        "source": {
+                            "bytes": base64.b64encode(image_bytes).decode("utf-8")
+                        }
+                    }
+                }
+            }
+
+            response = self.client.invoke_model(
+                modelId=self.model_id,
+                contentType="application/json",
+                accept="application/json",
+                body=json.dumps(request_body),
+            )
+
+            response_body = json.loads(response['body'].read())
+            embeddings_list = response_body.get('embeddings', [])
+
+            if not embeddings_list:
+                raise ValueError("No embeddings returned from Bedrock for image")
+
+            first = embeddings_list[0]
+            embedding = first.get('embedding')
+
+            if not embedding:
+                raise ValueError("Empty embedding vector returned from Bedrock for image")
+
+            return {"embedding": embedding, "token_length": len(image_bytes)}
+
+        except Exception as e:
+            logger.error(f"Error invoking Bedrock model for image: {e}")
+            raise
+
+    def get_image_embedding(self, image_bytes: bytes, image_format: str = "png") -> List[float]:
+        """
+        Generate embedding for a single image.
+
+        Args:
+            image_bytes: Raw image bytes
+            image_format: Image format (png, jpeg, gif, webp). Defaults to png.
+
+        Returns:
+            Embedding vector as list of floats
+        """
+        # Normalise format alias: jpg → jpeg
+        fmt = "jpeg" if image_format.lower() in ("jpg", "jpeg") else image_format.lower()
+        result = self._invoke_model_image(image_bytes, fmt)
+        return result["embedding"]
+
 
 # Convenience function for backward compatibility
 def get_bedrock_embeddings(texts: Union[str, List[str]], **kwargs) -> Union[List[float], Dict[str, Dict]]:

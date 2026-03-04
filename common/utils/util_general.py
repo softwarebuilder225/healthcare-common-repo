@@ -64,6 +64,12 @@ def convert_csv_to_json(file_path,file_name,encoding='utf-8-sig'):
     return output
 
 
+def download_from_s3(bucket: str, key: str) -> bytes:
+    s3       = boto3.client('s3')
+    response = s3.get_object(Bucket=bucket, Key=key)
+    return response['Body'].read()
+
+
 async def insert_batch_to_table(session: AsyncSession, ModelClass, records: List[dict], batch_size: int = 1000, on_conflict_do_nothing: bool = False):
     for i in range(0, len(records), batch_size):
         batch = records[i:i + batch_size]
