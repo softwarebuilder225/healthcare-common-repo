@@ -139,12 +139,20 @@ async def get_test_db():
         logger.error(f"Error in get_test_db: {str(e)}")
         raise
 
-async def run_handler_test(handler_func: Callable, request_obj: Any) -> Any:
+async def run_handler_test(handler_func: Callable, request_obj: Any, dual_db: bool = False) -> Any:
     """
-    Run a handler function with request object and database session
-    Now with Redis support
+    Run a handler function with request object and database session.
+    If dual_db=True, opens both portal (db_t) and website (db_m) sessions
+    and calls handler(request, db_t, db_m).
     """
     import inspect
+    from common.db.multi_db_session import get_multi_db_session
+
+    if dual_db:
+        async with get_multi_db_session("portal") as db_t:
+            async with get_multi_db_session("website") as db_m:
+                return await handler_func(request_obj, db_t, db_m)
+
     try:
         # Get database session
         async with get_db_session() as db_session:
@@ -189,7 +197,7 @@ def test_handler(
     handler_func: Callable, 
     request_obj: Any, 
     stage: Optional[str] = None,
-    db: Optional[Literal['m', 't']] = None,
+    db: Optional[Literal['m', 't', 'mt']] = None,
     enable_logging: bool = True,
     log_level: Optional[str] = None
 ) -> Any:
@@ -200,22 +208,22 @@ def test_handler(
         handler_func: The handler function to test
         request_obj: The request object to pass to the handler
         stage: Optional stage (dev/stg/prd) for database connection
-        db: Optional database selector - 'm' for main/website (default), 't' for trials/portal
+        db: Database selector:
+              'm'  - website DB only: handler(request, db_m)
+              't'  - portal DB only:  handler(request, db_t)
+              'mt' - both DBs:        handler(request, db_t, db_m)
         enable_logging: Whether to set up centralized logging (default: True)
         log_level: Optional log level override (DEBUG, INFO, WARNING, ERROR)
     
     Example:
-        # Basic usage - automatically enables DEBUG logging, uses main/website DB
+        # Basic usage - uses main/website DB
         result = test_handler(handler_send_message, request, stage='dev')
         
         # Use trials/portal database
         result = test_handler(handler_my_trials, request, stage='dev', db='t')
         
-        # Custom log level
-        result = test_handler(handler_send_message, request, stage='dev', log_level='INFO')
-        
-        # Disable logging setup (if already configured)
-        result = test_handler(handler_send_message, request, stage='dev', enable_logging=False)
+        # Use both databases (portal as db_t, website as db_m)
+        result = test_handler(handler_ctgov_add, request, stage='dev', db='mt')
     """
     if stage:
         # Set environment variable for stage
@@ -227,8 +235,10 @@ def test_handler(
             os.environ['TYPE'] = 'portal'
         elif db == 'm':
             os.environ['TYPE'] = 'website'
+        elif db == 'mt':
+            pass  # Both sessions opened directly via get_multi_db_session in run_handler_test
         else:
-            logger.warning(f"Invalid db parameter: {db}. Use 'm' for main/website or 't' for trials/portal")
+            logger.warning(f"Invalid db parameter: {db}. Use 'm', 't', or 'mt'")
     
     # Clear both settings and database caches to pick up new TYPE
     try:
@@ -250,7 +260,7 @@ def test_handler(
     # Initialize centralized logging if requested
     if enable_logging:
         setup_logging(log_level=log_level)
-        db_info = f" [DB: {'portal' if db == 't' else 'website' if db == 'm' else 'default'}]" if db else ""
+        db_info = f" [DB: {'portal' if db == 't' else 'website' if db == 'm' else 'portal+website' if db == 'mt' else 'default'}]" if db else ""
         logger.info(f"🧪 Running test: {handler_func.__name__}{db_info}")
     
-    return asyncio.run(run_handler_test(handler_func, request_obj))
+    return asyncio.run(run_handler_test(handler_func, request_obj, dual_db=(db == 'mt')))

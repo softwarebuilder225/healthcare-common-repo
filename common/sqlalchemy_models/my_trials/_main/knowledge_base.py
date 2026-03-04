@@ -14,7 +14,7 @@ from sqlalchemy.sql import text
 from pgvector.sqlalchemy import Vector
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.my_trials._main.enum import KnowledgeBaseType, KnowledgeBaseScope
+from common.sqlalchemy_models.my_trials._main.enum import KnowledgeBaseType
 
 
 # =========================================================================================
@@ -71,7 +71,7 @@ class KnowledgeBaseEmbedding(Base):
     
     text_content            = Column(Text, nullable=False)  # The text that was embedded
     content_token_length    = Column(Integer)
-    embedding               = Column(Vector(1536), nullable=False)  # text-embedding-3-large @ 1536 dimensions
+    embedding               = Column(Vector(1024), nullable=False)  # AWS Bedrock Nova Multimodal @ 1024 dimensions
     
     # Relationships
     knowledge_base          = relationship("KnowledgeBase", back_populates="embeddings", passive_deletes=True)
@@ -137,7 +137,6 @@ class KnowledgeBaseAssociations(Base):
     section_id                  = Column(BigInteger, ForeignKey('my_trials.my_trial_sections.id', ondelete="CASCADE"))
     
     # Association metadata
-    scope                       = Column(Enum(KnowledgeBaseScope, schema='my_trials', values_callable=lambda obj: [e.value for e in obj]), nullable=False, default=KnowledgeBaseScope.PROTOCOL.value)
     tags                        = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
     notes                       = Column(Text)  # User notes about this specific association
     

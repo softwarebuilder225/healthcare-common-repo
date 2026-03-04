@@ -2,6 +2,9 @@
 # Base classes and enums first
 from .base_class import Base
 
+# Import ctgov models (separate from ctgov_clone which has its own Base)
+from .ctgov import *
+
 # Import standalone models (excluding ctgov_clone which has its own Base)
 # from .ctgov_clone import *
 
