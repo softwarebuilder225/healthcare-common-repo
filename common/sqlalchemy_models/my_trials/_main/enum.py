@@ -87,7 +87,7 @@ class SectionType(enum.Enum):
     CSR_DISCUSSION_CONCLUSIONS = "csr_discussion_conclusions"
     
     # Virtual sections (for agent interactions, not in protocol/CSR document)
-    KNOWLEDGE_BASE = "knowledge_base"           # Research/KB agent workspace
+    KB_RESEARCH_AGENT = "kb_research_agent"     # Research/KB agent workspace
     GENERAL_CHAT = "general"                    # General protocol Q&A workspace
     BENCHMARKING = "benchmarking"               # Protocol comparison workspace
     DELTA = "delta"                             # Protocol delta/comparison workspace

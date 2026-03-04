@@ -8,7 +8,7 @@ Pydantic models for My Trials domain including:
 """
 
 from .chat_models import *
-from .knowledge_base_models import *
+from .kb_research_agent_models import *
 from .permissions import *
 
 __all__ = []
