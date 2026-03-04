@@ -40,6 +40,7 @@ class KnowledgeBaseResearchAgent(Base):
     source_content_hash     = Column(String(64), nullable=False, unique=True)  # SHA-256 hash of content
     content                 = Column(Text)  # Scraped/extracted content from the URL
     summary                 = Column(Text)  # AI-generated summary
+    s3_key                  = Column(Text)  # S3 key of the original fetched file (raw bytes)
     
     # Metadata
     title                   = Column(String(512))
