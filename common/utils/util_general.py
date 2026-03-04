@@ -64,10 +64,47 @@ def convert_csv_to_json(file_path,file_name,encoding='utf-8-sig'):
     return output
 
 
+def s3_key_exists(bucket: str, key: str) -> bool:
+    import botocore.exceptions
+    s3 = boto3.client('s3')
+    try:
+        s3.head_object(Bucket=bucket, Key=key)
+        return True
+    except botocore.exceptions.ClientError as e:
+        if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+            return False
+        raise
+
+
 def download_from_s3(bucket: str, key: str) -> bytes:
     s3       = boto3.client('s3')
     response = s3.get_object(Bucket=bucket, Key=key)
     return response['Body'].read()
+
+
+def upload_to_s3(bucket: str, key: str, data: bytes, content_type: str = 'application/octet-stream') -> None:
+    s3 = boto3.client('s3')
+    s3.put_object(Bucket=bucket, Key=key, Body=data, ContentType=content_type)
+
+
+def filename_from_url(url: str) -> str:
+    """Derive a filename from a URL, falling back to .html for extensionless paths."""
+    from urllib.parse import urlparse
+    path = urlparse(url).path.rstrip('/')
+    name = path.rsplit('/', 1)[-1] if '/' in path else path
+    return name if ('.' in name) else f"{name or 'document'}.html"
+
+
+def download_url(url: str, timeout: int = 30) -> bytes:
+    """Fetch URL content, raising on HTTP errors."""
+    import requests as req_lib
+    response = req_lib.get(
+        url,
+        timeout=timeout,
+        headers={'User-Agent': 'Mozilla/5.0 (compatible; KitsaBot/1.0)'},
+    )
+    response.raise_for_status()
+    return response.content
 
 
 async def insert_batch_to_table(session: AsyncSession, ModelClass, records: List[dict], batch_size: int = 1000, on_conflict_do_nothing: bool = False):
