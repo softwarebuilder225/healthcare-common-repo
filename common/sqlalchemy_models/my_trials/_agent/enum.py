@@ -27,13 +27,6 @@ class KnowledgeBaseType(enum.Enum):
     PROTOCOL_SPECIFIC   = "protocol_specific"
 
 
-
-class KnowledgeBaseScope(enum.Enum):
-    GLOBAL    = "global"
-    PROTOCOL  = "protocol"
-
-
-
 # ----------------------------------------------------------------------------------------
 # Agent Enums
 # ----------------------------------------------------------------------------------------

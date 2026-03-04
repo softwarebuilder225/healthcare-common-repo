@@ -4,9 +4,6 @@
 # Import enums first
 from .enum import *
 
-# Import ctgov models (needed by knowledge base)
-from .ctgov_embeddings import *
-
 # Import agent models
 from .agent import *
 
