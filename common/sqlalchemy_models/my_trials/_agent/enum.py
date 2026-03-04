@@ -50,7 +50,7 @@ class AgentType(enum.Enum):
     CSR_SAFETY_EVALUATION = "csr_safety_evaluation"
     CSR_DISCUSSION_CONCLUSIONS = "csr_discussion_conclusions"
     # Utility agents
-    KNOWLEDGE_BASE = "knowledge_base"
+    KB_RESEARCH_AGENT = "kb_research_agent"
     GENERATE_PROTOCOL = "generate_protocol"
     GENERAL_ASSISTANCE = "general_assistance"
     CONVERSATION_SUMMARY = "conversation_summary"
@@ -62,7 +62,7 @@ class AgentSectionType(enum.Enum):
     Determines how the agent is used within a protocol.
     """
     SECTION = "section"                      # Agent for generating protocol sections
-    KNOWLEDGE_BASE = "knowledge_base"        # Research/KB agent for information lookup
+    KB_RESEARCH_AGENT = "kb_research_agent"   # Research/KB agent for information lookup
     GENERAL = "general"                      # General protocol Q&A agent
     BENCHMARKING = "benchmarking"            # Protocol comparison/benchmarking agent
     DELTA = "delta"                          # Protocol delta/comparison agent
