@@ -21,6 +21,7 @@ from .mlops import *
 from .terms_and_cond import *
 from .ehr import *
 from .social import *
+from .ctgov import *
 
 # Make sure all models are properly registered
 __all__ = [

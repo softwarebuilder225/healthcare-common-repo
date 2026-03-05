@@ -64,7 +64,7 @@ class RefStages(Base):
 
     stage_uq_id         = Column(String(100), primary_key=True, nullable=False)
     workflow_id         = Column(Integer, nullable=False)
-    sequence_order      = Column(Integer, nullable=False)
+    sequence_order      = Column(Integer, nullable=True)
     stage_name          = Column(String(255), nullable=False)
     stage_type          = Column(Enum(WorkflowStageType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
     description         = Column(Text)
