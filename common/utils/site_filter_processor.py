@@ -24,6 +24,12 @@ class SiteFilterProcessor:
         self.db = db
         self.processed_filters = None  # Add this to store processed filters
     
+    @staticmethod
+    def _escape_like(value: str) -> str:
+        """Escape LIKE/ILIKE wildcard characters in user-provided input.
+        Prevents wildcard injection where a user could pass '%' to match everything."""
+        return value.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    
     async def run_extract_nlq_entities(self, nlq_text: str) -> Dict[str, Any]:
         """
         Extract entities from natural language query using cached results or LLM
@@ -87,7 +93,11 @@ class SiteFilterProcessor:
                 UserSavedSite.updated_at.label('saved_updated_at'),
                 KitsaSite.id,
                 KitsaSite.profile_id,
+                KitsaSite.kitsa_id,
+                KitsaSite.is_verified,
+                KitsaSite.is_ehr_connected,
                 KitsaSite.is_parent,
+                KitsaSite.profile_photo_thumbnail_url,
                 KitsaSite.updated_at,
                 KitsaSiteNameLocation.id.label('location_id'),
                 KitsaSiteNameLocation.name,
@@ -135,7 +145,11 @@ class SiteFilterProcessor:
             base_fields = [
                 KitsaSite.id,
                 KitsaSite.profile_id,
+                KitsaSite.kitsa_id,
+                KitsaSite.is_verified,
+                KitsaSite.is_ehr_connected,
                 KitsaSite.is_parent,
+                KitsaSite.profile_photo_thumbnail_url,
                 KitsaSite.updated_at,
                 KitsaSiteNameLocation.id.label('location_id'),
                 KitsaSiteNameLocation.name,
@@ -220,13 +234,13 @@ class SiteFilterProcessor:
         return base_query
 
     async def apply_bounding_box_filter(self, query, min_lat: float, min_lon: float, max_lat: float, max_lon: float):
-        """Apply bounding box filter for map view"""
-        query = query.filter(
-            KitsaSiteNameLocation.latitude >= min_lat,
-            KitsaSiteNameLocation.latitude <= max_lat,
-            KitsaSiteNameLocation.longitude >= min_lon,
-            KitsaSiteNameLocation.longitude <= max_lon
+        """Apply bounding box filter using PostGIS && operator (uses GIST index on ST_MakePoint)"""
+        point = func.ST_SetSRID(
+            func.ST_MakePoint(KitsaSiteNameLocation.longitude, KitsaSiteNameLocation.latitude),
+            4326
         )
+        envelope = func.ST_MakeEnvelope(min_lon, min_lat, max_lon, max_lat, 4326)
+        query = query.filter(point.op('&&')(envelope))
         return query
     
     async def process_filters(self, filters: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -320,7 +334,7 @@ class SiteFilterProcessor:
                     alias,
                     and_(
                         alias.c.site_id == KitsaSite.id,
-                        alias.c.normalized_name.ilike(f"%{condition.lower()}%")
+                        alias.c.normalized_name.ilike(f"%{self._escape_like(condition.lower())}%", escape='\\')
                     )
                 )
         
@@ -333,7 +347,7 @@ class SiteFilterProcessor:
                     alias,
                     and_(
                         alias.c.site_id == KitsaSite.id,
-                        alias.c.normalized_name.ilike(f"%{sponsor}%")
+                        alias.c.normalized_name.ilike(f"%{self._escape_like(sponsor.lower())}%", escape='\\')
                     )
                 )
         
@@ -353,7 +367,7 @@ class SiteFilterProcessor:
                 base_query = base_query.join(
                     Studies,
                     Facilities.nct_id == Studies.nct_id
-                ).where(Studies.nct_id.ilike(f"%{nct_id}%"))
+                ).where(Studies.nct_id.ilike(f"%{self._escape_like(nct_id.upper())}%", escape='\\'))
             
             # Apply recruitment status filter
             if recruit_status and SiteStatusManager.is_valid_status(recruit_status.upper()):
@@ -371,8 +385,21 @@ class SiteFilterProcessor:
             return query
         
         # OPTIMIZATION: Apply most selective filters first to reduce dataset size early
-        
-        # Apply org_id filter FIRST - often very selective
+
+        # Apply site_id / kitsa_id FIRST - exact primary-key / unique-index lookups, maximally selective
+        if site_id := processed_filters.get("site_id"):
+            if isinstance(site_id, list):
+                query = query.filter(KitsaSite.id.in_(site_id))
+            else:
+                query = query.filter(KitsaSite.id == int(site_id))
+
+        if kitsa_id := processed_filters.get("kitsa_id"):
+            if isinstance(kitsa_id, list):
+                query = query.filter(KitsaSite.kitsa_id.in_(kitsa_id))
+            else:
+                query = query.filter(KitsaSite.kitsa_id == kitsa_id)
+
+        # Apply org_id filter NEXT - often very selective
         # OPTIMIZED: Use single JOIN instead of multiple IN subqueries
         if org_id := processed_filters.get("org_id"):
             # Join OrganizationSiteAssociation once for all org-related filters
@@ -382,26 +409,25 @@ class SiteFilterProcessor:
             ).filter(OrganizationSiteAssociation.org_id == org_id)
             
             # Apply org-specific filters directly on joined table (no subqueries)
-            # Tags filter - filter by organization association tags
+            # Tags filter - use GIN-indexed array overlap operator (&&) for maximum speed
             if org_tags := processed_filters.get("org_tags"):
                 if isinstance(org_tags, list) and org_tags:
-                    # Create OR conditions for each tag
-                    tag_conditions = []
-                    for tag in org_tags:
-                        # Convert array to delimited string and check for matches
-                        tag_conditions.append(
-                            func.array_to_string(OrganizationSiteAssociation.tags, '§§§').ilike(f'%{tag}%')
-                        )
-                    
-                    # Apply tag conditions directly (no subquery)
-                    if tag_conditions:
-                        query = query.filter(or_(*tag_conditions))
+                    query = query.filter(
+                        OrganizationSiteAssociation.tags.overlap([tag.lower() for tag in org_tags])
+                    )
             
             # Notes filter - search in organization notes directly
             if org_notes := processed_filters.get("org_notes"):
-                query = query.filter(OrganizationSiteAssociation.notes.ilike(f"%{org_notes}%"))
+                query = query.filter(OrganizationSiteAssociation.notes.ilike(f"%{self._escape_like(org_notes)}%", escape='\\'))
         
         # Apply trial-centric filters EARLY - typically very selective for 750K sites
+
+        # FAST PATH: is_recruiting_any_trial uses pre-computed SiteStatistics column.
+        # SiteStatistics is already LEFT JOINed in the base query - zero extra joins.
+        # Much faster than the CTGov join path used by recruit_status.
+        if processed_filters.get("is_recruiting_any_trial"):
+            query = query.filter(SiteStatistics.recruiting_trials_count > 0)
+
         trial_subquery = self._build_trial_centric_subquery(processed_filters)
         if trial_subquery is not None:
             query = query.filter(KitsaSite.id.in_(trial_subquery.scalar_subquery()))
@@ -427,7 +453,7 @@ class SiteFilterProcessor:
         
         # Apply facility name filter (ilike for partial matching) - less selective
         if facility_name := processed_filters.get("facility_name"):
-            query = query.filter(KitsaSiteNameLocation.name.ilike(f"%{facility_name}%"))
+            query = query.filter(KitsaSiteNameLocation.name.ilike(f"%{self._escape_like(facility_name)}%", escape='\\'))
         
         # Apply site_tags filter - check if any of the provided tags exist in site's tags array
         if site_tags := processed_filters.get("site_tags"):
@@ -448,9 +474,9 @@ class SiteFilterProcessor:
             
         # Apply search filter - search in notes
         if search := processed_filters.get("search"):
-            search_term = f"%{search.lower()}%"
+            search_term = f"%{self._escape_like(search.lower())}%"
             query = query.filter(
-                    func.lower(UserSavedSite.notes).like(search_term),
+                    func.lower(UserSavedSite.notes).like(search_term, escape='\\'),
             )
         
         # Apply tags filter - find records that contain any of the specified tags
@@ -462,7 +488,7 @@ class SiteFilterProcessor:
                     # Convert array to delimited string and check for exact matches
                     # Use word boundaries to avoid partial matches
                     tag_conditions.append(
-                        func.array_to_string(UserSavedSite.tags, '§§§').ilike(f'%{tag}%')
+                        func.array_to_string(UserSavedSite.tags, '§§§').ilike(f'%{self._escape_like(tag)}%', escape='\\')
                     )
                 
                 # Use OR to find records that match any of the specified tags
