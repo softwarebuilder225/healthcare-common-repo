@@ -96,9 +96,8 @@ class TrialPermissionChecker:
         access_hierarchy = {
             AccessLevel.NONE: 0,
             AccessLevel.VIEW: 1,
-            AccessLevel.EDIT: 2,
-            AccessLevel.MANAGE: 3,
-            AccessLevel.ADMIN: 4
+            AccessLevel.MEMBER: 2,
+            AccessLevel.ADMIN: 3
         }
         
         required_level = access_hierarchy[required_access]
@@ -147,9 +146,8 @@ class TrialPermissionChecker:
         access_hierarchy = {
             AccessLevel.NONE: 0,
             AccessLevel.VIEW: 1,
-            AccessLevel.EDIT: 2,
-            AccessLevel.MANAGE: 3,
-            AccessLevel.ADMIN: 4
+            AccessLevel.MEMBER: 2,
+            AccessLevel.ADMIN: 3
         }
         
         highest = max(access_records, key=lambda x: access_hierarchy.get(x.access_level, 0))
