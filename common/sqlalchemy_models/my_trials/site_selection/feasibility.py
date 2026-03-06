@@ -9,7 +9,7 @@ from common.sqlalchemy_models.my_trials.site_selection.enum import FeasibilityFo
 
 
 class FeasibilityFormQuestion(Base):
-    """Global question bank for feasibility forms that can be reused across organizations"""
+    """Global question bank for feasibility forms that can be reused across trials"""
     __tablename__ = "feasibility_form_question_bank"
     __table_args__ = {'schema': 'site_selection'}
     
@@ -34,9 +34,9 @@ class FeasibilityFormQuestion(Base):
     usage_count             = Column(Integer, default=0, nullable=False)  # Track how many times question is used
 
 
-class FeasibilityFormOrg(Base):
-    """Model for storing feasibility form definitions per organization"""
-    __tablename__ = "feasibility_form_org"
+class FeasibilityFormTrial(Base):
+    """Model for storing feasibility form definitions per trial module"""
+    __tablename__ = "feasibility_form_trial"
     __table_args__ = (
         UniqueConstraint('form_uq_id', name='uq_feasibility_form_id'),
         {'schema': 'site_selection'}
@@ -44,8 +44,8 @@ class FeasibilityFormOrg(Base):
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     form_uq_id              = Column(String(16), nullable=False, unique=True)
-    org_id                  = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=False)
-    site_selection_id       = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=False)
+    trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete='CASCADE'), nullable=False)
+    module_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete='CASCADE'), nullable=False)
     
     # Form details
     title                   = Column(String(255), nullable=False)
@@ -65,8 +65,8 @@ class FeasibilityFormOrg(Base):
     additional_info         = Column(JSONB, server_default=text("'{}'::jsonb"), nullable=False)
     
     # Relationships
-    organization            = relationship("Organization", backref="feasibility_forms_org", passive_deletes=True)
-    site_selection          = relationship("MySiteSelection", backref="feasibility_forms", passive_deletes=True)
+    trial                   = relationship("MyTrial", passive_deletes=True)
+    module                  = relationship("MyTrialModule", back_populates="feasibility_forms", passive_deletes=True)
     forms_sent              = relationship("FeasibilityFormSent", back_populates="form", cascade="all, delete-orphan", passive_deletes=True)
     
     @classmethod
@@ -79,14 +79,14 @@ class FeasibilityFormSent(Base):
     """Model for tracking organizations that a feasibility form is shared with"""
     __tablename__ = "feasibility_forms_sent"
     __table_args__ = (
-        UniqueConstraint('form_uq_id', 'sender_org_id', 'response_org_id', name='uq_feasibility_form_org'),
+        UniqueConstraint('form_uq_id', 'response_org_id', name='uq_feasibility_form_sent'),
         {'schema': 'site_selection'}
     )
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    form_uq_id              = Column(String(16), ForeignKey('site_selection.feasibility_form_org.form_uq_id', ondelete="CASCADE"), nullable=False)
-    site_selection_id        = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=True)
-    sender_org_id           = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=False)  # Organization that sent the form
+    form_uq_id              = Column(String(16), ForeignKey('site_selection.feasibility_form_trial.form_uq_id', ondelete="CASCADE"), nullable=False)
+    trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete='CASCADE'), nullable=True)
+    module_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete='CASCADE'), nullable=True)
     response_org_id         = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=False)  # Organization receiving/responding to the form
     
     # Response tracking
@@ -104,27 +104,25 @@ class FeasibilityFormSent(Base):
     notes                   = Column(Text)
     
     # Relationships
-    form                    = relationship("FeasibilityFormOrg", back_populates="forms_sent", passive_deletes=True)
-    site_selection          = relationship("MySiteSelection", backref="feasibility_forms_sent", passive_deletes=True)
-    sender_organization     = relationship("Organization", foreign_keys=[sender_org_id], backref="feasibility_forms_sent", passive_deletes=True)
-    responder_organization  = relationship("Organization", foreign_keys=[response_org_id], backref="feasibility_forms_received", passive_deletes=True)
+    form                    = relationship("FeasibilityFormTrial", back_populates="forms_sent", passive_deletes=True)
+    responder_organization  = relationship("Organization", backref="feasibility_forms_received", passive_deletes=True)
 
 
 class FeasibilityFormResponse(Base):
     """Model for storing responses to feasibility forms"""
     __tablename__ = "feasibility_form_responses"
     __table_args__ = (
-        UniqueConstraint('form_uq_id', 'sender_org_id', 'response_org_id', 'question_id', name='uq_feasibility_form_response'),
+        UniqueConstraint('form_uq_id', 'response_org_id', 'question_id', name='uq_feasibility_form_response'),
         {'schema': 'site_selection'}
     )
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    form_uq_id              = Column(String(16), ForeignKey('site_selection.feasibility_form_org.form_uq_id', ondelete="CASCADE"), nullable=False)
+    form_uq_id              = Column(String(16), ForeignKey('site_selection.feasibility_form_trial.form_uq_id', ondelete="CASCADE"), nullable=False)
     question_id             = Column(String(100), ForeignKey('site_selection.feasibility_form_question_bank.id', ondelete="CASCADE"), nullable=False)
-    site_selection_id        = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=True)
+    trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete='CASCADE'), nullable=True)
+    module_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete='CASCADE'), nullable=True)
     
     # Organization tracking
-    sender_org_id           = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=False)  # Organization that sent the form
     response_org_id         = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=False)  # Organization that responded
     
     # Response data
@@ -135,9 +133,7 @@ class FeasibilityFormResponse(Base):
     notes                   = Column(Text)
     
     # Relationships
-    form                    = relationship("FeasibilityFormOrg", backref="form_responses", passive_deletes=True)
+    form                    = relationship("FeasibilityFormTrial", backref="form_responses", passive_deletes=True)
     question                = relationship("FeasibilityFormQuestion", backref="responses", passive_deletes=True)
-    site_selection          = relationship("MySiteSelection", backref="feasibility_form_responses", passive_deletes=True)
-    sender_organization     = relationship("Organization", foreign_keys=[sender_org_id], backref="feasibility_responses_sent", passive_deletes=True)
-    responder_organization  = relationship("Organization", foreign_keys=[response_org_id], backref="feasibility_responses_received", passive_deletes=True)
+    responder_organization  = relationship("Organization", backref="feasibility_responses_received", passive_deletes=True)
     user                    = relationship("User", backref="feasibility_form_responses", passive_deletes=True)
