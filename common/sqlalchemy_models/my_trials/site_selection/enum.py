@@ -22,13 +22,6 @@ class SiteStatus(enum.Enum):
 # Site Feasibility Enums
 # ----------------------------------------------------------------------------------------
 
-class ActivityType(enum.Enum):
-    NOTE                = "note"
-    DOCUMENT_UPLOAD     = "document_upload"
-    STATUS_UPDATE       = "status_update"
-    MEETING_SCHEDULED   = "meeting_scheduled"
-    TASK_ASSIGNED       = "task_assigned"
-    FOLLOW_UP_REQUEST   = "follow_up_request"
 
 class PriorityType(enum.Enum):
     LOW                 = "low"

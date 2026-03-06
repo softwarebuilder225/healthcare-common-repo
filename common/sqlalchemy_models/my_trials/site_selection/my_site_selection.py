@@ -6,52 +6,24 @@ import uuid
 
 from common.sqlalchemy_models.base_class import Base
 
-from common.sqlalchemy_models.my_trials.site_selection.enum import SiteSelectionStatus, SiteStatus, ActivityType, PriorityType
-
-
-class MySiteSelection(Base):
-    __tablename__ = "my_site_selection"
-    __table_args__ = (
-        UniqueConstraint('site_selection_uq_id', name='uq_site_selection_my_site_selection'),
-        {'schema': 'site_selection'}
-    )
-
-    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_selection_uq_id        = Column(String(16), nullable=False, unique=True)
-    org_id                      = Column(BigInteger, nullable=False)
-    trial_id                    = Column(String(255), nullable=False)
-    version_name                = Column(String(100), nullable=False)
-    status                      = Column(Enum(SiteSelectionStatus, values_callable=lambda x: [e.value for e in x], schema='site_selection'), nullable=False, default="in_progress")
-
-    tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
-    notes                       = Column(Text)
-
-    # Relationships
-    site_trial_info             = relationship("SiteSelectionTrialInfo", back_populates="site_selections", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
-    site_selection_sites        = relationship("MySiteSelectionSites", back_populates="site_selections", cascade="all, delete-orphan", passive_deletes=True)
-    documents                   = relationship("SiteSelectionDocument", back_populates="site_selections", cascade="all, delete-orphan", passive_deletes=True)
-    # site_agent_result           = relationship("SiteAgentResults", back_populates="site_selections", cascade="all, delete-orphan", passive_deletes=True)
-    team_members                = relationship("SiteSelectionTeamMember", back_populates="site_selection", cascade="all, delete-orphan", passive_deletes=True)
-    
-    @classmethod
-    def generate_site_selection_id(cls):
-        """Generate a unique site selection ID"""
-        return f"kp-{uuid.uuid4().hex[:8]}"
+from common.sqlalchemy_models.my_trials.site_selection.enum import SiteStatus, PriorityType
 
 
 
 
 
 class MySiteTeamMember(Base):
-    """Model for storing team members at a site with their roles and qualifications"""
+    """Model for storing team members at a site with their roles and qualifications.
+    Scoped to a site only — shared across all trials that include this site.
+    Visibility is controlled via MySiteTeamMemberAssociations.
+    """
     __tablename__ = 'my_site_team_members'
     __table_args__ = (
         {'schema': 'site_selection'}
     )
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    org_id                  = Column(BigInteger, nullable=False)
-    site_id                 = Column(BigInteger, ForeignKey('sites.sites.id', ondelete='CASCADE'), nullable=False)
+    site_id                 = Column(BigInteger, nullable=False)
     
     # Personal Information
     first_name              = Column(String(100), nullable=False)
@@ -84,7 +56,7 @@ class MySiteTeamMember(Base):
     
     
     # Relationship
-    site = relationship("KitsaSite", back_populates="site_selection_team_members", passive_deletes=True)
+    associations            = relationship("MySiteTeamMemberAssociation", back_populates="team_member", cascade="all, delete-orphan", passive_deletes=True)
     
     @property
     def full_name(self):
@@ -107,83 +79,53 @@ class MySiteTeamMember(Base):
         return f"<SiteTeamMember(id={self.id}, name='{self.full_name}', role='{self.role.value}', site_id={self.site_id})>"
 
 
-
-class SiteSelectionTrialInfo(Base):
-    __tablename__ = "site_selection_trial_info"
+class MySiteTeamMemberAssociation(Base):
+    """Links a site team member to a specific trial module.
+    A contact at a site is only visible to users who have access to the trial/module
+    that created the association. When the same site is added to a new trial, the
+    trial owner can choose to associate existing contacts with the new trial.
+    """
+    __tablename__ = 'my_site_team_member_associations'
     __table_args__ = (
-        UniqueConstraint('site_selection_id', name='uq_site_selection_trial_info'),
+        UniqueConstraint('my_site_team_member_id', 'trial_id', 'module_id', name='uq_site_team_member_association'),
         {'schema': 'site_selection'}
     )
 
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_selection_id           = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=False, unique=True)
+    my_site_team_member_id      = Column(BigInteger, ForeignKey('site_selection.my_site_team_members.id', ondelete='CASCADE'), nullable=False)
+    trial_id                    = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete='CASCADE'), nullable=False)
+    module_id                   = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete='CASCADE'), nullable=False)
 
-    # Trial information
-    trial_title                 = Column(String(512))
-    conditions                  = Column(ARRAY(String))
-    trial_info                  = Column(Text)
-
-    # Relationships
-    site_selections             = relationship("MySiteSelection", back_populates="site_trial_info", passive_deletes=True)
-
-class SiteSelectionTeamMember(Base):
-    __tablename__ = "site_selection_team_members"
-    __table_args__ = (
-        UniqueConstraint('site_selection_id', 'user_id', name='uq_site_selection_team_member'),
-        {'schema': 'site_selection'}
-    )
-    
-    id                  = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_selection_id   = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=False)
-    user_id             = Column(BigInteger, ForeignKey('users.users.id', ondelete="CASCADE"), nullable=False)
-    role                = Column(String(100), nullable=False)
-    
-    # Permissions
-    can_edit            = Column(Boolean, nullable=False, default=False)
-    can_manage_team     = Column(Boolean, nullable=False, default=False)
+    tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    notes                       = Column(Text)
 
     # Relationships
-    site_selection      = relationship("MySiteSelection", back_populates="team_members", passive_deletes=True)
-    user                = relationship("User", back_populates="site_selection_team_members", passive_deletes=True)
+    team_member         = relationship("MySiteTeamMember", back_populates="associations", passive_deletes=True)
+    module              = relationship("MyTrialModule", back_populates="site_team_member_associations", passive_deletes=True)
+
+
 
 
 class MySiteSelectionSites(Base):
     __tablename__ = "my_site_selection_sites"
     __table_args__ = (
-        UniqueConstraint('site_selection_id', 'site_id', name='uq_site_selection_sites'),
+        UniqueConstraint('trial_id', 'module_id', 'site_id', name='uq_site_selection_sites'),
         {'schema': 'site_selection'}
     )
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_selection_id           = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=False)
-    site_id                     = Column(BigInteger, ForeignKey('sites.sites.id', ondelete="CASCADE"), nullable=False)
+    trial_id                    = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete='CASCADE'), nullable=False)
+    module_id                   = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete='CASCADE'), nullable=False)
+    site_id                     = Column(BigInteger, nullable=False)
 
     status                      = Column(Enum(SiteStatus, values_callable=lambda x: [e.value for e in x], schema='site_selection'), nullable=False, default=SiteStatus.SHORTLISTED)
     tags                        = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
     notes                       = Column(Text)
 
     # Relationships
-    site_selections             = relationship("MySiteSelection", back_populates="site_selection_sites", passive_deletes=True)
-    site                        = relationship("KitsaSite", back_populates="site_selection_sites", passive_deletes=True)
+    module                      = relationship("MyTrialModule", back_populates="site_selection_sites", passive_deletes=True)
     site_selection_activities   = relationship("SiteSelectionActivity", back_populates="site_selection_site", cascade="all, delete-orphan", passive_deletes=True)
 
-
-# class SiteAgentResults(Base):
-#     __tablename__ = "site_agent_results"
-#     __table_args__ = (
-#         UniqueConstraint("site_selection_id", "conversation_id", "site_id", name='uq_site_agent_results'),
-#         {'schema': 'site_selection'}
-#     )
-
-#     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-#     site_selection_id           = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=False)
-#     conversation_id             = Column(BigInteger, ForeignKey("my_trials.conversations.id", ondelete="CASCADE"), nullable=False)
-#     site_id                     = Column(BigInteger, ForeignKey('sites.sites.id', ondelete="CASCADE"), nullable=False)
-
-#     # Relationships
-#     site_selections             = relationship("MySiteSelection", back_populates="site_agent_result", passive_deletes=True)
-#     conversation                = relationship("Conversation", back_populates="site_agent_result", passive_deletes=True)
-#     site                        = relationship("KitsaSite", back_populates="site_agent_result", passive_deletes=True)
 
 
 # Models for Site Feasibility Activities and Documents
@@ -242,7 +184,8 @@ class SiteSelectionDocument(Base):
     )
     
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
-    site_selection_id       = Column(BigInteger, ForeignKey('site_selection.my_site_selection.id', ondelete="CASCADE"), nullable=False)
+    trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete='CASCADE'), nullable=False)
+    module_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete='CASCADE'), nullable=False)
     
     # Document information
     title                   = Column(String(255), nullable=False)
@@ -257,4 +200,4 @@ class SiteSelectionDocument(Base):
     description             = Column(Text)
     
     # Relationships
-    site_selections         = relationship("MySiteSelection", back_populates="documents", passive_deletes=True)
+    module                  = relationship("MyTrialModule", back_populates="site_selection_documents", passive_deletes=True)

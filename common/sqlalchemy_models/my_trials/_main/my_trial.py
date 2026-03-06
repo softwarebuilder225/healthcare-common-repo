@@ -107,6 +107,10 @@ class MyTrialModule(Base):
     module_access           = relationship("MyTrialUserModuleAccess", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
     data_hub_associations   = relationship("MyTrialDataHubAssociations", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
     kb_associations         = relationship("KnowledgeBaseAssociations", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
+    site_selection_sites         = relationship("MySiteSelectionSites", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
+    site_selection_documents     = relationship("SiteSelectionDocument", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
+    feasibility_forms            = relationship("FeasibilityFormTrial", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
+    site_team_member_associations = relationship("MySiteTeamMemberAssociation", back_populates="module", cascade="all, delete-orphan", passive_deletes=True)
 
 
 # -------------------------------------------------------------------------
