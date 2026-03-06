@@ -71,12 +71,8 @@ class KitsaSite(Base):
     ctgov_data              = relationship("SiteDataCtGovTrials", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
     answer_registry_data    = relationship("SiteDataAnswerRegistry", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
     
-    # Relationships with Site Selection
-    site_selection_sites    = relationship("MySiteSelectionSites", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
-    
     # Team Members
     team_members                = relationship("SiteTeamMember", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
-    site_selection_team_members = relationship("MySiteTeamMember", back_populates="site", cascade="all, delete-orphan", passive_deletes=True)
 
 
 
