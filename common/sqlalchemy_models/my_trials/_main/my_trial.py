@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 import uuid
 
 from common.sqlalchemy_models.base_class import Base
-from .enum import TrialStatus, ModuleType, DeliverableType, SectionType
+from .enum import TrialStatus, ModuleType, DeliverableType, SectionType, WorkflowStageType
 
 
 # -------------------------------------------------------------------------
@@ -229,12 +229,12 @@ class MyTrialSection(Base):
     kb_associations         = relationship("KnowledgeBaseAssociations", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     
     # Legacy section relationships (migrated from old SectionList)
-    agent_settings          = relationship("SectionAgentSettings", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
-    content_versions        = relationship("SectionContentVersion", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
-    agent_states            = relationship("AgentState", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
-    event_logs              = relationship("SectionEventLog", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
-    conversations           = relationship("Conversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
-    shared_conversations    = relationship("SharedConversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    agent_settings              = relationship("SectionAgentSettings", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    stage_contents              = relationship("StageContent", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    agent_states                = relationship("AgentState", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    stage_content_associations  = relationship("StageContentAssociation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    conversations               = relationship("Conversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    shared_conversations        = relationship("SharedConversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
 
 
 
@@ -278,17 +278,22 @@ class MyTrialStage(Base):
     section_id              = Column(BigInteger, ForeignKey('my_trials.my_trial_sections.id', ondelete="CASCADE"), nullable=False)
     
     workflow_id             = Column(Integer, nullable=False)
-    stage_type              = Column(String(100), nullable=False)  # draft, review, approval, etc.
+    stage_type              = Column(Enum(WorkflowStageType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
     stage_name              = Column(String(255), nullable=False)
     stage_description       = Column(Text)
+    sequence_order          = Column(Integer)
     
     is_active               = Column(Boolean, default=True)
+    is_current              = Column(Boolean, default=False, nullable=False, server_default='false')
+    is_locked               = Column(Boolean, default=False, nullable=False, server_default='false')
+    locked_by               = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=True)
     status                  = Column(String(50))
     
-    sequence_order           = Column(Integer)
-    
-    is_required             = Column(Boolean, default=True, nullable=False, server_default='true')
-    can_skip                = Column(Boolean, default=False, nullable=False, server_default='false')
+    is_editable             = Column(Boolean, default=False, nullable=False, server_default='false')
+    needs_feedback          = Column(Boolean, default=False, nullable=False, server_default='false')
+    needs_comment           = Column(Boolean, default=False, nullable=False, server_default='false')
+    needs_content           = Column(Boolean, default=False, nullable=False, server_default='false')
+    is_skippable            = Column(Boolean, default=False, nullable=False, server_default='false')
     min_approvers           = Column(Integer, default=1, nullable=False, server_default='1')
     max_approvers           = Column(Integer, default=1, nullable=False, server_default='1')
     workflow_actions        = Column(JSONB, server_default=text("'{}'::jsonb"))
@@ -298,3 +303,4 @@ class MyTrialStage(Base):
     # Relationships
     section                 = relationship("MyTrialSection", back_populates="stages", passive_deletes=True)
     stage_access            = relationship("MyTrialUserStageAccess", back_populates="stage", cascade="all, delete-orphan", passive_deletes=True)
+    locked_by_user          = relationship("User", foreign_keys=[locked_by], back_populates="locked_stages", passive_deletes=True)
