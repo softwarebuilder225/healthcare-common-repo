@@ -20,7 +20,6 @@ class StageContent(Base):
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     section_id              = Column(BigInteger, ForeignKey('my_trials.my_trial_sections.id', ondelete="CASCADE"), nullable=True)
 
-    version_name            = Column(String(100))           # "Initial Draft", "Post-Review v1", etc.
     content                 = Column(Text, nullable=False)
 
     # Relationships
