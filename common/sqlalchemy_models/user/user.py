@@ -50,8 +50,8 @@ class User(Base):
 
     # Relationships with My Trials
     conversations                = relationship("Conversation", back_populates="user", cascade="all, delete-orphan")
-    section_event_logs           = relationship("SectionEventLog", back_populates="user")
-    locked_contents              = relationship("SectionContentVersion", back_populates="user")
+    stage_content_associations   = relationship("StageContentAssociation", back_populates="user")
+    locked_stages                = relationship("MyTrialStage", foreign_keys="[MyTrialStage.locked_by]", back_populates="locked_by_user")
     
     # Relationships with Site Curation
     site_curation_team_members   = relationship("SiteCurationTeamMember", back_populates="user", cascade="all, delete-orphan")
