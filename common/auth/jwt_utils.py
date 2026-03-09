@@ -227,14 +227,16 @@ def decode_token(
     try:
         payload = jwt.decode(token, jwt_keys["key"], algorithms=[algorithm], options=options)
     except jwt.PyJWTError as e:
-        # Try previous key if available
+        # Try previous key if available (e.g. after key rotation)
         if jwt_keys.get("previous_key"):
             try:
                 payload = jwt.decode(token, jwt_keys["previous_key"], algorithms=[algorithm], options=options)
                 logger.debug("Used previous JWT key for token decoding")
+                # Successfully decoded with previous key — do not re-raise
             except jwt.PyJWTError:
-                pass
-        raise e
+                raise e  # Both keys failed — raise the original error
+        else:
+            raise e  # No previous key to try
     
     # Verify token type if specified
     if expected_type:
