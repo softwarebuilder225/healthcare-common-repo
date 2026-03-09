@@ -69,3 +69,44 @@ class AgentSectionType(enum.Enum):
     REGULATORY = "regulatory"                # Regulatory guidance agent
     MEDICAL_WRITING = "medical_writing"      # Medical writing style agent
 
+
+# ----------------------------------------------------------------------------------------
+# Agent Job Enums
+# ----------------------------------------------------------------------------------------
+
+class AgentJobType(enum.Enum):
+    """Types of agent generation jobs"""
+    GENERATE_NEW_DOC    = "generate_new_doc"    # Generate new document from template
+    PATCH_EXISTING_DOC  = "patch_existing_doc"  # Patch sections in existing document
+    SECTION_GENERATE    = "section_generate"    # Generate a single section
+
+
+class AgentJobStatus(enum.Enum):
+    """Overall status of an agent job"""
+    PENDING             = "pending"
+    PLANNING            = "planning"
+    IN_PROGRESS         = "in_progress"
+    REVIEWING           = "reviewing"
+    AWAITING_USER       = "awaiting_user"   # Waiting for user confirmation (e.g., patch plan review)
+    COMPLETED           = "completed"
+    FAILED              = "failed"
+    CANCELLED           = "cancelled"
+
+
+class AgentJobStepStatus(enum.Enum):
+    """Status of an individual job step"""
+    PENDING             = "pending"
+    IN_PROGRESS         = "in_progress"
+    COMPLETED           = "completed"
+    FAILED              = "failed"
+    SKIPPED             = "skipped"
+
+
+class AgentJobStepStage(enum.Enum):
+    """Pipeline stage that a job step belongs to"""
+    PLANNING            = "planning"
+    SECTION_GENERATE    = "section_generate"
+    CONSISTENCY_REVIEW  = "consistency_review"
+    TEMPLATE_PATCH      = "template_patch"
+    FINALIZE            = "finalize"
+

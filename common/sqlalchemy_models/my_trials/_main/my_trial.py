@@ -161,8 +161,6 @@ class MyTrialDeliverable(Base):
     section_agent_settings  = relationship("SectionAgentSettings", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     kb_associations         = relationship("KnowledgeBaseAssociations", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     data_hub_associations   = relationship("MyTrialDataHubAssociations", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
-    document_templates      = relationship("DocumentTemplate", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
-    generated_documents     = relationship("GeneratedDocument", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class MyTrialDeliverableContext(Base):

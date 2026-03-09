@@ -75,6 +75,7 @@ class ConversationMessage(Base):
     edit_history                = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
 
     additional_metadata         = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
+    thinking_steps              = Column(postgresql.JSONB, server_default=text("'[]'::jsonb"))
 
     # Relationships
     conversation = relationship("Conversation", back_populates="messages", passive_deletes=True)
