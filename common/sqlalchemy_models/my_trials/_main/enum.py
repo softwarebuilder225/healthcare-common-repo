@@ -93,6 +93,10 @@ class SectionType(enum.Enum):
     DELTA = "delta"                             # Protocol delta/comparison workspace
     REGULATORY = "regulatory"                   # Regulatory guidance workspace
     MEDICAL_WRITING = "medical_writing"         # Medical writing style workspace
+    # Generate pipeline agents (virtual sections for UI access control)
+    GENERATE_DOCUMENTS = "generate_documents"                   # Generic document section writer
+    GENERATE_EXISTING_DOCUMENTS = "generate_existing_documents" # Existing document replacement planner
+    GENERATE_DOCUMENTS_PLANNER = "generate_documents_planner"   # Document generation planner
 
 
 class SectionStatus(enum.Enum):

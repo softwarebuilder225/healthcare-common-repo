@@ -51,23 +51,11 @@ class AgentType(enum.Enum):
     CSR_DISCUSSION_CONCLUSIONS = "csr_discussion_conclusions"
     # Utility agents
     KB_RESEARCH_AGENT = "kb_research_agent"
-    GENERATE_PROTOCOL = "generate_protocol"
-    GENERAL_ASSISTANCE = "general_assistance"
     CONVERSATION_SUMMARY = "conversation_summary"
-
-
-class AgentSectionType(enum.Enum):
-    """
-    Purpose/role of an agent instance in section_agent_settings.
-    Determines how the agent is used within a protocol.
-    """
-    SECTION = "section"                      # Agent for generating protocol sections
-    KB_RESEARCH_AGENT = "kb_research_agent"   # Research/KB agent for information lookup
-    GENERAL = "general"                      # General protocol Q&A agent
-    BENCHMARKING = "benchmarking"            # Protocol comparison/benchmarking agent
-    DELTA = "delta"                          # Protocol delta/comparison agent
-    REGULATORY = "regulatory"                # Regulatory guidance agent
-    MEDICAL_WRITING = "medical_writing"      # Medical writing style agent
+    # Generate pipeline agents
+    GENERATE_DOCUMENTS = "generate_documents"
+    GENERATE_EXISTING_DOCUMENTS = "generate_existing_documents"
+    GENERATE_DOCUMENTS_PLANNER = "generate_documents_planner"
 
 
 # ----------------------------------------------------------------------------------------
