@@ -4,14 +4,12 @@ Permission Checker Service
 Consistent user-first caching design:
   • Hierarchical permissions: access:user:{user_id}:{org_id}:trial:{trial_id}
   • Stage permissions: access:user:{user_id}:{org_id}:trial:{trial_id}:stages:{section_id}
-  • User trial list: access:user:{user_id}:{org_id}:trials
-  • Org trial list (admin): access:org:{org_id}:trials
+  • User trial list (per module): access:user:{user_id}:{org_id}:trials:{module_type}
   • Granular invalidation at any level
   • 5 queries per trial on cold load, 0 on cache hit
 
 Resolution rules:
   • Trial owners → automatic ADMIN, DENY does not apply
-  • Kitsa admins → bypass via is_kitsa_admin param (checked at call-site)
   • Stages → explicit assignment required (even for owners/admins)
   • DENY at any level wins over all grants
   • Most specific grant wins (section > deliverable > module > trial)
@@ -25,7 +23,7 @@ from typing import Optional, Dict, List, Tuple, Set
 from sqlalchemy import select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from common.sqlalchemy_models.my_trials._main.enum import AccessLevel
+from common.sqlalchemy_models.my_trials._main.enum import AccessLevel, ModuleType
 from common.sqlalchemy_models.my_trials._main.my_trial_user_access import (
     MyTrialUser,
     MyTrialUserTrialAccess,
@@ -274,43 +272,15 @@ class PermissionChecker:
     # ──────────────────────────────────────────────────────────────────────────
 
     async def get_accessible_trial_ids(
-        self, user_id: int, org_id: int, is_kitsa_admin: bool = False
+        self, user_id: int, org_id: int, module_type: ModuleType
     ) -> List[int]:
         """
-        Get list of all trial IDs user has VIEW+ access to.
+        Get list of all trial IDs user has VIEW+ access to for a specific module type.
         
-        Kitsa admin: returns ALL trials in org (separate cache key).
-        Regular user: discovers trials from all grant tables + owner status.
+        Discovers trials from all grant tables + owner status, then filters
+        to only those that have an active module of the given module_type.
         """
-        # Kitsa admin fast path
-        if is_kitsa_admin:
-            cache_key = f"access:org:{org_id}:trials"
-            await self._ensure_redis()
-            if self.redis:
-                try:
-                    cached = await self.redis.get(cache_key)
-                    if cached:
-                        return json.loads(cached.decode())
-                except Exception:
-                    pass
-            
-            # Fetch all trials for org via MyTrialUser table
-            result = await self.db.execute(
-                select(MyTrialUser.trial_id).where(
-                    MyTrialUser.org_id == org_id
-                ).distinct()
-            )
-            trial_ids = [row[0] for row in result.fetchall()]
-            
-            if self.redis:
-                try:
-                    await self.redis.setex(cache_key, self.CACHE_TTL, json.dumps(trial_ids))
-                except Exception:
-                    pass
-            return trial_ids
-
-        # Regular user path
-        cache_key = f"access:user:{user_id}:{org_id}:trials"
+        cache_key = f"access:user:{user_id}:{org_id}:trials:{module_type.value}"
         await self._ensure_redis()
         if self.redis:
             try:
@@ -320,117 +290,135 @@ class PermissionChecker:
             except Exception:
                 pass
 
-        # Discover all trials user has any access to
-        accessible_trials: Set[int] = set()
-
-        # Owner trials
+        # Single UNION ALL: every arm selects trial_id and already enforces module_type,
+        # so broad-access (owner/trial-level) and granular (module/deliverable/section)
+        # grants are resolved in one DB round-trip.
         result = await self.db.execute(
-            select(MyTrialUser.trial_id).where(
-                MyTrialUser.user_id == user_id,
-                MyTrialUser.is_owner == True,
-                MyTrialUser.is_active == True,
+            union_all(
+                # Owner → inner-join to module confirms the module exists & is the right type
+                select(MyTrialUser.trial_id)
+                .join(MyTrialModule, MyTrialModule.trial_id == MyTrialUser.trial_id)
+                .where(
+                    MyTrialUser.user_id == user_id,
+                    MyTrialUser.org_id == org_id,
+                    MyTrialUser.is_owner == True,
+                    MyTrialUser.is_active == True,
+                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.is_active == True,
+                ),
+                # User trial-level grant → inner-join to module
+                select(MyTrialUserTrialAccess.trial_id)
+                .join(MyTrialModule, MyTrialModule.trial_id == MyTrialUserTrialAccess.trial_id)
+                .where(
+                    MyTrialUserTrialAccess.user_id == user_id,
+                    MyTrialUserTrialAccess.org_id == org_id,
+                    MyTrialUserTrialAccess.is_active == True,
+                    MyTrialUserTrialAccess.access_level >= AccessLevel.VIEW,
+                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.is_active == True,
+                ),
+                # Team trial-level grant → inner-join to module
+                select(MyTrialTeamTrialAccess.trial_id)
+                .join(MyTrialTeamMember, MyTrialTeamMember.team_id == MyTrialTeamTrialAccess.team_id)
+                .join(MyTrialTeam, MyTrialTeam.id == MyTrialTeamTrialAccess.team_id)
+                .join(MyTrialModule, MyTrialModule.trial_id == MyTrialTeamTrialAccess.trial_id)
+                .where(
+                    MyTrialTeamMember.user_id == user_id,
+                    MyTrialTeamMember.org_id == org_id,
+                    MyTrialTeamMember.is_active == True,
+                    MyTrialTeam.is_active == True,
+                    MyTrialTeamTrialAccess.is_active == True,
+                    MyTrialTeamTrialAccess.access_level >= AccessLevel.VIEW,
+                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.is_active == True,
+                ),
+                # User module-level grant
+                select(MyTrialModule.trial_id)
+                .join(MyTrialUserModuleAccess, MyTrialUserModuleAccess.module_id == MyTrialModule.id)
+                .where(
+                    MyTrialUserModuleAccess.user_id == user_id,
+                    MyTrialUserModuleAccess.org_id == org_id,
+                    MyTrialUserModuleAccess.is_active == True,
+                    MyTrialUserModuleAccess.access_level >= AccessLevel.VIEW,
+                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.is_active == True,
+                ),
+                # Team module-level grant
+                select(MyTrialModule.trial_id)
+                .join(MyTrialTeamModuleAccess, MyTrialTeamModuleAccess.module_id == MyTrialModule.id)
+                .join(MyTrialTeamMember, MyTrialTeamMember.team_id == MyTrialTeamModuleAccess.team_id)
+                .join(MyTrialTeam, MyTrialTeam.id == MyTrialTeamModuleAccess.team_id)
+                .where(
+                    MyTrialTeamMember.user_id == user_id,
+                    MyTrialTeamMember.org_id == org_id,
+                    MyTrialTeamMember.is_active == True,
+                    MyTrialTeam.is_active == True,
+                    MyTrialTeamModuleAccess.is_active == True,
+                    MyTrialTeamModuleAccess.access_level >= AccessLevel.VIEW,
+                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.is_active == True,
+                ),
+                # User deliverable-level grant
+                select(MyTrialDeliverable.trial_id)
+                .join(MyTrialUserDeliverableAccess, MyTrialUserDeliverableAccess.deliverable_id == MyTrialDeliverable.id)
+                .join(MyTrialModule, MyTrialModule.id == MyTrialDeliverable.module_id)
+                .where(
+                    MyTrialUserDeliverableAccess.user_id == user_id,
+                    MyTrialUserDeliverableAccess.org_id == org_id,
+                    MyTrialUserDeliverableAccess.is_active == True,
+                    MyTrialUserDeliverableAccess.access_level >= AccessLevel.VIEW,
+                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.is_active == True,
+                ),
+                # Team deliverable-level grant
+                select(MyTrialDeliverable.trial_id)
+                .join(MyTrialTeamDeliverableAccess, MyTrialTeamDeliverableAccess.deliverable_id == MyTrialDeliverable.id)
+                .join(MyTrialModule, MyTrialModule.id == MyTrialDeliverable.module_id)
+                .join(MyTrialTeamMember, MyTrialTeamMember.team_id == MyTrialTeamDeliverableAccess.team_id)
+                .join(MyTrialTeam, MyTrialTeam.id == MyTrialTeamDeliverableAccess.team_id)
+                .where(
+                    MyTrialTeamMember.user_id == user_id,
+                    MyTrialTeamMember.org_id == org_id,
+                    MyTrialTeamMember.is_active == True,
+                    MyTrialTeam.is_active == True,
+                    MyTrialTeamDeliverableAccess.is_active == True,
+                    MyTrialTeamDeliverableAccess.access_level >= AccessLevel.VIEW,
+                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.is_active == True,
+                ),
+                # User section-level grant
+                select(MyTrialSection.trial_id)
+                .join(MyTrialUserSectionAccess, MyTrialUserSectionAccess.section_id == MyTrialSection.id)
+                .join(MyTrialDeliverable, MyTrialDeliverable.id == MyTrialSection.deliverable_id)
+                .join(MyTrialModule, MyTrialModule.id == MyTrialDeliverable.module_id)
+                .where(
+                    MyTrialUserSectionAccess.user_id == user_id,
+                    MyTrialUserSectionAccess.org_id == org_id,
+                    MyTrialUserSectionAccess.is_active == True,
+                    MyTrialUserSectionAccess.access_level >= AccessLevel.VIEW,
+                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.is_active == True,
+                ),
+                # Team section-level grant
+                select(MyTrialSection.trial_id)
+                .join(MyTrialTeamSectionAccess, MyTrialTeamSectionAccess.section_id == MyTrialSection.id)
+                .join(MyTrialDeliverable, MyTrialDeliverable.id == MyTrialSection.deliverable_id)
+                .join(MyTrialModule, MyTrialModule.id == MyTrialDeliverable.module_id)
+                .join(MyTrialTeamMember, MyTrialTeamMember.team_id == MyTrialTeamSectionAccess.team_id)
+                .join(MyTrialTeam, MyTrialTeam.id == MyTrialTeamSectionAccess.team_id)
+                .where(
+                    MyTrialTeamMember.user_id == user_id,
+                    MyTrialTeamMember.org_id == org_id,
+                    MyTrialTeamMember.is_active == True,
+                    MyTrialTeam.is_active == True,
+                    MyTrialTeamSectionAccess.is_active == True,
+                    MyTrialTeamSectionAccess.access_level >= AccessLevel.VIEW,
+                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.is_active == True,
+                ),
             )
         )
-        accessible_trials.update(row[0] for row in result.fetchall())
-
-        # Trial-level grants (user + team)
-        result = await self.db.execute(union_all(
-            select(MyTrialUserTrialAccess.trial_id).where(
-                MyTrialUserTrialAccess.user_id == user_id,
-                MyTrialUserTrialAccess.org_id == org_id,
-                MyTrialUserTrialAccess.is_active == True,
-                MyTrialUserTrialAccess.access_level >= AccessLevel.VIEW,
-            ),
-            select(MyTrialTeamTrialAccess.trial_id)
-            .join(MyTrialTeamMember, MyTrialTeamMember.team_id == MyTrialTeamTrialAccess.team_id)
-            .join(MyTrialTeam, MyTrialTeam.id == MyTrialTeamTrialAccess.team_id)
-            .where(
-                MyTrialTeamMember.user_id == user_id,
-                MyTrialTeamMember.org_id == org_id,
-                MyTrialTeamMember.is_active == True,
-                MyTrialTeam.is_active == True,
-                MyTrialTeamTrialAccess.is_active == True,
-                MyTrialTeamTrialAccess.access_level >= AccessLevel.VIEW,
-            ),
-        ))
-        accessible_trials.update(row[0] for row in result.fetchall())
-
-        # Module-level grants → join to get trial_id
-        result = await self.db.execute(union_all(
-            select(MyTrialModule.trial_id)
-            .join(MyTrialUserModuleAccess, MyTrialUserModuleAccess.module_id == MyTrialModule.id)
-            .where(
-                MyTrialUserModuleAccess.user_id == user_id,
-                MyTrialUserModuleAccess.org_id == org_id,
-                MyTrialUserModuleAccess.is_active == True,
-                MyTrialUserModuleAccess.access_level >= AccessLevel.VIEW,
-            ),
-            select(MyTrialModule.trial_id)
-            .join(MyTrialTeamModuleAccess, MyTrialTeamModuleAccess.module_id == MyTrialModule.id)
-            .join(MyTrialTeamMember, MyTrialTeamMember.team_id == MyTrialTeamModuleAccess.team_id)
-            .join(MyTrialTeam, MyTrialTeam.id == MyTrialTeamModuleAccess.team_id)
-            .where(
-                MyTrialTeamMember.user_id == user_id,
-                MyTrialTeamMember.org_id == org_id,
-                MyTrialTeamMember.is_active == True,
-                MyTrialTeam.is_active == True,
-                MyTrialTeamModuleAccess.is_active == True,
-                MyTrialTeamModuleAccess.access_level >= AccessLevel.VIEW,
-            ),
-        ))
-        accessible_trials.update(row[0] for row in result.fetchall())
-
-        # Deliverable-level grants → join to get trial_id
-        result = await self.db.execute(union_all(
-            select(MyTrialDeliverable.trial_id)
-            .join(MyTrialUserDeliverableAccess, MyTrialUserDeliverableAccess.deliverable_id == MyTrialDeliverable.id)
-            .where(
-                MyTrialUserDeliverableAccess.user_id == user_id,
-                MyTrialUserDeliverableAccess.org_id == org_id,
-                MyTrialUserDeliverableAccess.is_active == True,
-                MyTrialUserDeliverableAccess.access_level >= AccessLevel.VIEW,
-            ),
-            select(MyTrialDeliverable.trial_id)
-            .join(MyTrialTeamDeliverableAccess, MyTrialTeamDeliverableAccess.deliverable_id == MyTrialDeliverable.id)
-            .join(MyTrialTeamMember, MyTrialTeamMember.team_id == MyTrialTeamDeliverableAccess.team_id)
-            .join(MyTrialTeam, MyTrialTeam.id == MyTrialTeamDeliverableAccess.team_id)
-            .where(
-                MyTrialTeamMember.user_id == user_id,
-                MyTrialTeamMember.org_id == org_id,
-                MyTrialTeamMember.is_active == True,
-                MyTrialTeam.is_active == True,
-                MyTrialTeamDeliverableAccess.is_active == True,
-                MyTrialTeamDeliverableAccess.access_level >= AccessLevel.VIEW,
-            ),
-        ))
-        accessible_trials.update(row[0] for row in result.fetchall())
-
-        # Section-level grants → join to get trial_id
-        result = await self.db.execute(union_all(
-            select(MyTrialSection.trial_id)
-            .join(MyTrialUserSectionAccess, MyTrialUserSectionAccess.section_id == MyTrialSection.id)
-            .where(
-                MyTrialUserSectionAccess.user_id == user_id,
-                MyTrialUserSectionAccess.org_id == org_id,
-                MyTrialUserSectionAccess.is_active == True,
-                MyTrialUserSectionAccess.access_level >= AccessLevel.VIEW,
-            ),
-            select(MyTrialSection.trial_id)
-            .join(MyTrialTeamSectionAccess, MyTrialTeamSectionAccess.section_id == MyTrialSection.id)
-            .join(MyTrialTeamMember, MyTrialTeamMember.team_id == MyTrialTeamSectionAccess.team_id)
-            .join(MyTrialTeam, MyTrialTeam.id == MyTrialTeamSectionAccess.team_id)
-            .where(
-                MyTrialTeamMember.user_id == user_id,
-                MyTrialTeamMember.org_id == org_id,
-                MyTrialTeamMember.is_active == True,
-                MyTrialTeam.is_active == True,
-                MyTrialTeamSectionAccess.is_active == True,
-                MyTrialTeamSectionAccess.access_level >= AccessLevel.VIEW,
-            ),
-        ))
-        accessible_trials.update(row[0] for row in result.fetchall())
-
-        trial_ids = list(accessible_trials)
+        trial_ids = list({row[0] for row in result.fetchall()})
 
         # Cache trial list
         if self.redis:
@@ -460,18 +448,22 @@ class PermissionChecker:
         
         try:
             if trial_id is not None:
-                # Granular: single trial (hierarchical + stages) + trial list
+                # Granular: single trial (hierarchical + stages) + all module trial lists
                 await self.redis.delete(f"access:user:{user_id}:{org_id}:trial:{trial_id}")
                 keys = await self._scan_keys(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:*")
                 if keys:
                     await self.redis.delete(*keys)
-                await self.redis.delete(f"access:user:{user_id}:{org_id}:trials")
+                trial_list_keys = await self._scan_keys(f"access:user:{user_id}:{org_id}:trials:*")
+                if trial_list_keys:
+                    await self.redis.delete(*trial_list_keys)
             else:
-                # Global: all trials + all stages + trial list
-                await self.redis.delete(f"access:user:{user_id}:{org_id}:trials")
+                # Global: all trials + all stages + all module trial lists
                 keys = await self._scan_keys(f"access:user:{user_id}:{org_id}:trial:*")
                 if keys:
                     await self.redis.delete(*keys)
+                trial_list_keys = await self._scan_keys(f"access:user:{user_id}:{org_id}:trials:*")
+                if trial_list_keys:
+                    await self.redis.delete(*trial_list_keys)
         except Exception as e:
             pass
 
