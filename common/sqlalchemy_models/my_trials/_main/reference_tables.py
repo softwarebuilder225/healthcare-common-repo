@@ -39,20 +39,21 @@ class RefSections(Base):
     """Reference table for section definitions"""
     __tablename__ = "ref_sections"
     __table_args__ = (
-        UniqueConstraint('deliverable_uq_id', 'section_type', name='uq_ref_sections_deliverable_section'),
+        UniqueConstraint('module_uq_id', 'section_type', name='uq_ref_sections_module_section'),
         {'schema': 'my_trials'}
     )
 
-    section_uq_id       = Column(String(100), primary_key=True, nullable=False)
-    module_uq_id        = Column(String(100), ForeignKey('my_trials.ref_modules.module_uq_id', ondelete='CASCADE'), nullable=False)
-    deliverable_uq_id   = Column(Enum(DeliverableType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), ForeignKey('my_trials.ref_deliverables.deliverable_uq_id', ondelete='CASCADE'), nullable=False)
-    section_type        = Column(Enum(SectionType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
-    sequence_order      = Column(Integer, nullable=True)
-    section_number      = Column(String(50))
-    title               = Column(String(500), nullable=False)
-    description         = Column(Text)
-    is_virtual          = Column(Boolean, default=False, nullable=False)
-    auto_initialize     = Column(Boolean, default=False, nullable=False)
+    section_uq_id               = Column(String(100), primary_key=True, nullable=False)
+    module_uq_id                = Column(String(100), ForeignKey('my_trials.ref_modules.module_uq_id', ondelete='CASCADE'), nullable=False)
+    deliverable_uq_id           = Column(String(100), nullable=True)  # "__all__" for virtual sections, specific deliverable_uq_id for static sections
+    applicable_deliverables     = Column(ARRAY(String), nullable=True)  # NULL = all deliverables; list = only those deliverables
+    section_type                = Column(Enum(SectionType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
+    sequence_order              = Column(Integer, nullable=True)
+    section_number              = Column(String(50))
+    title                       = Column(String(500), nullable=False)
+    description                 = Column(Text)
+    is_virtual                  = Column(Boolean, default=False, nullable=False)
+    auto_initialize             = Column(Boolean, default=False, nullable=False)
 
 
 class RefStages(Base):
