@@ -157,6 +157,17 @@ class S3MediaStorage:
         objects = self.list_objects(prefix)
         return self.delete_objects(objects)
 
+    def exists(self, s3_key: str) -> bool:
+        """Check whether a key exists in S3 without downloading the object."""
+        try:
+            self.s3_client.head_object(Bucket=self.bucket, Key=s3_key)
+            return True
+        except ClientError as e:
+            if e.response['Error']['Code'] in ('404', 'NoSuchKey'):
+                return False
+            logger.error(f"Error checking S3 key existence for {s3_key}: {str(e)}")
+            return False
+        
     def download(self, s3_key: str) -> Optional[bytes]:
         """Download file from S3"""
         try:
