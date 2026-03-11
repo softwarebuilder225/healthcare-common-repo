@@ -342,6 +342,15 @@ async def get_optional_user_context(request: Request) -> Optional[dict]:
     except AuthenticationError:
         return None
 
+
+def is_kitsa_admin(user_context: dict) -> bool:
+    """Return True when the caller is a Kitsa platform admin."""
+    return (
+        user_context.get("org_type") == "kitsa"
+        and user_context.get("role") in ("admin", "superadmin")
+    )
+
+
 def require_role(allowed_roles: List[str], require_active_org: bool = True, allow_kitsa_admins: bool = False):
     """
     Decorator factory for role-based authorization
