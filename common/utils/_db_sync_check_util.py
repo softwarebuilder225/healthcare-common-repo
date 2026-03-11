@@ -100,6 +100,7 @@ class DatabaseSyncChecker:
         self.db_tables_info_main = {}       # Website DB tables only
         self.db_tables_info_portal = {}     # Portal DB tables only
         self.duplicate_tables: Set[str] = set()  # Tables with same schema.table in both DBs
+        self.matview_tables: Set[str] = set()    # Materialized views (no SQLAlchemy model expected)
         self.model_metadata = None          # Will store SQLAlchemy metadata
 
     def setup_connections(self):
@@ -119,6 +120,7 @@ class DatabaseSyncChecker:
             # Step 1a: Read ALL tables from main (website) database
             print(f"\nStep 1a: Reading all tables from website database...")
             self.db_tables_info_main = self._load_database_metadata(self.engine, "website")
+            self.matview_tables.update(self.db_tables_info_main.pop('__matviews__', set()))
             
             # Step 1b: Read tables from portal database
             print(f"\nStep 1b: Reading all tables from portal database...")
@@ -130,6 +132,7 @@ class DatabaseSyncChecker:
             print("****Connecting to portal database****")
             self.engine_portal = create_engine(portal_url)
             self.db_tables_info_portal = self._load_database_metadata(self.engine_portal, "portal")
+            self.matview_tables.update(self.db_tables_info_portal.pop('__matviews__', set()))
             
             # Merge metadata from both databases (builds self.db_tables_info)
             self._merge_database_metadata()
@@ -168,7 +171,7 @@ class DatabaseSyncChecker:
             
             # Query for base tables
             query = text(f"""
-                SELECT table_schema, table_name 
+                SELECT table_schema, table_name, 'table' as kind
                 FROM information_schema.tables 
                 WHERE table_type = 'BASE TABLE'
                   AND table_schema NOT IN ({excluded_schema_list})
@@ -176,25 +179,31 @@ class DatabaseSyncChecker:
                 
                 UNION
                 
-                SELECT schemaname as table_schema, matviewname as table_name
+                SELECT schemaname as table_schema, matviewname as table_name, 'matview' as kind
                 FROM pg_matviews
                 WHERE schemaname NOT IN ({excluded_schema_list})
                 
                 ORDER BY table_schema, table_name
             """)
             result = conn.execute(query)
-            all_tables = [(row[0], row[1]) for row in result]
+            all_tables = [(row[0], row[1], row[2]) for row in result]
+
+            # Track materialized views so the model-sync checker can skip them
+            matviews_this_db: Set[str] = set()
             
             # Initialize data structures
             tables_by_schema = {}
-            for schema, table_name in all_tables:
+            for schema, table_name, kind in all_tables:
                 if schema not in tables_by_schema:
                     tables_by_schema[schema] = []
                 tables_by_schema[schema].append(table_name)
                 full_table_name = f"{schema}.{table_name}"
+                if kind == 'matview':
+                    matviews_this_db.add(full_table_name)
                 tables_info[full_table_name] = {
                     'name': table_name,
                     'schema': schema,
+                    'is_matview': kind == 'matview',
                     'columns': [],
                     'indexes': [],
                     'foreign_keys': [],
@@ -375,9 +384,12 @@ class DatabaseSyncChecker:
                     }
                     tables_info[full_table_name]['unique_constraints'].append(uc_info)
         
-        print(f"Successfully loaded metadata for {len(tables_info)} tables{label_str} using 4 bulk queries")
+        print(f"Successfully loaded metadata for {len(tables_info)} tables{label_str} using 4 bulk queries"
+              f" ({len(matviews_this_db)} materialized views)")
         for schema in sorted(tables_by_schema.keys()):
             logger.info(f"Schema '{schema}' ({db_label or 'db'}): {len(tables_by_schema[schema])} tables")
+        # Attach matview set to the returned dict so the caller can accumulate it
+        tables_info['__matviews__'] = matviews_this_db  # type: ignore[assignment]
         return tables_info
 
     def _merge_database_metadata(self):
@@ -665,6 +677,7 @@ class DatabaseSyncChecker:
         print(f"Models define {len(model_table_names)} tables")
 
         # Tables in databases but not in models
+        # NOTE: Materialized views are included — they must have a corresponding SQLAlchemy model.
         extra_db_tables = all_db_table_names - model_table_names
         if extra_db_tables:
             print(f"\nTables in DATABASE(S) but NOT in MODELS: {len(extra_db_tables)}")
@@ -675,10 +688,11 @@ class DatabaseSyncChecker:
                 if table_name in portal_table_names:
                     sources.append("portal")
                 source_str = "+".join(sources)
+                kind = "Materialized view" if table_name in self.matview_tables else "Table"
                 issue = SyncIssue(
                     SyncIssueType.EXTRA_TABLE,
                     table_name,
-                    f"Table exists in [{source_str}] database but has no corresponding SQLAlchemy model",
+                    f"{kind} exists in [{source_str}] database but has no corresponding SQLAlchemy model",
                     severity="medium"
                 )
                 self.issues.append(issue)
@@ -1364,7 +1378,7 @@ def main():
 
 if __name__ == "__main__":
     import os
-    os.environ['STAGE'] = 'dev'  # Set the stage for database connection
+    os.environ['STAGE'] = 'stg'  # Set the stage for database connection
     
     # Run the sync checker
     main()
