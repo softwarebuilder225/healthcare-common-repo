@@ -2,6 +2,7 @@ import os
 from litellm import completion, logging
 from enum import Enum
 from logging import getLogger
+from common.utils.config_settings import get_settings
 
 logging = getLogger(__name__)
 
@@ -28,7 +29,7 @@ class LiteLLMClient:
             **kwargs: Additional parameters for model configuration
         """
         settings = get_settings()
-        self.model_name = settings.DEFAULT_LLM_MODEL
+        self.model_name = model_name or settings.DEFAULT_LLM_MODEL
         self.kwargs = kwargs  # Store additional parameters like temperature, max_tokens, etc.
 
         # Set API key in environment if provided
