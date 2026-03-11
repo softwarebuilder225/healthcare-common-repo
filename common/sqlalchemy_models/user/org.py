@@ -113,6 +113,28 @@ class OrganizationMember(Base):
     user            = relationship("User", back_populates="organizations")
 
 
+class AdminActiveOrg(Base):
+    """
+    Stores the currently 'visited' org for Kitsa admins/superadmins.
+    Kitsa admins can switch to any org without creating a real OrganizationMember entry.
+    When a row exists here, auth token auto-fetch uses this org instead of OrganizationMember.is_active.
+    Deleting the row means the admin has no active org.
+    """
+    __tablename__ = "admin_active_org"
+    __table_args__ = (
+        UniqueConstraint('user_id', name='uq_users_admin_active_org_user'),
+        {'schema': 'users'}
+    )
+
+    id         = Column(BigInteger, primary_key=True, autoincrement=True)
+    user_id    = Column(BigInteger, ForeignKey("users.users.id", ondelete="CASCADE"), nullable=False)
+    org_id     = Column(BigInteger, ForeignKey("users.organizations.id", ondelete="CASCADE"), nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    user         = relationship("User", foreign_keys=[user_id])
+    organization = relationship("Organization", foreign_keys=[org_id])
+
+
 class OrganizationContact(Base):
     """Organization Contact model - equivalent to KitsaSiteContact"""
     __tablename__ = 'organization_contact'

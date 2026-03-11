@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 from fastapi import HTTPException, status
 
-from common.sqlalchemy_models.user.org import Organization, OrganizationMember, OrgType, OrganizationRoleType
+from common.sqlalchemy_models.user.org import Organization, OrganizationMember, OrgType, OrganizationRoleType, AdminActiveOrg
 from common.sqlalchemy_models.user.user import User, Account, VerificationToken, OAuthState
 from common.utils.utils_email import normalize_email
 
@@ -422,17 +422,45 @@ async def get_account_by_provider_id(db: AsyncSession, provider: str, provider_a
 
 async def get_user_active_org_data(db: AsyncSession, user_id: int) -> Dict[str, Any]:
     """
-    Get user's active organization data for JWT token creation
-    
-    Args:
-        db: Database session
-        user_id: User ID
-        
-    Returns:
-        Dictionary with active_org_id, role, org_type, and apps (or None values if no active org)
+    Get user's active organization data for JWT token creation.
+
+    For Kitsa admins the active org is stored in admin_active_org (checked first).
+    For regular users the active org comes from OrganizationMember.is_active.
     """
+    _no_org = {"active_org_id": None, "role": None, "org_type": None, "apps": []}
     try:
-        # Query for active organization membership with organization and role info
+        # --- 1. Check admin_active_org first (single LEFT JOIN, one DB trip) ---
+        admin_query = (
+            select(AdminActiveOrg.org_id, Organization)
+            .outerjoin(Organization, Organization.id == AdminActiveOrg.org_id)
+            .where(AdminActiveOrg.user_id == user_id)
+        )
+        admin_result = await db.execute(admin_query)
+        admin_row = admin_result.first()
+
+        if admin_row is not None:
+            # Row exists — this is a kitsa admin. Use whichever org they last switched to.
+            _, organization = admin_row
+            if organization is None:
+                # org_id was NULL (admin explicitly cleared active org)
+                return _no_org
+            # Fetch apps for this org
+            from common.sqlalchemy_models.apps.app import AppList, OrgAppAccess
+            apps_query = select(AppList.app_uq_name_id).join(OrgAppAccess).where(
+                OrgAppAccess.org_id == organization.id,
+                OrgAppAccess.is_active == True,
+                AppList.is_active == True
+            )
+            apps_result = await db.execute(apps_query)
+            app_ids = [row[0] for row in apps_result.fetchall()]
+            return {
+                "active_org_id": organization.id,
+                "role": OrganizationRoleType.ADMIN.value,
+                "org_type": organization.org_type.value,
+                "apps": app_ids
+            }
+
+        # --- 2. Regular user: fall through to OrganizationMember.is_active ---
         query = select(
             Organization,
             OrganizationMember.role
@@ -440,44 +468,28 @@ async def get_user_active_org_data(db: AsyncSession, user_id: int) -> Dict[str, 
             OrganizationMember.user_id == user_id,
             OrganizationMember.is_active == True
         )
-        
         result = await db.execute(query)
         org_data = result.first()
-        
+
         if org_data:
             organization, role = org_data
-            
-            # Get apps that the organization has access to
             from common.sqlalchemy_models.apps.app import AppList, OrgAppAccess
             apps_query = select(AppList.app_uq_name_id).join(OrgAppAccess).where(
                 OrgAppAccess.org_id == organization.id,
                 OrgAppAccess.is_active == True,
                 AppList.is_active == True
             )
-            
             apps_result = await db.execute(apps_query)
             app_ids = [row[0] for row in apps_result.fetchall()]
-            
             return {
                 "active_org_id": organization.id,
-                "role": role.value,  # Convert enum to string for JWT
-                "org_type": organization.org_type.value,  # Convert enum to string for JWT
+                "role": role.value,
+                "org_type": organization.org_type.value,
                 "apps": app_ids
             }
-        else:
-            # User has no active organization - this is perfectly normal
-            return {
-                "active_org_id": None,
-                "role": None,
-                "org_type": None,
-                "apps": []
-            }
-            
+
+        return _no_org
+
     except Exception as e:
         logger.warning(f"Error getting org data for user {user_id}: {str(e)}")
-        return {
-            "active_org_id": None,
-            "role": None,
-            "org_type": None,
-            "apps": []
-        }
+        return _no_org
