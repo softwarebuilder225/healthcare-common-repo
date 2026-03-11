@@ -24,7 +24,7 @@ class AgentJob(Base):
     conversation_id     = Column(BigInteger, ForeignKey("my_trials.conversations.id", ondelete="SET NULL"), nullable=True)
 
     job_type            = Column(Enum(AgentJobType, values_callable=lambda x: [e.value for e in x], schema="my_trials", create_type=False), nullable=False)
-    status              = Column(Enum(AgentJobStatus, values_callable=lambda x: [e.value for e in x], schema="my_trials", create_type=False), nullable=False, server_default="pending")
+    status              = Column(Enum(AgentJobStatus, values_callable=lambda x: [e.value for e in x], schema="my_trials", create_type=False), nullable=False, default="pending")
     current_stage       = Column(Enum(AgentJobStepStage, values_callable=lambda x: [e.value for e in x], schema="my_trials", create_type=False), nullable=True)
 
     total_steps         = Column(Integer, default=0)
@@ -58,7 +58,7 @@ class AgentJobStep(Base):
     stage               = Column(Enum(AgentJobStepStage, values_callable=lambda x: [e.value for e in x], schema="my_trials", create_type=False), nullable=False)
     step_name           = Column(String(255), nullable=False)
     step_index          = Column(Integer, nullable=False)
-    status              = Column(Enum(AgentJobStepStatus, values_callable=lambda x: [e.value for e in x], schema="my_trials", create_type=False), nullable=False, server_default="pending")
+    status              = Column(Enum(AgentJobStepStatus, values_callable=lambda x: [e.value for e in x], schema="my_trials", create_type=False), nullable=False, default="pending")
 
     input_data          = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     output_data         = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
