@@ -9,10 +9,10 @@ Consistent user-first caching design:
   • 5 queries per trial on cold load, 0 on cache hit
 
 Resolution rules:
-  • Trial owners → automatic ADMIN, DENY does not apply
+  • DENY cascades: a DENY at any level wins over every grant at every child level
+  • DENY wins even over trial owners — no principal is exempt
   • Stages → explicit assignment required (even for owners/admins)
-  • DENY at any level wins over all grants
-  • Most specific grant wins (section > deliverable > module > trial)
+  • Most specific non-DENY grant wins (section > deliverable > module > trial)
   • No explicit grant → NONE
 """
 
@@ -86,11 +86,13 @@ class PermissionChecker:
         trial_id: int,
         required_level: AccessLevel = AccessLevel.VIEW,
     ) -> Tuple[bool, AccessLevel]:
-        """Check if user has required access level to trial"""
+        """Check if user has required access level to trial."""
         perms = await self._load_trial(user_id, org_id, trial_id)
+        level = self._resolve_effective(perms, trial_id)
+        if level == AccessLevel.DENY:
+            return (False, AccessLevel.DENY)
         if perms.is_owner:
             return (True, AccessLevel.ADMIN)
-        level = self._resolve_effective(perms, trial_id)
         return (level >= required_level, level)
 
     async def check_module_access(
@@ -101,11 +103,13 @@ class PermissionChecker:
         module_id: int,
         required_level: AccessLevel = AccessLevel.VIEW,
     ) -> Tuple[bool, AccessLevel]:
-        """Check if user has required access level to module"""
+        """Check if user has required access level to module."""
         perms = await self._load_trial(user_id, org_id, trial_id)
+        level = self._resolve_effective(perms, trial_id, module_id=module_id)
+        if level == AccessLevel.DENY:
+            return (False, AccessLevel.DENY)
         if perms.is_owner:
             return (True, AccessLevel.ADMIN)
-        level = self._resolve_effective(perms, trial_id, module_id=module_id)
         return (level >= required_level, level)
 
     async def check_deliverable_access(
@@ -117,11 +121,13 @@ class PermissionChecker:
         deliverable_id: int,
         required_level: AccessLevel = AccessLevel.VIEW,
     ) -> Tuple[bool, AccessLevel]:
-        """Check if user has required access level to deliverable"""
+        """Check if user has required access level to deliverable."""
         perms = await self._load_trial(user_id, org_id, trial_id)
+        level = self._resolve_effective(perms, trial_id, module_id, deliverable_id)
+        if level == AccessLevel.DENY:
+            return (False, AccessLevel.DENY)
         if perms.is_owner:
             return (True, AccessLevel.ADMIN)
-        level = self._resolve_effective(perms, trial_id, module_id, deliverable_id)
         return (level >= required_level, level)
 
     async def check_section_access(
@@ -134,11 +140,13 @@ class PermissionChecker:
         section_id: int,
         required_level: AccessLevel = AccessLevel.VIEW,
     ) -> Tuple[bool, AccessLevel]:
-        """Check if user has required access level to section"""
+        """Check if user has required access level to section."""
         perms = await self._load_trial(user_id, org_id, trial_id)
+        level = self._resolve_effective(perms, trial_id, module_id, deliverable_id, section_id)
+        if level == AccessLevel.DENY:
+            return (False, AccessLevel.DENY)
         if perms.is_owner:
             return (True, AccessLevel.ADMIN)
-        level = self._resolve_effective(perms, trial_id, module_id, deliverable_id, section_id)
         return (level >= required_level, level)
 
     async def check_stage_access(
@@ -225,41 +233,86 @@ class PermissionChecker:
         """
         Get permission summary for a trial (for handler optimization).
 
-        Returns:
-          {"broad_access": True}  # Owner or trial-level VIEW+
-        OR
-          {
-            "broad_access": False,
-            "accessible_modules": [10, 20, ...],
-            "accessible_deliverables": [100, 200, ...],
-            "accessible_sections": [1000, 2000, ...]
-          }
+        DENY cascades: a DENY at any parent level blocks everything below it.
+
+        Returns one of:
+
+        # Trial-level DENY: user has no access to anything in this trial
+        {"broad_access": False, "accessible_modules": [], "accessible_deliverables": [], "accessible_sections": []}
+
+        # Owner with broad access (no trial DENY), may have granular DENYs at module/deliverable/section
+        {"broad_access": True, "denied_modules": [10, ...], "denied_deliverables": [100, ...], "denied_sections": [1000, ...]}
+
+        # Non-owner with trial-level VIEW+ (no trial DENY)
+        {"broad_access": True, "denied_modules": [], "denied_deliverables": [], "denied_sections": []}
+
+        # Non-owner with only granular access
+        {"broad_access": False, "accessible_modules": [10, ...], "accessible_deliverables": [100, ...], "accessible_sections": [1000, ...]}
         """
         perms = await self._load_trial(user_id, org_id, trial_id)
-        
-        if perms.is_owner:
-            return {"broad_access": True}
-        
-        trial_level = AccessLevel(perms.explicit.get(f"trial:{trial_id}", AccessLevel.NONE.value))
-        if trial_level >= AccessLevel.VIEW:
-            return {"broad_access": True}
-        
-        # Collect accessible modules and deliverables
-        accessible_modules = []
-        accessible_deliverables = []
-        accessible_sections = []
-        
+
+        # Check trial-level DENY first — blocks everyone including owners
+        trial_key = f"trial:{trial_id}"
+        trial_level = AccessLevel(perms.explicit.get(trial_key, AccessLevel.NONE.value))
+        if trial_level == AccessLevel.DENY:
+            return {
+                "broad_access": False,
+                "accessible_modules": [],
+                "accessible_deliverables": [],
+                "accessible_sections": [],
+            }
+
+        # Collect granular DENYs at module/deliverable/section (used for both owner + non-owner)
+        denied_modules: List[int] = []
+        denied_deliverables: List[int] = []
+        denied_sections: List[int] = []
+        accessible_modules: List[int] = []
+        accessible_deliverables: List[int] = []
+        accessible_sections: List[int] = []
+
         for key, level_val in perms.explicit.items():
             level = AccessLevel(level_val)
-            if level < AccessLevel.VIEW:
-                continue
             if key.startswith("module:"):
-                accessible_modules.append(int(key[7:]))
+                mid = int(key[7:])
+                if level == AccessLevel.DENY:
+                    denied_modules.append(mid)
+                elif level >= AccessLevel.VIEW:
+                    accessible_modules.append(mid)
             elif key.startswith("deliv:"):
-                accessible_deliverables.append(int(key[6:]))
+                did = int(key[6:])
+                if level == AccessLevel.DENY:
+                    denied_deliverables.append(did)
+                elif level >= AccessLevel.VIEW:
+                    accessible_deliverables.append(did)
             elif key.startswith("section:"):
-                accessible_sections.append(int(key[8:]))
-        
+                sid = int(key[8:])
+                if level == AccessLevel.DENY:
+                    denied_sections.append(sid)
+                elif level >= AccessLevel.VIEW:
+                    accessible_sections.append(sid)
+
+        # Owner (no trial-level DENY): broad access, but granular DENYs still apply
+        if perms.is_owner:
+            return {
+                "broad_access": True,
+                "denied_modules": denied_modules,
+                "denied_deliverables": denied_deliverables,
+                "denied_sections": denied_sections,
+            }
+
+        # Non-owner with trial-level VIEW+: broad access, granular DENYs apply
+        if trial_level >= AccessLevel.VIEW:
+            return {
+                "broad_access": True,
+                "denied_modules": denied_modules,
+                "denied_deliverables": denied_deliverables,
+                "denied_sections": denied_sections,
+            }
+
+        # Non-owner — only granular access (module/deliverable/section grants)
+        # Exclude any that have a DENY cascading over them from a parent
+        # (parent DENY filtering is handled at query time via _resolve_effective;
+        # here we only list what is explicitly accessible at each level)
         return {
             "broad_access": False,
             "accessible_modules": accessible_modules,
@@ -276,9 +329,10 @@ class PermissionChecker:
     ) -> List[int]:
         """
         Get list of all trial IDs user has VIEW+ access to for a specific module type.
-        
-        Discovers trials from all grant tables + owner status, then filters
-        to only those that have an active module of the given module_type.
+
+        Discovers trials from all grant tables + owner status, scoped to module_type,
+        then excludes any trial where the user has an active trial-level DENY
+        (user direct or via team membership). DENY cascades: even owners are excluded.
         """
         cache_key = f"access:user:{user_id}:{org_id}:trials:{module_type.value}"
         await self._ensure_redis()
@@ -420,6 +474,14 @@ class PermissionChecker:
         )
         trial_ids = list({row[0] for row in result.fetchall()})
 
+        # Remove trials where the user has an active trial-level DENY
+        # (DENY cascades — even owners are blocked). Use a second small query
+        # scoped to the discovered trial_ids so we avoid touching unrelated rows.
+        if trial_ids:
+            denied_trial_ids = await self._fetch_trial_level_deny_ids(user_id, org_id, trial_ids)
+            if denied_trial_ids:
+                trial_ids = [tid for tid in trial_ids if tid not in denied_trial_ids]
+
         # Cache trial list
         if self.redis:
             try:
@@ -529,6 +591,45 @@ class PermissionChecker:
     # ──────────────────────────────────────────────────────────────────────────
     # Private: Load trial permissions
     # ──────────────────────────────────────────────────────────────────────────
+
+    async def _fetch_trial_level_deny_ids(
+        self, user_id: int, org_id: int, trial_ids: List[int]
+    ) -> Set[int]:
+        """
+        Return the set of trial_ids (from the given list) where the user has
+        an active DENY at trial level — either user-direct or via any team membership.
+        """
+        from sqlalchemy import literal
+
+        # User-direct trial-level DENY
+        user_deny = (await self.db.execute(
+            select(MyTrialUserTrialAccess.trial_id).where(
+                MyTrialUserTrialAccess.user_id == user_id,
+                MyTrialUserTrialAccess.org_id == org_id,
+                MyTrialUserTrialAccess.trial_id.in_(trial_ids),
+                MyTrialUserTrialAccess.access_level == AccessLevel.DENY,
+                MyTrialUserTrialAccess.is_active == True,
+            )
+        )).scalars().all()
+
+        # Team trial-level DENY (any team the user belongs to)
+        team_deny = (await self.db.execute(
+            select(MyTrialTeamTrialAccess.trial_id)
+            .join(MyTrialTeamMember, MyTrialTeamMember.team_id == MyTrialTeamTrialAccess.team_id)
+            .join(MyTrialTeam, MyTrialTeam.id == MyTrialTeamTrialAccess.team_id)
+            .where(
+                MyTrialTeamMember.user_id == user_id,
+                MyTrialTeamMember.org_id == org_id,
+                MyTrialTeamMember.is_active == True,
+                MyTrialTeam.is_active == True,
+                MyTrialTeamTrialAccess.trial_id.in_(trial_ids),
+                MyTrialTeamTrialAccess.access_level == AccessLevel.DENY,
+                MyTrialTeamTrialAccess.is_active == True,
+            )
+        )).scalars().all()
+
+        return set(user_deny) | set(team_deny)
+
 
     async def _load_trial(
         self, user_id: int, org_id: int, trial_id: int
@@ -838,10 +939,17 @@ class PermissionChecker:
         section_id: Optional[int] = None,
     ) -> AccessLevel:
         """
-        Resolve effective access level by walking hierarchy from most specific to most general.
-        DENY wins at any level. Most specific non-DENY grant wins.
+        Resolve effective access level.
+
+        Two-pass logic — DENY cascades:
+          Pass 1: scan the full chain (section → deliverable → module → trial).
+                  If ANY level has DENY, return DENY immediately — no exceptions.
+          Pass 2: return the most-specific non-DENY/non-NONE grant found.
+
+        Example: section=MEMBER, module=DENY  →  DENY
+        Example: trial=DENY, section=ADMIN    →  DENY
+        Example: module=VIEW, section=ADMIN   →  ADMIN (most specific)
         """
-        # Most specific → most general
         checks = []
         if section_id is not None:
             checks.append(f"section:{section_id}")
@@ -851,11 +959,16 @@ class PermissionChecker:
             checks.append(f"module:{module_id}")
         checks.append(f"trial:{trial_id}")
 
+        # Pass 1: DENY anywhere in the chain wins absolutely
+        for key in checks:
+            if key in perms.explicit:
+                if AccessLevel(perms.explicit[key]) == AccessLevel.DENY:
+                    return AccessLevel.DENY
+
+        # Pass 2: most specific non-DENY grant
         for key in checks:
             if key in perms.explicit:
                 level = AccessLevel(perms.explicit[key])
-                if level == AccessLevel.DENY:
-                    return AccessLevel.DENY
                 if level != AccessLevel.NONE:
                     return level
 

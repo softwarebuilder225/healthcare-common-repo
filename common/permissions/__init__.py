@@ -5,7 +5,7 @@ Provides fine-grained access control with:
 - Hierarchical permissions (Trial → Module → Deliverable → Section)
 - Team-based access
 - DENY override
-- Two-tier caching (L1 request-scoped, L2 Redis)
+- Redis-only caching (no in-memory cache; shared across all containers)
 """
 
 from .permission_checker import PermissionChecker
