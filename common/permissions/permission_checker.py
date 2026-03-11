@@ -166,6 +166,11 @@ class PermissionChecker:
         
         IMPORTANT: Even trial owners and Kitsa admins must be explicitly assigned
         to a stage to have access. This ensures workflow integrity.
+        
+        VIEW rule: Any user assigned to at least one stage in a section can VIEW
+        all stages in that section. This lets authors see reviewer/approver stages
+        and vice versa after content is forwarded. MEMBER+ still requires an
+        explicit assignment on the specific stage (for edit/advance/retreat operations).
         """
         # Get cached stage permissions for this section
         stage_perms = await self.get_section_stage_permissions(user_id, org_id, trial_id, section_id)
@@ -173,6 +178,11 @@ class PermissionChecker:
         if stage_id in stage_perms:
             level = stage_perms[stage_id]
             return (level >= required_level, level)
+        
+        # If VIEW access is requested and the user participates in any stage of this
+        # section, grant VIEW so all workflow participants can see all stages.
+        if required_level <= AccessLevel.VIEW and stage_perms:
+            return (True, AccessLevel.VIEW)
         
         return (False, AccessLevel.NONE)
 
