@@ -222,7 +222,7 @@ class DetailedDescriptions(Base):
     __table_args__ = (UniqueConstraint('nct_id', name='uq_detailed_descriptions_nct_id'), {'schema': 'ctgov'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     description                 = Column(Text)
 
     def as_dict(self):

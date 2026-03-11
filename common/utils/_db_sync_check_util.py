@@ -526,7 +526,7 @@ class DatabaseSyncChecker:
         """Auto-discover all SQLAlchemy models from _common/common/sqlalchemy_models"""
         # Get the path to the models directory
         script_dir = Path(__file__).parent.absolute()
-        models_base_path = script_dir.parent / '_common' / 'common' / 'sqlalchemy_models'
+        models_base_path = script_dir.parent / 'sqlalchemy_models'
         
         if not models_base_path.exists():
             raise ValueError(f"Models directory not found at: {models_base_path}")
@@ -534,7 +534,7 @@ class DatabaseSyncChecker:
         logger.info(f"Scanning for models in: {models_base_path}")
         
         # Add the parent directory to sys.path if not already there
-        parent_dir = str(script_dir.parent / '_common')
+        parent_dir = str(script_dir.parent.parent)
         if parent_dir not in sys.path:
             sys.path.insert(0, parent_dir)
         
