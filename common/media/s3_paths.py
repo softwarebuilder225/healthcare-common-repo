@@ -32,7 +32,7 @@ QR codes (no UUID / no MediaUploader — use paths.key directly):
     paths = get_s3_paths("qr_code", profile_type="org", profile_id=org.org_uq_id)
     storage.upload(data, paths.key, content_type="image/png")
 
-MEDIA TYPES
+MEDIA TYPES  (DATASTORE_BUCKET)
 -----------
 Type                  Required kwargs
 --------------------  -------------------------------------------------------
@@ -50,11 +50,25 @@ Type                  Required kwargs
                       Narrow prefix covering exactly one upload batch
                       (a single slot + UUID) within a gallery.  Used for
                       partial-failure rollback in the Google Maps sync pipeline.
+
+DOCUMENT TYPES  (MEDIALIBRARY_BUCKET — agentic platform)
+--------------
+All document paths are trial-scoped (no org_id prefix).  Multiple organisations
+collaborate on a single trial so org-level scoping is not meaningful here.
+
+Type                      Required kwargs
+------------------------  -------------------------------------------------------
+"trial_data_hub_file"     trial_id, uuid, filename
+"trial_site_activity"     trial_id, module_id, site_id, activity_id, [uuid, filename]
+"trial_generated_doc"     trial_id, module_id, deliverable_id, filename
+"trial_doc_template"      trial_id, module_id, deliverable_id   — per-deliverable DOCX template
+"trial_research_agent"    url_hash, filename   — research-agent web-fetched cache
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Optional
+import uuid as _uuid
 
 PUBLIC = "public"
 
@@ -65,15 +79,18 @@ class S3Paths:
 
     Attributes:
         base_path:    Full S3 prefix passed to ``MediaUploadRequest(base_path=...)``.
-                      Always starts with ``public/``.  MediaUploader appends
-                      ``/{uuid}/{filename}`` to produce the final key.
+                      DATASTORE_BUCKET types always start with ``public/``.
+                      MEDIALIBRARY_BUCKET types start with ``authenticated/my_trials/``.
+                      MediaUploader appends ``/{uuid}/{filename}`` to produce the
+                      final key.
         scan_prefix:  Full S3 prefix ending with "/", passed to
                       ``storage.list_objects()``.  For non-gallery types this is
                       simply ``base_path + "/"``.  For gallery types it covers the
                       *entire entity tree* (no slot) so callers can filter by
                       slot in Python.
         key:          Set only for single-file, UUID-free uploads that bypass
-                      MediaUploader (currently only "qr_code").  None otherwise.
+                      MediaUploader (e.g. ``qr_code``, ``trial_generated_doc``).
+                      None otherwise.
     """
     base_path: str
     scan_prefix: str
@@ -167,6 +184,55 @@ def get_s3_paths(media_type: str, **kwargs) -> S3Paths:
                 scan = f"{PUBLIC}/site_profile/{path_id}/{photo_slot}/{upload_key}/"
             return S3Paths(base_path="", scan_prefix=scan)
 
+        # ── MEDIALIBRARY_BUCKET document types (agentic platform) ─────────
+        # All paths are trial-scoped — no org_id prefix.  Multiple orgs
+        # collaborate on a single trial, so org-level scoping is wrong here.
+
+        if media_type == "trial_data_hub_file":
+            trial_id  = kwargs["trial_id"]
+            file_uuid = kwargs.get("uuid") or str(_uuid.uuid4())
+            filename  = kwargs["filename"]
+            key  = f"authenticated/my_trials/{trial_id}/data_hub/{file_uuid}/{filename}"
+            scan = f"authenticated/my_trials/{trial_id}/data_hub/"
+            return S3Paths(base_path=f"authenticated/my_trials/{trial_id}/data_hub/{file_uuid}", scan_prefix=scan, key=key)
+
+        if media_type == "trial_site_activity":
+            trial_id    = kwargs["trial_id"]
+            module_id   = kwargs["module_id"]
+            site_id     = kwargs["site_id"]
+            activity_id = kwargs["activity_id"]
+            file_uuid   = kwargs.get("uuid")
+            filename    = kwargs.get("filename")
+            scan = f"authenticated/my_trials/{trial_id}/modules/{module_id}/site_selection/sites/{site_id}/activities/{activity_id}/"
+            if file_uuid and filename:
+                key = f"{scan}{file_uuid}_{filename}"
+                return S3Paths(base_path=scan.rstrip("/"), scan_prefix=scan, key=key)
+            return S3Paths(base_path=scan.rstrip("/"), scan_prefix=scan)
+
+        if media_type == "trial_generated_doc":
+            trial_id       = kwargs["trial_id"]
+            module_id      = kwargs["module_id"]
+            deliverable_id = kwargs["deliverable_id"]
+            filename       = kwargs["filename"]
+            key  = f"authenticated/my_trials/{trial_id}/modules/{module_id}/deliverables/{deliverable_id}/generated-documents/{filename}"
+            scan = f"authenticated/my_trials/{trial_id}/modules/{module_id}/deliverables/{deliverable_id}/generated-documents/"
+            return S3Paths(base_path=f"authenticated/my_trials/{trial_id}/modules/{module_id}/deliverables/{deliverable_id}/generated-documents", scan_prefix=scan, key=key)
+
+        if media_type == "trial_doc_template":
+            # Templates live in MEDIALIBRARY_BUCKET, scoped per deliverable.
+            trial_id       = kwargs["trial_id"]
+            module_id      = kwargs["module_id"]
+            deliverable_id = kwargs["deliverable_id"]
+            scan = f"authenticated/my_trials/{trial_id}/modules/{module_id}/deliverables/{deliverable_id}/templates/"
+            return S3Paths(base_path=scan.rstrip("/"), scan_prefix=scan)
+
+        if media_type == "trial_research_agent":
+            url_hash = kwargs["url_hash"]
+            filename = kwargs["filename"]
+            key  = f"authenticated/my_trials/research-agent/{url_hash}/{filename}"
+            scan = f"authenticated/my_trials/research-agent/{url_hash}/"
+            return S3Paths(base_path=f"authenticated/my_trials/research-agent/{url_hash}", scan_prefix=scan, key=key)
+
     except KeyError as exc:
         raise ValueError(
             f"get_s3_paths('{media_type}'): missing required kwarg {exc}"
@@ -174,7 +240,9 @@ def get_s3_paths(media_type: str, **kwargs) -> S3Paths:
 
     raise ValueError(
         f"get_s3_paths: unknown media_type '{media_type}'. "
-        "Valid types: site_gallery, org_gallery, org_profile_photo, org_logo, "
-        "user_profile_photo, social_org_post, social_user_post, qr_code, "
-        "gallery_batch."
+        "Valid DATASTORE_BUCKET types: site_gallery, org_gallery, org_profile_photo, "
+        "org_logo, user_profile_photo, social_org_post, social_user_post, qr_code, "
+        "gallery_batch. "
+        "Valid MEDIALIBRARY_BUCKET types: trial_data_hub_file, trial_site_activity, "
+        "trial_generated_doc, trial_doc_template, trial_research_agent."
     )

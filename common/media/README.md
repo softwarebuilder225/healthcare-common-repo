@@ -24,9 +24,14 @@ paths = get_s3_paths("qr_code", profile_type="org", profile_id=org.org_uq_id)
 storage.upload(data, paths.key, content_type="image/png")
 ```
 
-`base_path` and `scan_prefix` always start with `public/`.  `MediaUploader`
-appends `/{uuid}/{filename}` to `base_path` to produce the final key — it no
+For **DATASTORE_BUCKET** types, `base_path` and `scan_prefix` start with `public/`.
+`MediaUploader` appends `/{uuid}/{filename}` to `base_path` to produce the final key — it no
 longer needs an `access_level` argument.
+
+For **MEDIALIBRARY_BUCKET** types, paths start with `authenticated/my_trials/` (authenticated, trial-scoped, no org prefix).
+Use `MediaBucketS3Storage()` directly — do not use `MediaUploader` for documents.
+
+### DATASTORE_BUCKET types
 
 | `media_type` | Required kwargs | `.key` set? |
 |---|---|---|
@@ -39,6 +44,16 @@ longer needs an `access_level` argument.
 | `"social_user_post"` | `user_id`, `post_uq_id` | No |
 | `"qr_code"` | `profile_type`, `profile_id` | Yes |
 | `"gallery_batch"` | `path_id`, `photo_slot`, `upload_key`, `is_org` | No — scan only |
+
+### MEDIALIBRARY_BUCKET types (agentic platform)
+
+| `media_type` | Required kwargs | `.key` set? |
+|---|---|---|
+| `"trial_data_hub_file"` | `trial_id`, `filename`, `[uuid]` | Yes |
+| `"trial_site_activity"` | `trial_id`, `module_id`, `site_id`, `activity_id`, `[uuid, filename]` | Yes (when uuid+filename given) |
+| `"trial_generated_doc"` | `trial_id`, `module_id`, `deliverable_id`, `filename` | Yes |
+| `"trial_doc_template"` | `trial_id`, `module_id`, `deliverable_id` | No — scan only |
+| `"trial_research_agent"` | `url_hash`, `filename` | Yes |
 
 ```
 Route handler
@@ -166,8 +181,84 @@ Used in: `src-backend-app/media/authenticated_media_routes.py`
 
 ## MEDIALIBRARY_BUCKET — Key Map
 
-The upload helper is `_common/common/utils/utils_documents.py → upload_document_to_s3(file_data, key)`.  
-The caller is responsible for supplying the full key. There are currently no active callers from the API layer — the function exists for future use.
+All document paths are **trial-scoped** — no `org_id` prefix.  Multiple organisations
+collaborate on a single trial, so org-level scoping is not meaningful.
+
+Upload helper: `_common/common/utils/utils_documents.py → upload_document_to_s3(file_data, key, content_type)`  
+Storage class: `MediaBucketS3Storage()` from `_common/common/media/storage.py`
+
+```python
+from common.media.s3_paths import get_s3_paths
+from common.media.storage import MediaBucketS3Storage
+
+# Upload a data hub file
+paths = get_s3_paths("trial_data_hub_file", trial_id=42, filename="protocol.pdf")
+MediaBucketS3Storage().upload(file_bytes, paths.key, content_type="application/pdf")
+
+# Resolve a per-deliverable template
+paths = get_s3_paths("trial_doc_template", trial_id=42, module_id=3, deliverable_id=7)
+objects = MediaBucketS3Storage().list_objects(paths.scan_prefix)
+```
+
+### Data hub files
+
+| Source | Key pattern |
+|---|---|
+| User upload | `authenticated/my_trials/{trial_id}/data_hub/{uuid}/{filename}` |
+
+Handler: `src-backend-app/my_trials/data_hub/operations/handler_my_trials_data_hub_add.py`
+
+### Site feasibility activity documents
+
+| Source | Key pattern |
+|---|---|
+| User upload | `authenticated/my_trials/{trial_id}/modules/{module_id}/site_selection/sites/{site_id}/activities/{activity_id}/{uuid}_{filename}` |
+
+Scan prefix (all docs for an activity): `authenticated/my_trials/{trial_id}/modules/{module_id}/site_selection/sites/{site_id}/activities/{activity_id}/`
+
+Handlers: `src-backend-app/site_selection/site_feasibility/activity/operations/handler_site_activity_add.py`  
+`src-backend-app/site_selection/site_feasibility/activity/operations/handler_site_activity_edit.py`  
+`src-backend-app/site_selection/site_feasibility/activity/operations/handler_site_activity_delete.py`
+
+### Generated documents
+
+| Source | Key pattern |
+|---|---|
+| Generate pipeline output | `authenticated/my_trials/{trial_id}/modules/{module_id}/deliverables/{deliverable_id}/generated-documents/{trial_id}_document_{timestamp}.docx` |
+
+Produced by: `src-backend-app/my_trials/generate/new_doc/stage_doc_filler.py → fill_document_template()`  
+Used by both new-doc and existing-doc pipelines.
+
+### DOCX templates (per deliverable)
+
+| Source | Key pattern |
+|---|---|
+| User-uploaded template | `authenticated/my_trials/{trial_id}/deliverables/{deliverable_id}/templates/protocol_template.docx` |
+| Global fallback | `authenticated/templates/protocol_template_default.docx` |
+
+Resolved by: `src-backend-app/my_trials/generate/util/template_resolver.py → resolve_template_key(trial_id, module_id, deliverable_id, s3_client)`  
+Fallback order: deliverable-specific template → global default → programmatic in-memory template.
+
+### Research agent cache
+
+| Source | Key pattern |
+|---|---|
+| Web-fetched document | `authenticated/my_trials/research-agent/{url_hash}/{filename}` |
+
+Handler: `src-backend-app/my_trials/knowledge_base/research_agent/handler_kb_research_agent_add.py`
+
+### Document access endpoint
+
+All MEDIALIBRARY documents are served via:
+
+```
+GET /documents/{s3_key}
+```
+
+Route: `src-backend-app/document/document_routes.py`  
+Security: JWT authentication, path must start with `authenticated/my_trials/`.  No `active_org_id` required.
+
+URL helper: `settings.s3_key_to_medialibrary_url(key)` — converts an S3 key to a CloudFront-backed URL.
 
 ---
 
