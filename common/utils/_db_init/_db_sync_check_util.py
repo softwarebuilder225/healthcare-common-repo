@@ -538,7 +538,7 @@ class DatabaseSyncChecker:
         """Auto-discover all SQLAlchemy models from _common/common/sqlalchemy_models"""
         # Get the path to the models directory
         script_dir = Path(__file__).parent.absolute()
-        models_base_path = script_dir.parent / 'sqlalchemy_models'
+        models_base_path = script_dir.parent.parent / 'sqlalchemy_models'
         
         if not models_base_path.exists():
             raise ValueError(f"Models directory not found at: {models_base_path}")
@@ -1378,7 +1378,7 @@ def main():
 
 if __name__ == "__main__":
     import os
-    os.environ['STAGE'] = 'stg'  # Set the stage for database connection
+    os.environ['STAGE'] = 'prd'  # Set the stage for database connection
     
     # Run the sync checker
     main()
