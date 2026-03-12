@@ -117,11 +117,7 @@ class KnowledgeBaseAssociations(Base):
     Supports trial-level, module-level, deliverable-level, and section-level associations.
     """
     __tablename__ = "knowledge_base_associations"
-    __table_args__ = (
-        # Prevent duplicate associations of same KB entry to same hierarchy location
-        UniqueConstraint('knowledge_base_id', 'trial_id', 'module_id', 'deliverable_id', 'section_id', name='uq_kb_assoc_hierarchy'),
-        {'schema': 'my_trials'}
-    )
+    __table_args__ = {'schema': 'my_trials'}
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     knowledge_base_id           = Column(BigInteger, ForeignKey('my_trials.knowledge_base.id', ondelete="CASCADE"), nullable=False)
