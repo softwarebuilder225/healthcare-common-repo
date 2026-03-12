@@ -71,6 +71,9 @@ class S3MediaStorage:
     def list_objects(self, prefix: str) -> List[str]:
         """
         List all objects with given prefix.
+
+        Paginates through all results — S3 returns at most 1000 keys per call,
+        so this method follows NextContinuationToken until exhausted.
         
         Args:
             prefix: S3 key prefix
@@ -80,19 +83,21 @@ class S3MediaStorage:
         """
         try:
             logger.info(f"Listing objects in bucket={self.bucket}, prefix={prefix}")
-            
-            response = self.s3_client.list_objects_v2(
-                Bucket=self.bucket,
-                Prefix=prefix
-            )
-            
+
             objects = []
-            if 'Contents' in response:
-                objects = [obj['Key'] for obj in response['Contents']]
-                logger.info(f"Found {len(objects)} existing objects")
-            else:
-                logger.info("No existing objects found")
-            
+            kwargs = {"Bucket": self.bucket, "Prefix": prefix}
+
+            while True:
+                response = self.s3_client.list_objects_v2(**kwargs)
+                if 'Contents' in response:
+                    objects.extend(obj['Key'] for obj in response['Contents'])
+
+                if response.get('IsTruncated'):
+                    kwargs['ContinuationToken'] = response['NextContinuationToken']
+                else:
+                    break
+
+            logger.info(f"Found {len(objects)} existing objects")
             return objects
             
         except ClientError as e:
