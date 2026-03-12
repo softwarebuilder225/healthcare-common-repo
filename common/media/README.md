@@ -1,15 +1,56 @@
 # Media Layer — Architecture & S3 Key Reference
 
-## Overview
+## S3 Path Conventions — Single Source of Truth
 
-All media uploads in the Kitsa backend flow through a three-layer stack:
+All S3 key and prefix construction lives in **[`s3_paths.py`](s3_paths.py)**.
+No handler may hard-code a bucket path string directly.
+
+```python
+from common.media.s3_paths import get_s3_paths
+
+# Upload — base_path is the full prefix; pass directly to MediaUploadRequest
+paths = get_s3_paths("site_gallery", kitsa_id=site.kitsa_id, photo_slot=photo_id)
+MediaUploadRequest(base_path=paths.base_path, ...)
+
+# Scan / delete — scan_prefix is ready to pass to storage.list_objects()
+paths = get_s3_paths("org_gallery", org_id=org.id)
+storage.list_objects(paths.scan_prefix)
+
+# Cleanup old media via MediaUploader
+uploader.cleanup_old_media(scan_prefix=paths.scan_prefix, exclude_keys=new_keys)
+
+# QR codes — paths.key is the full deterministic S3 key (no UUID)
+paths = get_s3_paths("qr_code", profile_type="org", profile_id=org.org_uq_id)
+storage.upload(data, paths.key, content_type="image/png")
+```
+
+`base_path` and `scan_prefix` always start with `public/`.  `MediaUploader`
+appends `/{uuid}/{filename}` to `base_path` to produce the final key — it no
+longer needs an `access_level` argument.
+
+| `media_type` | Required kwargs | `.key` set? |
+|---|---|---|
+| `"site_gallery"` | `kitsa_id`, `[photo_slot]` | No |
+| `"org_gallery"` | `org_id`, `[photo_slot]` | No |
+| `"org_profile_photo"` | `org_id` | No |
+| `"org_logo"` | `org_uq_id` | No |
+| `"user_profile_photo"` | `user_id` | No |
+| `"social_org_post"` | `org_id`, `post_uq_id`, `user_id` | No |
+| `"social_user_post"` | `user_id`, `post_uq_id` | No |
+| `"qr_code"` | `profile_type`, `profile_id` | Yes |
+| `"gallery_batch"` | `path_id`, `photo_slot`, `upload_key`, `is_org` | No — scan only |
 
 ```
 Route handler
     └── MediaUploader  (_common/common/media/uploader.py)
-            └── S3MediaStorage  (_common/common/media/storage.py)
-                    └── S3 bucket  (name from AWS SSM)
+            └── DataStoreBucketStorage  (_common/common/media/storage.py)
+                    └── S3MediaStorage (base class)
+                            └── S3 bucket  (settings.DATASTORE_BUCKET)
 ```
+
+Alternatively, handlers may instantiate `DataStoreBucketStorage` directly for operations like listing or deleting objects without using `MediaUploader`.
+
+For document library operations in other repos, use `MediaBucketS3Storage` which targets `settings.MEDIALIBRARY_BUCKET`.
 
 Media for photos, videos, documents, and QR codes is served via CloudFront distributions backed by S3 buckets whose names are resolved at runtime from SSM Parameter Store.
 
@@ -23,6 +64,23 @@ Media for photos, videos, documents, and QR codes is served via CloudFront distr
 | `settings.MEDIALIBRARY_BUCKET` | `/{PROJECT}/{STAGE}/s3/website/medialibrary/bucket_name` | Documents / PDFs |
 | `settings.EHR_DATA_BUCKET` | `/{PROJECT}/{STAGE}/s3/ehr_data/bucket_name` | EHR / FHIR pipeline data (read-only from app layer) |
 
+### Storage Classes
+
+| Class | Bucket | Usage |
+|---|---|---|
+| `DataStoreBucketStorage` | `DATASTORE_BUCKET` | **Use this** for all user-uploaded media (photos, videos, posts, profiles, QR codes). This is the default storage used by `MediaUploader`. |
+| `MediaBucketS3Storage` | `MEDIALIBRARY_BUCKET` | Use in other repos for document library and shared media resources. |
+| `S3MediaStorage` | *(abstract base)* | Base class — don't instantiate directly. Subclass to specify bucket. |
+
+**Example:**
+```python
+from common.media.storage import DataStoreBucketStorage
+
+storage = DataStoreBucketStorage()
+objects = storage.list_objects("public/site_profile/123/")
+storage.delete_objects(objects)
+```
+
 ---
 
 ## DATASTORE_BUCKET — Full Key Map
@@ -30,10 +88,12 @@ Media for photos, videos, documents, and QR codes is served via CloudFront distr
 All keys follow the pattern:
 
 ```
-{access_level}/{base_path}/{uuid}/{filename}
+{base_path}/{uuid}/{filename}
 ```
 
-`access_level` is one of `public`, `authenticated`, `private`, or `org`.
+`base_path` always starts with `public/` and is the full prefix from
+`S3Paths.base_path`.  `MediaUploader` appends `/{uuid}/{filename}` to produce
+the final key.
 
 ### Site photos
 
