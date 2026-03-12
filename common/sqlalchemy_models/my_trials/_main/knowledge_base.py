@@ -88,11 +88,7 @@ class KnowledgeBaseSource(Base):
     One KB entry can have multiple sources if the same content was found from different origins.
     """
     __tablename__ = "knowledge_base_sources"
-    __table_args__ = (
-        # Prevent duplicate source tracking for same KB entry and source
-        UniqueConstraint('knowledge_base_id', 'source_type', 'source_data_hub_id', 'source_ctgov_content_id', 'source_research_agent_id', name='uq_kb_source'),
-        {'schema': 'my_trials'}
-    )
+    __table_args__ = {'schema': 'my_trials'}
     
     id                          = Column(BigInteger, primary_key=True, autoincrement=True)
     knowledge_base_id           = Column(BigInteger, ForeignKey('my_trials.knowledge_base.id', ondelete="CASCADE"), nullable=False)
