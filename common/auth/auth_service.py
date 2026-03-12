@@ -444,6 +444,15 @@ async def get_user_active_org_data(db: AsyncSession, user_id: int) -> Dict[str, 
             if organization is None:
                 # org_id was NULL (admin explicitly cleared active org)
                 return _no_org
+            # If the admin has a real membership in this org, use their actual role.
+            # Otherwise fall back to ADMIN (visiting-mode override).
+            membership_query = select(OrganizationMember.role).where(
+                OrganizationMember.user_id == user_id,
+                OrganizationMember.org_id == organization.id
+            )
+            membership_result = await db.execute(membership_query)
+            membership_role_row = membership_result.first()
+            effective_role = membership_role_row[0].value if membership_role_row else OrganizationRoleType.ADMIN.value
             # Fetch apps for this org
             from common.sqlalchemy_models.apps.app import AppList, OrgAppAccess
             apps_query = select(AppList.app_uq_name_id).join(OrgAppAccess).where(
@@ -455,7 +464,7 @@ async def get_user_active_org_data(db: AsyncSession, user_id: int) -> Dict[str, 
             app_ids = [row[0] for row in apps_result.fetchall()]
             return {
                 "active_org_id": organization.id,
-                "role": OrganizationRoleType.ADMIN.value,
+                "role": effective_role,
                 "org_type": organization.org_type.value,
                 "apps": app_ids
             }
