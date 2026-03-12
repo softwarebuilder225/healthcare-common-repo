@@ -27,11 +27,20 @@ class MediaUploadResult:
 
 
 class S3MediaStorage:
-    """Handles S3 operations for media files"""
+    """
+    Base class for S3 operations on media files.
+    Subclass this to specify which bucket to use.
+    """
     
-    def __init__(self):
+    def __init__(self, bucket: str):
+        """
+        Initialize S3 storage with specified bucket.
+        
+        Args:
+            bucket: S3 bucket name to use for all operations
+        """
         self.s3_client = boto3.client('s3')
-        self.bucket = settings.DATASTORE_BUCKET
+        self.bucket = bucket
     
     def upload(
         self,
@@ -184,3 +193,23 @@ class S3MediaStorage:
         except ClientError as e:
             logger.error(f"Error downloading from S3: {str(e)}")
             return None
+
+
+class DataStoreBucketStorage(S3MediaStorage):
+    """
+    S3 storage for DATASTORE_BUCKET.
+    Use this for all user-uploaded media (photos, videos, posts, profiles, etc.).
+    """
+    
+    def __init__(self):
+        super().__init__(bucket=settings.DATASTORE_BUCKET)
+
+
+class MediaBucketS3Storage(S3MediaStorage):
+    """
+    S3 storage for MEDIALIBRARY_BUCKET.
+    Use this for document library and shared media resources.
+    """
+    
+    def __init__(self):
+        super().__init__(bucket=settings.MEDIALIBRARY_BUCKET)

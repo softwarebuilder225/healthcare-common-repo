@@ -10,7 +10,7 @@ from fastapi import HTTPException, status, UploadFile
 from common.utils.config_settings import get_settings
 from .validators import validate_image_file, validate_video_file, validate_document_file
 from .processors import process_image, process_video, MediaVariant
-from .storage import S3MediaStorage, MediaUploadResult
+from .storage import DataStoreBucketStorage, MediaUploadResult
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -80,9 +80,8 @@ class MediaUploadRequest:
     """Request to upload media file(s)"""
     file: UploadFile
     media_type: str  # image, video, document, pdf
-    base_path: str  # e.g., "social/posts/user/123" or "site_profile/456"
+    base_path: str  # Full S3 prefix from S3Paths.base_path, e.g. "public/site_profile/456"
     metadata: Optional[Dict[str, str]] = None
-    access_level: str = "public"  # "public" or "private" - determines S3 path prefix
     media_category: Optional[str] = None  # Images: "profile", "gallery", "qrcode", "full_size" | Videos: "video_original", "video_compressed"
 
 
@@ -100,7 +99,7 @@ class MediaUploader:
     """
     
     def __init__(self):
-        self.storage = S3MediaStorage()
+        self.storage = DataStoreBucketStorage()
         self.validators = {
             "image": validate_image_file,
             "video": validate_video_file,
@@ -176,8 +175,8 @@ class MediaUploader:
                     )
                     
                     # Build S3 path
-                    cloudfront_path = f"{request.access_level}/{request.base_path}/{upload_key}/photo_{variant.name}.webp"
-                    s3_key = f"{request.access_level}/{request.base_path}/{upload_key}/photo_{variant.name}.webp"
+                    cloudfront_path = f"{request.base_path}/{upload_key}/photo_{variant.name}.webp"
+                    s3_key = f"{request.base_path}/{upload_key}/photo_{variant.name}.webp"
                     
                     # Upload to S3
                     if not self.storage.upload(processed_data, s3_key, "image/webp", request.metadata):
@@ -208,8 +207,8 @@ class MediaUploader:
                     )
                     
                     # Build S3 path - use mp4 extension for processed videos
-                    cloudfront_path = f"{request.access_level}/{request.base_path}/{upload_key}/video_{variant.name}.mp4"
-                    s3_key = f"{request.access_level}/{request.base_path}/{upload_key}/video_{variant.name}.mp4"
+                    cloudfront_path = f"{request.base_path}/{upload_key}/video_{variant.name}.mp4"
+                    s3_key = f"{request.base_path}/{upload_key}/video_{variant.name}.mp4"
                     
                     # Upload to S3
                     if not self.storage.upload(processed_data, s3_key, "video/mp4", request.metadata):
@@ -233,8 +232,8 @@ class MediaUploader:
             elif request.media_type == "video":
                 # Upload video as-is (no processing)
                 mime_type = self._get_mime_type(request.file.filename)
-                cloudfront_path = f"{request.access_level}/{request.base_path}/{upload_key}/{request.file.filename}"
-                s3_key = f"{request.access_level}/{request.base_path}/{upload_key}/{request.file.filename}"
+                cloudfront_path = f"{request.base_path}/{upload_key}/{request.file.filename}"
+                s3_key = f"{request.base_path}/{upload_key}/{request.file.filename}"
                 
                 if not self.storage.upload(file_data, s3_key, mime_type, request.metadata):
                     raise HTTPException(
@@ -256,8 +255,8 @@ class MediaUploader:
             elif request.media_type in ["document", "pdf"]:
                 # Upload document as-is
                 mime_type = self._get_mime_type(request.file.filename)
-                cloudfront_path = f"{request.access_level}/{request.base_path}/{upload_key}/{request.file.filename}"
-                s3_key = f"{request.access_level}/{request.base_path}/{upload_key}/{request.file.filename}"
+                cloudfront_path = f"{request.base_path}/{upload_key}/{request.file.filename}"
+                s3_key = f"{request.base_path}/{upload_key}/{request.file.filename}"
                 
                 if not self.storage.upload(file_data, s3_key, mime_type, request.metadata):
                     raise HTTPException(
@@ -330,41 +329,28 @@ class MediaUploader:
     
     def cleanup_old_media(
         self,
-        base_path: str,
-        access_level: str = "public",
+        scan_prefix: str,
         exclude_keys: Optional[List[str]] = None
     ) -> bool:
         """
-        Delete all S3 objects under a given path, optionally excluding specific keys.
+        Delete all S3 objects under the given prefix, optionally excluding specific keys.
         Useful for cleaning up old media when uploading replacements.
-        
-        This is more robust than tracking individual URLs in the database because:
-        - Handles DB/S3 sync issues (orphaned files)
-        - Cleans up all variants even if configuration changed
-        - Removes any manually uploaded or leftover files
-        
+
         Args:
-            base_path: Base path without access_level prefix (e.g., "org_logo/org-123")
-            access_level: Access level prefix ("public" or "private")
-            exclude_keys: Optional list of S3 keys to preserve (full keys including prefix)
-            
+            scan_prefix: Full S3 prefix ending with "/" from ``S3Paths.scan_prefix``
+                         (e.g., ``get_s3_paths("org_logo", org_uq_id=...).scan_prefix``).
+            exclude_keys: Optional list of full S3 keys to preserve.
+
         Returns:
-            True if cleanup was successful
-            
+            True if cleanup was successful.
+
         Example:
-            # Delete all old org logo files
-            uploader.cleanup_old_media("org_logo/org-123", access_level="public")
-            
-            # Delete old files but keep newly uploaded ones
-            uploader.cleanup_old_media(
-                "org_logo/org-123",
-                access_level="public",
-                exclude_keys=["public/org_logo/org-123/new-uuid/photo_original.webp"]
-            )
+            paths = get_s3_paths("org_logo", org_uq_id="org-123")
+            uploader.cleanup_old_media(paths.scan_prefix)
+            uploader.cleanup_old_media(paths.scan_prefix, exclude_keys=new_s3_keys)
         """
         try:
-            # Build full S3 prefix
-            s3_prefix = f"{access_level}/{base_path}/"
+            s3_prefix = scan_prefix
             
             # List all objects under this prefix
             all_objects = self.storage.list_objects(s3_prefix)
@@ -401,7 +387,7 @@ class MediaUploader:
             return success
             
         except Exception as e:
-            logger.error(f"Error cleaning up old media at {base_path}: {str(e)}")
+            logger.error(f"Error cleaning up old media at {scan_prefix}: {str(e)}")
             return False
     
     def _get_mime_type(self, filename: str) -> str:
