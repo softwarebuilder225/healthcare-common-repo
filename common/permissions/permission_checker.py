@@ -521,21 +521,21 @@ class PermissionChecker:
         try:
             if trial_id is not None:
                 # Granular: single trial (hierarchical + stages) + all module trial lists
+                # Delete one key at a time — Redis Cluster requires each DEL to be a single key
+                # because keys in different slots cannot be deleted in one command.
                 await self.redis.delete(f"access:user:{user_id}:{org_id}:trial:{trial_id}")
-                keys = await self._scan_keys(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:*")
-                if keys:
-                    await self.redis.delete(*keys)
-                trial_list_keys = await self._scan_keys(f"access:user:{user_id}:{org_id}:trials:*")
-                if trial_list_keys:
-                    await self.redis.delete(*trial_list_keys)
+                for key in await self._scan_keys(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:*"):
+                    await self.redis.delete(key)
+                # Delete trial-list keys directly by name (avoids SCAN missing keys on other
+                # cluster nodes) — one delete per module type to stay cluster-safe.
+                for m in ModuleType:
+                    await self.redis.delete(f"access:user:{user_id}:{org_id}:trials:{m.value}")
             else:
                 # Global: all trials + all stages + all module trial lists
-                keys = await self._scan_keys(f"access:user:{user_id}:{org_id}:trial:*")
-                if keys:
-                    await self.redis.delete(*keys)
-                trial_list_keys = await self._scan_keys(f"access:user:{user_id}:{org_id}:trials:*")
-                if trial_list_keys:
-                    await self.redis.delete(*trial_list_keys)
+                for key in await self._scan_keys(f"access:user:{user_id}:{org_id}:trial:*"):
+                    await self.redis.delete(key)
+                for m in ModuleType:
+                    await self.redis.delete(f"access:user:{user_id}:{org_id}:trials:{m.value}")
         except Exception as e:
             pass
 
@@ -571,10 +571,9 @@ class PermissionChecker:
                 # Granular: single section
                 await self.redis.delete(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:{section_id}")
             else:
-                # All stages in trial
-                keys = await self._scan_keys(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:*")
-                if keys:
-                    await self.redis.delete(*keys)
+                # All stages in trial — delete one at a time for Redis Cluster compatibility
+                for key in await self._scan_keys(f"access:user:{user_id}:{org_id}:trial:{trial_id}:stages:*"):
+                    await self.redis.delete(key)
         except Exception:
             pass
 
