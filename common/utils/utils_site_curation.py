@@ -1691,7 +1691,8 @@ async def recalculate_site_statistics(db: Session, site_id: int) -> Dict[str, An
 
 
 async def bulk_merge_sites_without_approval(
-    db: Session,
+    db_m: Session,
+    db_t: Session,
     merge_groups: List[Dict[str, Any]],
     reason: str,
     merged_by: int,
@@ -1709,7 +1710,8 @@ async def bulk_merge_sites_without_approval(
     - Deferred statistics recalculation (handled separately after all merges)
     
     Args:
-        db: Database session
+        db_m: Database session (website/curation DB)
+        db_t: Portal database session (used for MySiteSelectionSites queries)
         merge_groups: List of merge group dictionaries, each with:
             - parent_site_id: Parent site ID
             - child_site_ids: List of child site IDs to merge into parent
@@ -1767,7 +1769,7 @@ async def bulk_merge_sites_without_approval(
         # Get all sites (parents + children) in a single query
         all_site_ids = list(parent_set | child_set)
         all_sites_query = select(KitsaSite).where(KitsaSite.id.in_(all_site_ids))
-        all_sites_result = await db.execute(all_sites_query)
+        all_sites_result = await db_m.execute(all_sites_query)
         all_sites = all_sites_result.scalars().all()
         
         # Map site_id -> site object
@@ -1819,7 +1821,7 @@ async def bulk_merge_sites_without_approval(
             ).where(
                 MySiteSelectionSites.site_id.in_(child_ids)
             )
-            child_selection_result = await db.execute(child_selection_query)
+            child_selection_result = await db_t.execute(child_selection_query)
             child_site_selection_records = child_selection_result.all()
             
             if not child_site_selection_records:
@@ -1839,7 +1841,7 @@ async def bulk_merge_sites_without_approval(
                     MySiteSelectionSites.site_selection_id == site_selection_id,
                     MySiteSelectionSites.site_id == parent_id
                 )
-                check_result = await db.execute(check_query)
+                check_result = await db_t.execute(check_query)
                 existing_parent = check_result.first()
                 
                 if existing_parent:
@@ -1876,7 +1878,7 @@ async def bulk_merge_sites_without_approval(
                             .where(MySiteSelectionSites.id == existing_parent_id)
                             .values(**update_values)
                         )
-                        await db.execute(update_parent_stmt)
+                        await db_t.execute(update_parent_stmt)
                     
                     # Mark child for deletion
                     records_to_delete.append(record_id)
@@ -1889,7 +1891,7 @@ async def bulk_merge_sites_without_approval(
                 delete_stmt = delete(MySiteSelectionSites).where(
                     MySiteSelectionSites.id.in_(records_to_delete)
                 )
-                delete_result = await db.execute(delete_stmt)
+                delete_result = await db_t.execute(delete_stmt)
                 site_selection_deletes += delete_result.rowcount
             
             # Execute bulk update for child records to point to parent
@@ -1899,7 +1901,7 @@ async def bulk_merge_sites_without_approval(
                     .where(MySiteSelectionSites.id.in_(records_to_update))
                     .values(site_id=parent_id)
                 )
-                update_result = await db.execute(update_stmt)
+                update_result = await db_t.execute(update_stmt)
                 site_selection_updates += update_result.rowcount
         
         if site_selection_updates > 0 or site_selection_deletes > 0:
@@ -1908,7 +1910,7 @@ async def bulk_merge_sites_without_approval(
                 f"{site_selection_deletes} duplicates deleted"
             )
             # Flush to ensure MySiteSelectionSites changes are committed before proceeding
-            await db.flush()
+            await db_t.flush()
         
         # 1. Handle chain merging - check if any children were previously parents
         existing_children_query = select(SiteCurationMerge).where(
@@ -1917,7 +1919,7 @@ async def bulk_merge_sites_without_approval(
                 SiteCurationMerge.status == CurationVerificationStatus.APPROVED
             )
         )
-        existing_children_result = await db.execute(existing_children_query)
+        existing_children_result = await db_m.execute(existing_children_query)
         existing_children = existing_children_result.scalars().all()
         
         # Build mapping of old parent kitsa_id -> new parent kitsa_id
@@ -1955,7 +1957,7 @@ async def bulk_merge_sites_without_approval(
                 )
                 .values(is_current=False)
             )
-            await db.execute(update_merge_stmt)
+            await db_m.execute(update_merge_stmt)
         
         # 3. Add new SiteCurationMerge records for all children with APPROVED status
         if not skip_merge_records and all_child_kitsa_ids:
@@ -1976,7 +1978,7 @@ async def bulk_merge_sites_without_approval(
                     merge_records.append(new_merge_record)
             
             # Add all merge records at once
-            db.add_all(merge_records)
+            db_m.add_all(merge_records)
             logger.info(f"Created {len(merge_records)} SiteCurationMerge records")
         
         # 4. Update SiteCurationMaster for ALL children to MERGED status in bulk
@@ -1986,7 +1988,7 @@ async def bulk_merge_sites_without_approval(
                 .where(SiteCurationMaster.kitsa_id.in_(all_child_kitsa_ids))
                 .values(action_type=CurationStatus.MERGED)
             )
-            master_result = await db.execute(update_master_stmt)
+            master_result = await db_m.execute(update_master_stmt)
             masters_updated = master_result.rowcount
             logger.info(f"Updated {masters_updated} SiteCurationMaster records to MERGED")
         
@@ -2026,7 +2028,7 @@ async def bulk_merge_sites_without_approval(
                         updated_at=current_time
                     )
                 )
-                mappings_result = await db.execute(update_mappings_stmt)
+                mappings_result = await db_m.execute(update_mappings_stmt)
                 batch_count = mappings_result.rowcount
                 total_mappings_transferred += batch_count
                 
@@ -2042,13 +2044,13 @@ async def bulk_merge_sites_without_approval(
                 .where(KitsaSite.id.in_(all_parent_site_ids))
                 .values(is_parent=True)
             )
-            await db.execute(update_parents_stmt)
+            await db_m.execute(update_parents_stmt)
             logger.info(f"Marked {len(all_parent_site_ids)} parent sites as is_parent=True")
         
         # 7. Delete ALL child sites from KitsaSite table in bulk
         if all_child_site_ids:
             delete_children_stmt = delete(KitsaSite).where(KitsaSite.id.in_(all_child_site_ids))
-            children_result = await db.execute(delete_children_stmt)
+            children_result = await db_m.execute(delete_children_stmt)
             children_deleted = children_result.rowcount
             
             # Verify all children were deleted
@@ -2060,7 +2062,7 @@ async def bulk_merge_sites_without_approval(
             logger.info(f"Deleted {children_deleted} child KitsaSite records")
         
         # Flush to ensure all operations are executed before verification
-        await db.flush()
+        await db_m.flush()
         
         # === CRITICAL VERIFICATION: Ensure consistency before commit ===
         
@@ -2075,7 +2077,7 @@ async def bulk_merge_sites_without_approval(
                     )
                 )
             )
-            master_not_merged_result = await db.execute(verify_master_query)
+            master_not_merged_result = await db_m.execute(verify_master_query)
             master_not_merged_count = master_not_merged_result.scalar()
             
             if master_not_merged_count > 0:
@@ -2091,7 +2093,7 @@ async def bulk_merge_sites_without_approval(
                 select(func.count(KitsaSite.id))
                 .where(KitsaSite.id.in_(all_child_site_ids))
             )
-            remaining_children_result = await db.execute(verify_children_query)
+            remaining_children_result = await db_m.execute(verify_children_query)
             remaining_children_count = remaining_children_result.scalar()
             
             if remaining_children_count > 0:
@@ -2112,7 +2114,7 @@ async def bulk_merge_sites_without_approval(
                     )
                 )
             )
-            parents_marked_result = await db.execute(verify_parents_query)
+            parents_marked_result = await db_m.execute(verify_parents_query)
             parents_marked_count = parents_marked_result.scalar()
             
             if parents_marked_count != len(all_parent_site_ids):
@@ -2128,7 +2130,7 @@ async def bulk_merge_sites_without_approval(
                 select(func.count(KitsaCtGovSiteMapping.id))
                 .where(KitsaCtGovSiteMapping.site_id.in_(all_child_site_ids))
             )
-            remaining_child_mappings_result = await db.execute(verify_mappings_query)
+            remaining_child_mappings_result = await db_m.execute(verify_mappings_query)
             remaining_child_mappings_count = remaining_child_mappings_result.scalar()
             
             if remaining_child_mappings_count > 0:
@@ -2150,7 +2152,7 @@ async def bulk_merge_sites_without_approval(
                     )
                 )
             )
-            merge_records_count_result = await db.execute(verify_merge_records_query)
+            merge_records_count_result = await db_m.execute(verify_merge_records_query)
             merge_records_count = merge_records_count_result.scalar()
             
             if merge_records_count != len(all_child_kitsa_ids):
@@ -2190,7 +2192,8 @@ async def bulk_merge_sites_without_approval(
 
 
 async def merge_sites_without_approval(
-    db: Session, 
+    db_m: Session,
+    db_t: Session,
     child_site_ids: List[int],
     parent_site_id: int,
     reason: str, 
@@ -2206,7 +2209,8 @@ async def merge_sites_without_approval(
     NOTE: For processing many groups at once, use bulk_merge_sites_without_approval instead
     
     Args:
-        db: Database session
+        db_m: Database session (website/curation DB)
+        db_t: Portal database session (used for MySiteSelectionSites queries)
         child_site_ids: List of child site IDs to merge into parent
         parent_site_id: Parent site ID to merge into
         reason: Reason for merge
@@ -2236,7 +2240,7 @@ async def merge_sites_without_approval(
             # Get all sites (parent + children) in a single query for efficiency
             all_site_ids = [parent_site_id] + child_site_ids
             all_sites_query = select(KitsaSite).where(KitsaSite.id.in_(all_site_ids))
-            all_sites_result = await db.execute(all_sites_query)
+            all_sites_result = await db_m.execute(all_sites_query)
             all_sites = all_sites_result.scalars().all()
             
             # Separate parent and child sites
@@ -2275,7 +2279,7 @@ async def merge_sites_without_approval(
             child_selection_query = select(MySiteSelectionSites).where(
                 MySiteSelectionSites.site_id.in_(child_site_ids)
             )
-            child_selection_result = await db.execute(child_selection_query)
+            child_selection_result = await db_t.execute(child_selection_query)
             child_site_selection_records = child_selection_result.scalars().all()
             
             if child_site_selection_records:
@@ -2285,7 +2289,7 @@ async def merge_sites_without_approval(
                         MySiteSelectionSites.site_selection_id == record.site_selection_id,
                         MySiteSelectionSites.site_id == parent_site_id
                     )
-                    check_result = await db.execute(check_query)
+                    check_result = await db_t.execute(check_query)
                     existing_parent_record = check_result.scalar_one_or_none()
                     
                     if existing_parent_record:
@@ -2301,7 +2305,7 @@ async def merge_sites_without_approval(
                             else:
                                 existing_parent_record.notes = record.notes
                         
-                        await db.delete(record)
+                        await db_t.delete(record)
                         site_selection_deletes += 1
                     else:
                         # No parent record - update child to point to parent
@@ -2321,7 +2325,7 @@ async def merge_sites_without_approval(
                     SiteCurationMerge.status == CurationVerificationStatus.APPROVED
                 )
             )
-            existing_children_result = await db.execute(existing_children_query)
+            existing_children_result = await db_m.execute(existing_children_query)
             existing_children = existing_children_result.scalars().all()
             
             # Update all previous children to point to the new parent in bulk
@@ -2333,7 +2337,7 @@ async def merge_sites_without_approval(
                     .where(SiteCurationMerge.id.in_(existing_children_ids))
                     .values(target_kitsa_id=parent_kitsa_id)
                 )
-                redirect_result = await db.execute(update_children_stmt)
+                redirect_result = await db_m.execute(update_children_stmt)
                 redirected_children = redirect_result.rowcount
                 
                 logger.info(f"Updated {redirected_children} merge chain records to point to {parent_kitsa_id}")
@@ -2349,7 +2353,7 @@ async def merge_sites_without_approval(
                 )
                 .values(is_current=False)
             )
-            await db.execute(update_merge_stmt)
+            await db_m.execute(update_merge_stmt)
             
             # 3. Add new SiteCurationMerge records for all children with APPROVED status
             # Skip this step if caller will manage merge records separately (e.g., approve handler)
@@ -2368,7 +2372,7 @@ async def merge_sites_without_approval(
                     merge_records.append(new_merge_record)
                 
                 # Add all merge records at once
-                db.add_all(merge_records)
+                db_m.add_all(merge_records)
             
             # 4. Update SiteCurationMaster for ALL children to MERGED status in bulk
             update_master_stmt = (
@@ -2376,7 +2380,7 @@ async def merge_sites_without_approval(
                 .where(SiteCurationMaster.kitsa_id.in_(child_kitsa_ids))
                 .values(action_type=CurationStatus.MERGED)
             )
-            master_result = await db.execute(update_master_stmt)
+            master_result = await db_m.execute(update_master_stmt)
             masters_updated = master_result.rowcount
             
             # 5. Transfer ALL CTGov mappings from all children to parent in one bulk operation
@@ -2388,7 +2392,7 @@ async def merge_sites_without_approval(
                     updated_at=current_time
                 )
             )
-            mappings_result = await db.execute(update_mappings_stmt)
+            mappings_result = await db_m.execute(update_mappings_stmt)
             total_mappings_transferred = mappings_result.rowcount
             
             # 6. Mark parent site as is_parent = True
@@ -2397,11 +2401,11 @@ async def merge_sites_without_approval(
                 .where(KitsaSite.id == parent_site_id)
                 .values(is_parent=True)
             )
-            await db.execute(update_parent_stmt)
+            await db_m.execute(update_parent_stmt)
             
             # 7. Delete all child sites from KitsaSite table (they should no longer appear)
             delete_children_stmt = delete(KitsaSite).where(KitsaSite.id.in_(child_site_ids))
-            children_result = await db.execute(delete_children_stmt)
+            children_result = await db_m.execute(delete_children_stmt)
             children_deleted = children_result.rowcount
             
             # Verify all children were deleted
@@ -2414,14 +2418,14 @@ async def merge_sites_without_approval(
             
             # 8. Recalculate conditions, sponsors, and statistics for parent (unless skipped for bulk processing)
             if not skip_stats_recalc:
-                statistics_result = await recalculate_site_statistics(db, parent_site_id)
+                statistics_result = await recalculate_site_statistics(db_m, parent_site_id)
                 if not statistics_result["success"]:
                     logger.warning(f"Failed to recalculate helper tables and statistics for parent site {parent_site_id}: {statistics_result.get('error')}")
                 else:
                     logger.info(f"Recalculated {statistics_result.get('conditions_count', 0)} conditions, {statistics_result.get('sponsors_count', 0)} sponsors, and statistics for parent site {parent_site_id}")
             
             # Flush to ensure all operations are executed before verification
-            await db.flush()
+            await db_m.flush()
             
             # CRITICAL VERIFICATION: Query database to ensure consistency before commit
             # 1. Verify all child SiteCurationMaster records are marked as MERGED
@@ -2434,7 +2438,7 @@ async def merge_sites_without_approval(
                     )
                 )
             )
-            master_not_merged_result = await db.execute(verify_master_query)
+            master_not_merged_result = await db_m.execute(verify_master_query)
             master_not_merged_count = master_not_merged_result.scalar()
             
             if master_not_merged_count > 0:
@@ -2449,7 +2453,7 @@ async def merge_sites_without_approval(
                 select(func.count(KitsaSite.id))
                 .where(KitsaSite.id.in_(child_site_ids))
             )
-            remaining_children_result = await db.execute(verify_children_query)
+            remaining_children_result = await db_m.execute(verify_children_query)
             remaining_children_count = remaining_children_result.scalar()
             
             if remaining_children_count > 0:
@@ -2464,7 +2468,7 @@ async def merge_sites_without_approval(
                 select(KitsaSite.is_parent)
                 .where(KitsaSite.id == parent_site_id)
             )
-            parent_is_parent_result = await db.execute(verify_parent_query)
+            parent_is_parent_result = await db_m.execute(verify_parent_query)
             parent_is_parent = parent_is_parent_result.scalar()
             
             if not parent_is_parent:
@@ -2479,7 +2483,7 @@ async def merge_sites_without_approval(
                 select(func.count(KitsaCtGovSiteMapping.id))
                 .where(KitsaCtGovSiteMapping.site_id.in_(child_site_ids))
             )
-            remaining_child_mappings_result = await db.execute(verify_mappings_query)
+            remaining_child_mappings_result = await db_m.execute(verify_mappings_query)
             remaining_child_mappings_count = remaining_child_mappings_result.scalar()
             
             if remaining_child_mappings_count > 0:
@@ -2502,7 +2506,7 @@ async def merge_sites_without_approval(
                         )
                     )
                 )
-                merge_records_count_result = await db.execute(verify_merge_records_query)
+                merge_records_count_result = await db_m.execute(verify_merge_records_query)
                 merge_records_count = merge_records_count_result.scalar()
                 
                 if merge_records_count != len(child_kitsa_ids):
@@ -2532,7 +2536,7 @@ async def merge_sites_without_approval(
             logger.info(f"Successfully merged {len(child_site_ids)} sites into {parent_site_id} (marked as parent, {total_mappings_transferred} mappings transferred, {children_deleted} children deleted, {masters_updated} masters updated, {redirected_children} chains redirected)")
             
         except Exception as e:
-            await db.rollback()
+            await db_m.rollback()
             logger.error(f"Error in bulk merge operation: {e}")
             return {
                 "success": False,
