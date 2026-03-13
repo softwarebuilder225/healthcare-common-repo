@@ -12,6 +12,10 @@ from common.sqlalchemy_models.my_trials._main.enum import (ContentVersionStatus,
                                                     WorkflowStatus, WorkflowAction, CommentType)
 
 
+# =============================================================================
+# Approval Workflow Models
+# =============================================================================
+
 # Stage Content Management
 class StageContent(Base):
     __tablename__   = "stage_content"
@@ -134,3 +138,51 @@ class StageContentAssociation(Base):
     content                 = relationship("StageContent", back_populates="associations", passive_deletes=True)
     user                    = relationship("User", back_populates="stage_content_associations", passive_deletes=True)
     comment_items           = relationship("StageContentComment", back_populates="association", passive_deletes=True)
+
+
+# =============================================================================
+# Direct Workflow Models
+# =============================================================================
+
+class DirectContentBlock(Base):
+    """
+    A single content block in a direct-workflow section.
+    Each block is independently editable; is_current=False acts as a soft delete.
+    """
+    __tablename__   = "direct_content_blocks"
+    __table_args__  = {'schema': 'my_trials'}
+
+    id              = Column(BigInteger, primary_key=True, autoincrement=True)
+    section_id      = Column(BigInteger, ForeignKey('my_trials.my_trial_sections.id', ondelete="CASCADE"), nullable=False)
+
+    title           = Column(String(500), nullable=True)
+    content         = Column(Text, nullable=False, server_default='')
+    block_type      = Column(String(50), nullable=False, server_default='text')  # text | table | list
+    sequence_order  = Column(Integer, nullable=False, server_default='0')
+    is_current      = Column(Boolean, nullable=False, server_default='true', default=True)
+    is_ai_generated = Column(Boolean, nullable=False, server_default='false', default=False)
+    block_metadata  = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
+
+    # Relationships
+    section         = relationship("MyTrialSection", back_populates="direct_content_blocks", passive_deletes=True)
+    activity_log    = relationship("DirectContentActivity", back_populates="block", cascade="all, delete-orphan", passive_deletes=True)
+
+
+class DirectContentActivity(Base):
+    """Activity log for direct content blocks — tracks created, edited, deleted, reordered."""
+    __tablename__   = "direct_content_activity"
+    __table_args__  = {'schema': 'my_trials'}
+
+    id               = Column(BigInteger, primary_key=True, autoincrement=True)
+    block_id         = Column(BigInteger, ForeignKey('my_trials.direct_content_blocks.id', ondelete="CASCADE"), nullable=False)
+    section_id       = Column(BigInteger, ForeignKey('my_trials.my_trial_sections.id', ondelete="CASCADE"), nullable=False)
+
+    action           = Column(String(100), nullable=False)  # created | edited | deleted | reordered
+    user_id          = Column(BigInteger, ForeignKey('users.users.id', ondelete="SET NULL"), nullable=True)
+    previous_content = Column(Text, nullable=True)          # snapshot before the change
+    action_metadata  = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
+
+    # Relationships
+    block            = relationship("DirectContentBlock", back_populates="activity_log", passive_deletes=True)
+    section          = relationship("MyTrialSection", passive_deletes=True)
+    user             = relationship("User", passive_deletes=True)
