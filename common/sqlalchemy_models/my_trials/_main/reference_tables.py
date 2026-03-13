@@ -3,7 +3,7 @@ from sqlalchemy.dialects.postgresql import JSONB, ARRAY
 from sqlalchemy.sql                 import text
 
 from common.sqlalchemy_models.base_class    import Base
-from .enum                                  import DeliverableType, SectionType, WorkflowStageType
+from .enum                                  import DeliverableType, SectionType, WorkflowStageType, WorkflowType
 
 
 class RefModules(Base):
@@ -65,6 +65,7 @@ class RefStages(Base):
 
     workflow_id         = Column(Integer, primary_key=True, nullable=False)
     stage_type          = Column(Enum(WorkflowStageType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), primary_key=True, nullable=False)
+    workflow_type       = Column(Enum(WorkflowType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, server_default='approval')
     sequence_order      = Column(Integer, nullable=True)
     stage_name          = Column(String(255), nullable=False)
     description         = Column(Text)

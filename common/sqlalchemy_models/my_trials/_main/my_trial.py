@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 import uuid
 
 from common.sqlalchemy_models.base_class import Base
-from .enum import TrialStatus, ModuleType, DeliverableType, SectionType, WorkflowStageType
+from .enum import TrialStatus, ModuleType, DeliverableType, SectionType, WorkflowStageType, WorkflowType
 
 
 # -------------------------------------------------------------------------
@@ -209,7 +209,10 @@ class MyTrialSection(Base):
     section_type            = Column(Enum(SectionType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
     section_name            = Column(String(255), nullable=False)
     section_description     = Column(Text)
-    
+
+    workflow_id             = Column(Integer, nullable=True)
+    workflow_type           = Column(Enum(WorkflowType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=True)
+
     is_active               = Column(Boolean, default=True)
     status                  = Column(Enum(TrialStatus, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, default="initialized")
     
@@ -231,6 +234,7 @@ class MyTrialSection(Base):
     stage_contents              = relationship("StageContent", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     agent_states                = relationship("AgentState", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     stage_content_associations  = relationship("StageContentAssociation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
+    direct_content_blocks       = relationship("DirectContentBlock", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     conversations               = relationship("Conversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     shared_conversations        = relationship("SharedConversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
 

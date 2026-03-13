@@ -69,6 +69,7 @@ class SectionType(enum.Enum):
     and virtual sections (for agent interactions like KB, general chat).
     """
     # Protocol content sections (appear in protocol document)
+    GENERAL_INFORMATION = "general_information"
     OBJECTIVES_ENDPOINTS = "objectives_endpoints"
     STUDY_DESIGN = "study_design"
     ELIGIBILITY_CRITERIA = "eligibility_criteria"
@@ -77,6 +78,7 @@ class SectionType(enum.Enum):
     STATISTICAL_CONSIDERATIONS = "statistical_considerations"
     
     # CSR content sections (appear in Clinical Study Report document)
+    CSR_GENERAL_INFORMATION = "csr_general_information"
     CSR_SYNOPSIS = "csr_synopsis"
     CSR_INTRODUCTION = "csr_introduction"
     CSR_STUDY_OBJECTIVES = "csr_study_objectives"
@@ -177,8 +179,8 @@ class DeliverableType(enum.Enum):
 # Approval and Workflow Enums
 # ----------------------------------------------------------------------------------------
 class WorkflowType(enum.Enum):
-    SECTION_APPROVAL    = "section_approval"
-    PROTOCOL_APPROVAL   = "protocol_approval"
+    APPROVAL            = "approval"
+    DIRECT              = "direct"
 
 class WorkflowStageType(enum.Enum):
     AUTHOR              = "author"
