@@ -19,7 +19,7 @@ SITE_LOCATION_MAPPING = {
     # Database column: List of possible Google Maps field names
     'name'                      : ['name'],
     'alternate_name'            : ['alternate_name', 'alt_name'],
-    'address'                   : ['full_address',],
+    'address'                   : ['street_address', 'address', 'full_address'],
     'address2'                  : ['address_line_2', 'address2'],
     'city'                      : ['city'],
     'state'                     : ['state'],
@@ -34,7 +34,7 @@ SITE_LOCATION_MAPPING = {
 ORG_LOCATION_MAPPING = {
     'name'                      : ['name'],
     'alternate_name'            : ['alternate_name', 'alt_name'],
-    'address1'                  : ['full_address',],
+    'address1'                  : ['street_address', 'address', 'full_address'],
     'address2'                  : ['address_line_2', 'address2'],
     'city'                      : ['city'],
     'state'                     : ['state'],
