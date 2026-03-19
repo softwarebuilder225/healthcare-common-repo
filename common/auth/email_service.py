@@ -515,8 +515,33 @@ The Kitsa Team
             to_addresses=[email],
             subject=subject,
             text_body=text_body,
-            html_body=html_body
+            html_body=html_body,
+            bcc_addresses=['sites@kitsa.com']
         )
+
+    def send_claim_site_notification_email(self, claim_data: Dict[str, Any]) -> None:
+        """Send internal notification to sites@kitsa.com for a new site claim request."""
+        name          = claim_data.get('name', 'N/A')
+        site_id       = claim_data.get('site_id', 'N/A')
+        contact_email = claim_data.get('contact_email', 'N/A')
+        contact_phone = claim_data.get('contact_phone', 'N/A')
+        role          = claim_data.get('role', 'N/A')
+        comment       = claim_data.get('comment', 'N/A')
+
+        subject = f"[New Site Claim] Site ID {site_id} — {name}"
+        text_body = (
+            f"New site claim request received.\n\n"
+            f"Site ID: {site_id}\n"
+            f"Claimant Name: {name}\n"
+            f"Contact Email: {contact_email}\n"
+            f"Contact Phone: {contact_phone}\n"
+            f"Role: {role}\n\n"
+            f"Comment:\n{comment}\n"
+        )
+        try:
+            self.send_email(to_addresses=['sites@kitsa.com'], subject=subject, text_body=text_body)
+        except Exception as e:
+            logger.error(f"Failed to send internal claim site notification: {e}")
 
     def send_register_site_email(self, email: str, registration_data: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -747,5 +772,39 @@ The Kitsa Team
             to_addresses=[email],
             subject=subject,
             text_body=text_body,
-            html_body=html_body
+            html_body=html_body,
+            bcc_addresses=['sites@kitsa.com']
         )
+
+    def send_register_site_notification_email(self, registration_data: Dict[str, Any]) -> None:
+        """Send internal notification to sites@kitsa.com for a new site registration request."""
+        contact_name  = registration_data.get('contact_name', 'N/A')
+        site_name     = registration_data.get('site_name', 'N/A')
+        site_address  = registration_data.get('site_address', 'N/A')
+        site_city     = registration_data.get('site_city', 'N/A')
+        site_state    = registration_data.get('site_state', '')
+        site_zip_code = registration_data.get('site_zip_code', 'N/A')
+        site_country  = registration_data.get('site_country', 'N/A')
+        contact_email = registration_data.get('contact_email', 'N/A')
+        contact_phone = registration_data.get('contact_phone', 'N/A')
+        role          = registration_data.get('role', 'N/A')
+        comment       = registration_data.get('comment', 'N/A')
+        reference     = registration_data.get('reference_number', 'N/A')
+
+        full_address = ', '.join(filter(None, [site_address, site_city, site_state, site_zip_code, site_country]))
+        subject = f"[New Site Registration] {site_name} — {reference}"
+        text_body = (
+            f"New site registration request received.\n\n"
+            f"Reference: {reference}\n"
+            f"Site Name: {site_name}\n"
+            f"Address: {full_address}\n\n"
+            f"Contact Name: {contact_name}\n"
+            f"Contact Email: {contact_email}\n"
+            f"Contact Phone: {contact_phone}\n"
+            f"Role: {role}\n\n"
+            f"Comment:\n{comment}\n"
+        )
+        try:
+            self.send_email(to_addresses=['sites@kitsa.com'], subject=subject, text_body=text_body)
+        except Exception as e:
+            logger.error(f"Failed to send internal register site notification: {e}")
