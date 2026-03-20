@@ -335,18 +335,41 @@ The Kitsa Team
         
         subject = "Your Kitsa Site Claim Request - Confirmation"
         
-        # Extract claim details
-        name = claim_data.get('name', 'N/A')
-        contact_email = claim_data.get('contact_email', 'N/A')
-        contact_phone = claim_data.get('contact_phone', 'N/A')
-        role = claim_data.get('role', 'N/A')
-        comment = claim_data.get('comment', 'N/A')
-        
+        # Extract claim details (only non-empty values)
+        name          = claim_data.get('name') or ''
+        contact_email = claim_data.get('contact_email') or ''
+        contact_phone = claim_data.get('contact_phone') or ''
+        role          = claim_data.get('role') or ''
+        comment       = claim_data.get('comment') or ''
+
+        greeting_name = name or 'there'
+
+        # Build text detail lines
+        _text_details = []
+        if name:          _text_details.append(f"• Name: {name}")
+        if contact_email: _text_details.append(f"• Contact Email: {contact_email}")
+        if contact_phone: _text_details.append(f"• Contact Phone: {contact_phone}")
+        if role:          _text_details.append(f"• Role: {role}")
+        _details_text = '\n'.join(_text_details)
+        _comment_section = f"\nCOMMENT:\n{comment}\n" if comment else ""
+
+        # Build HTML detail rows
+        _html_rows = []
+        if name:          _html_rows.append(f'<div class="detail-row"><div class="detail-label">Name:</div><div class="detail-value">{name}</div></div>')
+        if contact_email: _html_rows.append(f'<div class="detail-row"><div class="detail-label">Contact Email:</div><div class="detail-value">{contact_email}</div></div>')
+        if contact_phone: _html_rows.append(f'<div class="detail-row"><div class="detail-label">Contact Phone:</div><div class="detail-value">{contact_phone}</div></div>')
+        if role:          _html_rows.append(f'<div class="detail-row"><div class="detail-label">Role:</div><div class="detail-value">{role}</div></div>')
+        _html_detail_rows = '\n            '.join(_html_rows)
+        _comment_html = (
+            f'<div class="comment-box"><h4 style="margin: 0 0 10px 0; color: #856404;">💬 COMMENT</h4>'
+            f'<p style="margin: 0;">{comment}</p></div>'
+        ) if comment else ''
+
         # Create brief summary
-        summary = f"Kitsa Site Claim Request - requesting access to Site - {name} "
+        summary = f"Kitsa Site Claim Request - requesting access to Site - {name}" if name else "Kitsa Site Claim Request"
         
         text_body = f"""
-Dear {name},
+Dear {greeting_name},
 
 Thank you for submitting your site claim request to Kitsa. We have received your application and it is currently under review.
 
@@ -354,14 +377,8 @@ CLAIM REQUEST SUMMARY:
 {summary}
 
 DETAILED INFORMATION:
-• Name: {name}
-• Contact Email: {contact_email}
-• Contact Phone: {contact_phone}
-• Role: {role}
-
-COMMENT:
-{comment}
-
+{_details_text}
+{_comment_section}
 NEXT STEPS:
 Our team will review your request and verify the provided information.
 
@@ -459,7 +476,7 @@ The Kitsa Team
             <h1 style="margin: 0; font-size: 24px;">Site Claim Request Confirmation</h1>
         </div>
         
-        <p>Dear <strong>{name}</strong>,</p>
+        <p>Dear <strong>{greeting_name}</strong>,</p>
         
         <p>Thank you for submitting your site claim request to Kitsa. We have received your application and it is currently under review.</p>
         
@@ -470,28 +487,9 @@ The Kitsa Team
         
         <h3 style="color: #2c80b1;">📄 DETAILED INFORMATION</h3>
         <div class="details-box">
-            <div class="detail-row">
-                <div class="detail-label">Name:</div>
-                <div class="detail-value">{name}</div>
-            </div>
-            <div class="detail-row">
-                <div class="detail-label">Contact Email:</div>
-                <div class="detail-value">{contact_email}</div>
-            </div>
-            <div class="detail-row">
-                <div class="detail-label">Contact Phone:</div>
-                <div class="detail-value">{contact_phone}</div>
-            </div>
-            <div class="detail-row">
-                <div class="detail-label">Role:</div>
-                <div class="detail-value">{role}</div>
-            </div>
+            {_html_detail_rows}
         </div>
-        
-        <div class="comment-box">
-            <h4 style="margin: 0 0 10px 0; color: #856404;">💬 COMMENT</h4>
-            <p style="margin: 0;">{comment}</p>
-        </div>
+        {_comment_html}
         
         <div class="next-steps">
             <h3 style="margin: 0 0 15px 0; color: #0c5460;">⏳ NEXT STEPS</h3>
@@ -515,8 +513,32 @@ The Kitsa Team
             to_addresses=[email],
             subject=subject,
             text_body=text_body,
-            html_body=html_body
+            html_body=html_body,
+            bcc_addresses=['sites@kitsa.com']
         )
+
+    def send_claim_site_notification_email(self, claim_data: Dict[str, Any]) -> None:
+        """Send internal notification to sites@kitsa.com for a new site claim request."""
+        name          = claim_data.get('name') or ''
+        site_id       = claim_data.get('site_id') or ''
+        contact_email = claim_data.get('contact_email') or ''
+        contact_phone = claim_data.get('contact_phone') or ''
+        role          = claim_data.get('role') or ''
+        comment       = claim_data.get('comment') or ''
+
+        subject = f"[New Site Claim] Site ID {site_id} — {name}"
+        lines = ["New site claim request received.\n"]
+        if site_id:       lines.append(f"Site ID: {site_id}")
+        if name:          lines.append(f"Claimant Name: {name}")
+        if contact_email: lines.append(f"Contact Email: {contact_email}")
+        if contact_phone: lines.append(f"Contact Phone: {contact_phone}")
+        if role:          lines.append(f"Role: {role}")
+        if comment:       lines.extend(["", "Comment:", comment])
+        text_body = '\n'.join(lines) + '\n'
+        try:
+            self.send_email(to_addresses=['sites@kitsa.com'], subject=subject, text_body=text_body)
+        except Exception as e:
+            logger.error(f"Failed to send internal claim site notification: {e}")
 
     def send_register_site_email(self, email: str, registration_data: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -532,51 +554,76 @@ The Kitsa Team
         
         subject = "Your Kitsa Site Registration Request - Confirmation"
         
-        # Extract registration details
-        contact_name = registration_data.get('contact_name', 'N/A')
-        site_name = registration_data.get('site_name', 'N/A')
-        site_address = registration_data.get('site_address', 'N/A')
-        site_address2 = registration_data.get('site_address2', '')
-        site_city = registration_data.get('site_city', 'N/A')
-        site_state = registration_data.get('site_state', 'N/A')
-        site_zip_code = registration_data.get('site_zip_code', 'N/A')
-        site_country = registration_data.get('site_country', 'N/A')
-        contact_email = registration_data.get('contact_email', 'N/A')
-        contact_phone = registration_data.get('contact_phone', 'N/A')
-        role = registration_data.get('role', 'N/A')
-        comment = registration_data.get('comment', 'N/A')
-        
-        # Create full address
-        full_address = site_address
-        if site_address2:
-            full_address += f", {site_address2}"
-        full_address += f", {site_city}, {site_state} {site_zip_code}, {site_country}"
-        
+        # Extract registration details (only non-empty values)
+        contact_name  = registration_data.get('contact_name') or ''
+        site_name     = registration_data.get('site_name') or ''
+        site_address  = registration_data.get('site_address') or ''
+        site_address2 = registration_data.get('site_address2') or ''
+        site_city     = registration_data.get('site_city') or ''
+        site_state    = registration_data.get('site_state') or ''
+        site_zip_code = registration_data.get('site_zip_code') or ''
+        site_country  = registration_data.get('site_country') or ''
+        contact_email = registration_data.get('contact_email') or ''
+        contact_phone = registration_data.get('contact_phone') or ''
+        role          = registration_data.get('role') or ''
+        comment       = registration_data.get('comment') or ''
+
+        greeting_name = contact_name or 'there'
+
+        # Create full address from available parts
+        state_zip = ' '.join(filter(None, [site_state, site_zip_code]))
+        address_parts = [p for p in [site_address, site_address2, site_city, state_zip, site_country] if p]
+        full_address = ', '.join(address_parts)
+
+        # Build text detail lines
+        _site_text = []
+        if site_name:    _site_text.append(f"• Site Name: {site_name}")
+        if full_address: _site_text.append(f"• Address: {full_address}")
+        _site_text_str = '\n'.join(_site_text)
+
+        _contact_text = []
+        if contact_name:  _contact_text.append(f"• Contact Name: {contact_name}")
+        if contact_email: _contact_text.append(f"• Contact Email: {contact_email}")
+        if contact_phone: _contact_text.append(f"• Contact Phone: {contact_phone}")
+        if role:          _contact_text.append(f"• Role: {role}")
+        _contact_text_str = '\n'.join(_contact_text)
+        _comment_section = f"\nCOMMENT:\n{comment}\n" if comment else ""
+
+        # Build HTML detail rows
+        _site_html_rows = []
+        if site_name:    _site_html_rows.append(f'<div class="detail-row"><div class="detail-label">Site Name:</div><div class="detail-value">{site_name}</div></div>')
+        if full_address: _site_html_rows.append(f'<div class="detail-row"><div class="detail-label">Address:</div><div class="detail-value">{full_address}</div></div>')
+        _site_html = '\n            '.join(_site_html_rows)
+
+        _contact_html_rows = []
+        if contact_name:  _contact_html_rows.append(f'<div class="detail-row"><div class="detail-label">Contact Name:</div><div class="detail-value">{contact_name}</div></div>')
+        if contact_email: _contact_html_rows.append(f'<div class="detail-row"><div class="detail-label">Contact Email:</div><div class="detail-value">{contact_email}</div></div>')
+        if contact_phone: _contact_html_rows.append(f'<div class="detail-row"><div class="detail-label">Contact Phone:</div><div class="detail-value">{contact_phone}</div></div>')
+        if role:          _contact_html_rows.append(f'<div class="detail-row"><div class="detail-label">Role:</div><div class="detail-value">{role}</div></div>')
+        _contact_html = '\n            '.join(_contact_html_rows)
+
+        _comment_html = (
+            f'<div class="comment-box"><h4 style="margin: 0 0 10px 0; color: #856404;">💬 COMMENT</h4>'
+            f'<p style="margin: 0;">{comment}</p></div>'
+        ) if comment else ''
+
         # Create brief summary
-        summary = f"Site Registration Request - {site_name} at {full_address}"
+        summary = f"Site Registration Request - {site_name} at {full_address}" if site_name else "Site Registration Request"
         
         text_body = f"""
-Dear {contact_name},
+Dear {greeting_name},
 
 Thank you for submitting your site registration request to Kitsa. We have received your application and it is currently under review.
 
 REGISTRATION REQUEST SUMMARY:
 {summary}
 
-
 SITE INFORMATION:
-• Site Name: {site_name}
-• Address: {full_address}
+{_site_text_str}
 
 CONTACT INFORMATION:
-• Contact Name: {contact_name}
-• Contact Email: {contact_email}
-• Contact Phone: {contact_phone}
-• Role: {role}
-
-COMMENT:
-{comment}
-
+{_contact_text_str}
+{_comment_section}
 NEXT STEPS:
 Our team will review your registration request and verify the provided information.
 
@@ -680,7 +727,7 @@ The Kitsa Team
             <h1 style="margin: 0; font-size: 24px;">Site Registration Request Confirmation</h1>
         </div>
         
-        <p>Dear <strong>{contact_name}</strong>,</p>
+        <p>Dear <strong>{greeting_name}</strong>,</p>
         
         <p>Thank you for submitting your site registration request to Kitsa. We have received your application and it is currently under review.</p>
                 
@@ -691,40 +738,14 @@ The Kitsa Team
         
         <h3 style="color: #2c80b1;">🏢 SITE INFORMATION</h3>
         <div class="details-box">
-            <div class="detail-row">
-                <div class="detail-label">Site Name:</div>
-                <div class="detail-value">{site_name}</div>
-            </div>
-            <div class="detail-row">
-                <div class="detail-label">Address:</div>
-                <div class="detail-value">{full_address}</div>
-            </div>
+            {_site_html}
         </div>
         
         <h3 style="color: #2c80b1;">👤 CONTACT INFORMATION</h3>
         <div class="details-box">
-            <div class="detail-row">
-                <div class="detail-label">Contact Name:</div>
-                <div class="detail-value">{contact_name}</div>
-            </div>
-            <div class="detail-row">
-                <div class="detail-label">Contact Email:</div>
-                <div class="detail-value">{contact_email}</div>
-            </div>
-            <div class="detail-row">
-                <div class="detail-label">Contact Phone:</div>
-                <div class="detail-value">{contact_phone}</div>
-            </div>
-            <div class="detail-row">
-                <div class="detail-label">Role:</div>
-                <div class="detail-value">{role}</div>
-            </div>
+            {_contact_html}
         </div>
-        
-        <div class="comment-box">
-            <h4 style="margin: 0 0 10px 0; color: #856404;">💬 COMMENT</h4>
-            <p style="margin: 0;">{comment}</p>
-        </div>
+        {_comment_html}
         
         <div class="next-steps">
             <h3 style="margin: 0 0 15px 0; color: #0c5460;">⏳ NEXT STEPS</h3>
@@ -747,5 +768,40 @@ The Kitsa Team
             to_addresses=[email],
             subject=subject,
             text_body=text_body,
-            html_body=html_body
+            html_body=html_body,
+            bcc_addresses=['sites@kitsa.com']
         )
+
+    def send_register_site_notification_email(self, registration_data: Dict[str, Any]) -> None:
+        """Send internal notification to sites@kitsa.com for a new site registration request."""
+        contact_name  = registration_data.get('contact_name') or ''
+        site_name     = registration_data.get('site_name') or ''
+        site_address  = registration_data.get('site_address') or ''
+        site_city     = registration_data.get('site_city') or ''
+        site_state    = registration_data.get('site_state') or ''
+        site_zip_code = registration_data.get('site_zip_code') or ''
+        site_country  = registration_data.get('site_country') or ''
+        contact_email = registration_data.get('contact_email') or ''
+        contact_phone = registration_data.get('contact_phone') or ''
+        role          = registration_data.get('role') or ''
+        comment       = registration_data.get('comment') or ''
+        reference     = registration_data.get('reference_number') or ''
+
+        full_address = ', '.join(filter(None, [site_address, site_city, site_state, site_zip_code, site_country]))
+        subject = f"[New Site Registration] {site_name} — {reference}"
+        lines = ["New site registration request received.\n"]
+        if reference:     lines.append(f"Reference: {reference}")
+        if site_name:     lines.append(f"Site Name: {site_name}")
+        if full_address:  lines.append(f"Address: {full_address}")
+        if any([contact_name, contact_email, contact_phone, role]):
+            lines.append("")
+        if contact_name:  lines.append(f"Contact Name: {contact_name}")
+        if contact_email: lines.append(f"Contact Email: {contact_email}")
+        if contact_phone: lines.append(f"Contact Phone: {contact_phone}")
+        if role:          lines.append(f"Role: {role}")
+        if comment:       lines.extend(["", "Comment:", comment])
+        text_body = '\n'.join(lines) + '\n'
+        try:
+            self.send_email(to_addresses=['sites@kitsa.com'], subject=subject, text_body=text_body)
+        except Exception as e:
+            logger.error(f"Failed to send internal register site notification: {e}")
