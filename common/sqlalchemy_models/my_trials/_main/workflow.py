@@ -157,7 +157,7 @@ class DirectContentBlock(Base):
 
     title           = Column(String(500), nullable=True)
     content         = Column(Text, nullable=False, server_default='')
-    block_type      = Column(String(50), nullable=False, server_default='text')  # text | table | list
+    block_type      = Column(String(50), nullable=False, default='text')  # text | table | list
     sequence_order  = Column(Integer, nullable=False, server_default='0')
     is_current      = Column(Boolean, nullable=False, server_default='true', default=True)
     is_ai_generated = Column(Boolean, nullable=False, server_default='false', default=False)

@@ -4,19 +4,17 @@
 # Import enums first
 from .enum import *
 
-# Import agent models
+# Import agent models (AgentMaster, AgentMasterTool, AgentAvailableTools,
+# DeliverableAgentAssignment, DeliverableAgentDefault, AgentModelList)
 from .agent import *
 
-# Import chat models
+# Import chat models (Conversation, ConversationMessage, ConversationSummary)
 from .chat import *
-
-# Import shared chat models
-from .shared_chat import *
 
 # Import knowledge base research agent models
 from .kb_research_agent import *
 
-# Import generate models
+# Import generate job models (AgentJob, AgentJobStep)
 from .generate import *
 
 __all__ = []

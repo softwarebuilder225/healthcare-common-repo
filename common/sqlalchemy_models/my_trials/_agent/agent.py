@@ -1,153 +1,172 @@
 """
-SQLAlchemy Models for Clinical Trial Protocol System - Agent-Centric Architecture
+SQLAlchemy Models — Agent-Centric Architecture (Orchestrator + Tool Library)
 """
-from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint, Enum, Table, Float
-from sqlalchemy.dialects    import postgresql
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, Float
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func, text
-import enum
+from sqlalchemy.sql import text
 
-from common.sqlalchemy_models.base_class        import Base
-from common.sqlalchemy_models.my_trials._agent.enum     import AgentType
-
-
-class AgentMaster(Base):
-    """
-    Master list of available agents in the system.
-    Each agent type can handle specific protocol development tasks.
-    """
-    __tablename__ = "agent_master"
-    __table_args__ = (
-        UniqueConstraint('agent_name', name='uq_agent_master'),
-        {'schema': 'my_trials'}
-    )
-
-    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    agent_type                  = Column(Enum(AgentType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False, unique=True)
-    agent_name                  = Column(String(255), nullable=False)
-    agent_description           = Column(Text)
-    
-    # Agent capabilities and configuration
-    default_system_prompt       = Column(Text)
-    default_model_id            = Column(BigInteger, ForeignKey("my_trials.agent_model_list.id", ondelete="SET NULL"), nullable=True)
-    default_temperature         = Column(Float, default=0)
-    default_max_tokens          = Column(Integer, default=100000)
-    
-    # Agent metadata
-    is_active                   = Column(Boolean, default=True)    
-    agent_config                = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
-    
-    # Relationships
-    agent_section_settings      = relationship("SectionAgentSettings", back_populates="agent_master", cascade="all, delete-orphan", passive_deletes=True)
-    default_model               = relationship("AgentModelList", foreign_keys=[default_model_id], passive_deletes=True)
-
-
-class AgentState(Base):
-    """
-    Maintains the current state of agent work across conversations.
-    This allows agents to maintain context and progress tracking.
-    """
-    __tablename__ = "agent_states"
-    __table_args__ = (
-        UniqueConstraint('section_id', 'conversation_id', name='uq_agent_state'),
-        {'schema': 'my_trials'}
-    )
-    
-    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    section_id                  = Column(BigInteger, ForeignKey("my_trials.my_trial_sections.id", ondelete="CASCADE"), nullable=True)
-    conversation_id             = Column(BigInteger, ForeignKey("my_trials.conversations.id", ondelete="CASCADE"), nullable=True)
-    
-    # State tracking
-    gathered_information        = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
-    completeness_score          = Column(Integer)  # 0-100
-    missing_elements            = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
-    conversation_summary        = Column(Text)
-    ready_for_finalization      = Column(Boolean, default=False)
-    
-    # Progress tracking
-
-    # Relationships
-    section                     = relationship("MyTrialSection", back_populates="agent_states", passive_deletes=True)
-    conversation                = relationship("Conversation", back_populates="agent_states", passive_deletes=True)
+from common.sqlalchemy_models.base_class import Base
 
 
 class AgentModelList(Base):
     """
-    Available AI models that agents can use.
+    Available AI models that agents and tools can use.
+    model_id is the stable string reference key used across all init JSON files.
     """
     __tablename__ = "agent_model_list"
     __table_args__ = (
-        UniqueConstraint('model_name', 'model_provider', name='uq_agent_model_name_provider'),
         {'schema': 'my_trials'}
     )
 
-
-    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
+    model_id                    = Column(String(100), primary_key=True)  # e.g. 'claude_sonnet_4_6_aws'
     model_name                  = Column(String(255), nullable=False)
     model_provider              = Column(String(255), nullable=False)
     model_path                  = Column(String(512), nullable=False)
-    
-    # Model capabilities
+
     max_tokens                  = Column(Integer)
     max_output_tokens           = Column(Integer)
     supports_tools              = Column(Boolean, default=True)
     supports_streaming          = Column(Boolean, default=True)
-    
-    # Pricing and performance
+
     cost_per_input_token        = Column(Float)
     cost_per_output_token       = Column(Float)
-    
-    # Model metadata
-    is_active                   = Column(Boolean, default=True)    
+
     config                      = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
-    
+
     # Relationships
     agent_masters_default       = relationship("AgentMaster", back_populates="default_model", foreign_keys="AgentMaster.default_model_id")
-    section_agent_settings      = relationship("SectionAgentSettings", back_populates="model", foreign_keys="SectionAgentSettings.model_id")
+    tool_models                 = relationship("AgentMasterTool", back_populates="model", foreign_keys="AgentMasterTool.model_id")
     conversation_messages       = relationship("ConversationMessage", back_populates="model", foreign_keys="ConversationMessage.model_id")
-    shared_conversation_messages = relationship("SharedConversationMessage", back_populates="model", foreign_keys="SharedConversationMessage.model_id")
 
 
-class SectionAgentSettings(Base):
+class AgentMaster(Base):
     """
-    Agent configuration for a protocol section.
-    
-    Settings are copied from AgentMaster template on section initialization,
-    then can be customized per section. Self-contained for runtime performance
-    (no JOINs needed to execute agent).
-    
-    Each section has exactly ONE agent assigned (enforced by unique constraint).
-    Multi-agent collaboration happens via tool calling, not multiple DB records.
-    """
-    __tablename__ = "section_agent_settings"
-    __table_args__ = (
-        UniqueConstraint('deliverable_id', 'section_id', name='uq_section_agent_settings'),
-        {'schema': 'my_trials'}
-    )
+    Master list of true agents: orchestrators and utility agents.
 
-    id                          = Column(BigInteger, primary_key=True, autoincrement=True)
-    deliverable_id              = Column(BigInteger, ForeignKey("my_trials.my_trial_deliverables.id", ondelete="CASCADE"), nullable=False)
-    section_id                  = Column(BigInteger, ForeignKey("my_trials.my_trial_sections.id", ondelete="CASCADE"), nullable=True)
-    agent_master_id             = Column(BigInteger, ForeignKey("my_trials.agent_master.id", ondelete="CASCADE"), nullable=False)
-    
-    instance_description        = Column(Text)
-    
-    # Agent execution settings (copied from AgentMaster, can be customized)
-    system_prompt               = Column(Text)  # Agent's instructions
-    model_id                    = Column(BigInteger, ForeignKey("my_trials.agent_model_list.id", ondelete="SET NULL"), nullable=True)
-    max_tokens                  = Column(Integer)  # Input context window limit
-    max_output_tokens           = Column(Integer)  # Generation output limit
-    temperature                 = Column(Float)    # Sampling temperature (0.0-2.0)
-    
-    # Instance state
-    instance_config             = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))  # Instance-specific configuration
-    
+    agent_type is a plain String primary key — add new agents with a single INSERT,
+    no schema migration required.
+
+    agent_category values:
+      'orchestrator' — user-facing agents (protocol_orchestrator, csr_orchestrator)
+      'utility'      — internal pipeline agents (conversation_summary, generate_documents, …)
+
+    System prompt is ALWAYS read live here. It is never copied to any other table.
+    """
+    __tablename__ = "agent_master"
+    __table_args__ = {'schema': 'my_trials'}
+
+    agent_id                    = Column(String(100), primary_key=True)  # e.g. 'protocol_orchestrator'
+    agent_name                  = Column(String(255), nullable=False, unique=True)
+    agent_description           = Column(Text)
+    agent_category              = Column(String(50), nullable=False)     # 'orchestrator' | 'utility'
+
+    default_system_prompt       = Column(Text)
+    default_model_id            = Column(String(100), ForeignKey("my_trials.agent_model_list.model_id", ondelete="SET NULL"), nullable=True)
+    default_temperature         = Column(Float, default=0.0)
+    default_max_tokens          = Column(Integer, default=100000)
+
+
     # Relationships
-    agent_master                = relationship("AgentMaster", back_populates="agent_section_settings", passive_deletes=True)
-    deliverable                 = relationship("MyTrialDeliverable", back_populates="section_agent_settings", passive_deletes=True)
-    section                     = relationship("MyTrialSection", back_populates="agent_settings", passive_deletes=True)
-    model                       = relationship("AgentModelList", foreign_keys=[model_id], passive_deletes=True)
-    conversations               = relationship("Conversation", back_populates="agent", cascade="all, delete-orphan", passive_deletes=True)
-    shared_conversations        = relationship("SharedConversation", back_populates="agent", cascade="all, delete-orphan", passive_deletes=True)
+    default_model               = relationship("AgentModelList", back_populates="agent_masters_default", foreign_keys=[default_model_id])
+    available_tools             = relationship("AgentAvailableTools", back_populates="agent", cascade="all, delete-orphan", passive_deletes=True)
+    conversations               = relationship("Conversation", back_populates="agent_master", passive_deletes=True)
+    deliverable_assignments     = relationship("DeliverableAgentAssignment", back_populates="agent_master", passive_deletes=True)
+
+
+class AgentMasterTool(Base):
+    """
+    All tools available to agents: specialists (LLM-backed) and function tools (code-backed).
+
+    tool_name is the stable string primary key — add new tools with a single INSERT.
+
+    tool_category values:
+      'specialist' — LLM-backed tool, has system_prompt
+      'function'   — code-backed tool, system_prompt is null
+
+    tool_scope values:
+      'common'         — available to any agent
+      'protocol'       — protocol-specific
+      'csr'            — CSR-specific
+      'site_selection' — site selection-specific
+
+    System prompt is ALWAYS read live here. It is never copied elsewhere.
+    """
+    __tablename__ = "agent_master_tool"
+    __table_args__ = {'schema': 'my_trials'}
+
+    tool_id                     = Column(String(100), primary_key=True)  # e.g. 'objectives_specialist', 'kb_search'
+    display_name                = Column(String(255), nullable=False)
+    description                 = Column(Text)
+    tool_category               = Column(String(50), nullable=False)     # 'specialist' | 'function'
+    tool_scope                  = Column(String(50), nullable=False)     # 'common' | 'protocol' | 'csr' | 'site_selection'
+
+    system_prompt               = Column(Text)                           # populated for specialists, null for function tools
+    model_id                    = Column(String(100), ForeignKey("my_trials.agent_model_list.model_id", ondelete="SET NULL"), nullable=True)
+    temperature                 = Column(Float, default=0.0)
+
+    tool_config                 = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
+    sequence_order              = Column(Integer, default=0)
+
+    # Relationships
+    model                       = relationship("AgentModelList", back_populates="tool_models", foreign_keys=[model_id])
+    agent_associations          = relationship("AgentAvailableTools", back_populates="tool", cascade="all, delete-orphan", passive_deletes=True)
+
+
+class AgentAvailableTools(Base):
+    """
+    Explicit association: which tools an agent has access to.
+    Every row is a deliberate decision — no automatic scope-based injection.
+    Composite PK (agent_id, tool_id) — no surrogate id column.
+    """
+    __tablename__ = "agent_available_tools"
+    __table_args__ = {'schema': 'my_trials'}
+
+    agent_id                    = Column(String(100), ForeignKey("my_trials.agent_master.agent_id", ondelete="CASCADE"), primary_key=True)
+    tool_id                     = Column(String(100), ForeignKey("my_trials.agent_master_tool.tool_id", ondelete="CASCADE"), primary_key=True)
+    sequence_order              = Column(Integer, default=0)
+
+    # Relationships
+    agent                       = relationship("AgentMaster", back_populates="available_tools")
+    tool                        = relationship("AgentMasterTool", back_populates="agent_associations")
+
+
+class DeliverableAgentDefault(Base):
+    """
+    Default orchestrator per deliverable_type.
+    Seeded from deliverable_agent_defaults_init.json.
+    Used by the deliverable creation handler to auto-assign the correct orchestrator.
+
+    PK = deliverable_type String — no surrogate id.
+    """
+    __tablename__ = "deliverable_agent_default"
+    __table_args__ = {'schema': 'my_trials'}
+
+    deliverable_type            = Column(String(100), primary_key=True)  # e.g. 'protocol', 'csr'
+    agent_id                    = Column(String(100), ForeignKey("my_trials.agent_master.agent_id", ondelete="RESTRICT"), nullable=False)
+
+    # Relationships
+    agent_master                = relationship("AgentMaster")
+
+
+class DeliverableAgentAssignment(Base):
+    """
+    One orchestrator assigned per deliverable instance.
+    PK = deliverable_id — one assignment per deliverable, enforced by PK.
+
+    model_override_id and temperature_override are nullable — null means use AgentMaster defaults.
+    System prompt is NEVER stored here; always read live from AgentMaster.
+    """
+    __tablename__ = "deliverable_agent_assignment"
+    __table_args__ = {'schema': 'my_trials'}
+
+    deliverable_id              = Column(BigInteger, ForeignKey("my_trials.my_trial_deliverables.id", ondelete="CASCADE"), primary_key=True)
+    agent_id                    = Column(String(100), ForeignKey("my_trials.agent_master.agent_id", ondelete="RESTRICT"), nullable=False)
+    model_override_id           = Column(String(100), ForeignKey("my_trials.agent_model_list.model_id", ondelete="SET NULL"), nullable=True)
+    temperature_override        = Column(Float, nullable=True)
+
+    # Relationships
+    deliverable                 = relationship("MyTrialDeliverable", back_populates="agent_assignment", passive_deletes=True)
+    agent_master                = relationship("AgentMaster", back_populates="deliverable_assignments")
+    model_override              = relationship("AgentModelList", foreign_keys=[model_override_id])
 
