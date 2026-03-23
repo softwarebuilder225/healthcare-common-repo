@@ -14,7 +14,7 @@ from common.sqlalchemy_models.my_trials._main.enum import ModuleType
 async def fetch_trial_module_map(
     db: AsyncSession,
     trial_ids: List[int],
-    module_type: ModuleType,
+    module_uq_id: ModuleType,
 ) -> Dict[int, Dict[str, Any]]:
     """
     Batch-fetch module metadata for a list of trial IDs, scoped to one module type.
@@ -38,7 +38,7 @@ async def fetch_trial_module_map(
             MyTrialModule.status.label("module_status"),
         ).where(
             MyTrialModule.trial_id.in_(trial_ids),
-            MyTrialModule.module_type == module_type,
+            MyTrialModule.module_uq_id == module_uq_id,
             MyTrialModule.is_active == True,
         )
     )

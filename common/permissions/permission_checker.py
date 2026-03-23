@@ -4,7 +4,7 @@ Permission Checker Service
 Consistent user-first caching design:
   • Hierarchical permissions: access:user:{user_id}:{org_id}:trial:{trial_id}
   • Stage permissions: access:user:{user_id}:{org_id}:trial:{trial_id}:stages:{section_id}
-  • User trial list (per module): access:user:{user_id}:{org_id}:trials:{module_type}
+  • User trial list (per module): access:user:{user_id}:{org_id}:trials:{module_uq_id}
   • Granular invalidation at any level
   • 5 queries per trial on cold load, 0 on cache hit
 
@@ -335,16 +335,16 @@ class PermissionChecker:
     # ──────────────────────────────────────────────────────────────────────────
 
     async def get_accessible_trial_ids(
-        self, user_id: int, org_id: int, module_type: ModuleType
+        self, user_id: int, org_id: int, module_uq_id: ModuleType
     ) -> List[int]:
         """
         Get list of all trial IDs user has VIEW+ access to for a specific module type.
 
-        Discovers trials from all grant tables + owner status, scoped to module_type,
+        Discovers trials from all grant tables + owner status, scoped to module_uq_id,
         then excludes any trial where the user has an active trial-level DENY
         (user direct or via team membership). DENY cascades: even owners are excluded.
         """
-        cache_key = f"access:user:{user_id}:{org_id}:trials:{module_type.value}"
+        cache_key = f"access:user:{user_id}:{org_id}:trials:{module_uq_id.value}"
         await self._ensure_redis()
         if self.redis:
             try:
@@ -354,7 +354,7 @@ class PermissionChecker:
             except Exception:
                 pass
 
-        # Single UNION ALL: every arm selects trial_id and already enforces module_type,
+        # Single UNION ALL: every arm selects trial_id and already enforces module_uq_id,
         # so broad-access (owner/trial-level) and granular (module/deliverable/section)
         # grants are resolved in one DB round-trip.
         result = await self.db.execute(
@@ -367,7 +367,7 @@ class PermissionChecker:
                     MyTrialUser.org_id == org_id,
                     MyTrialUser.is_owner == True,
                     MyTrialUser.is_active == True,
-                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.module_uq_id == module_uq_id,
                     MyTrialModule.is_active == True,
                 ),
                 # User trial-level grant → inner-join to module
@@ -378,7 +378,7 @@ class PermissionChecker:
                     MyTrialUserTrialAccess.org_id == org_id,
                     MyTrialUserTrialAccess.is_active == True,
                     MyTrialUserTrialAccess.access_level >= AccessLevel.VIEW,
-                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.module_uq_id == module_uq_id,
                     MyTrialModule.is_active == True,
                 ),
                 # Team trial-level grant → inner-join to module
@@ -393,7 +393,7 @@ class PermissionChecker:
                     MyTrialTeam.is_active == True,
                     MyTrialTeamTrialAccess.is_active == True,
                     MyTrialTeamTrialAccess.access_level >= AccessLevel.VIEW,
-                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.module_uq_id == module_uq_id,
                     MyTrialModule.is_active == True,
                 ),
                 # User module-level grant
@@ -404,7 +404,7 @@ class PermissionChecker:
                     MyTrialUserModuleAccess.org_id == org_id,
                     MyTrialUserModuleAccess.is_active == True,
                     MyTrialUserModuleAccess.access_level >= AccessLevel.VIEW,
-                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.module_uq_id == module_uq_id,
                     MyTrialModule.is_active == True,
                 ),
                 # Team module-level grant
@@ -419,7 +419,7 @@ class PermissionChecker:
                     MyTrialTeam.is_active == True,
                     MyTrialTeamModuleAccess.is_active == True,
                     MyTrialTeamModuleAccess.access_level >= AccessLevel.VIEW,
-                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.module_uq_id == module_uq_id,
                     MyTrialModule.is_active == True,
                 ),
                 # User deliverable-level grant
@@ -431,7 +431,7 @@ class PermissionChecker:
                     MyTrialUserDeliverableAccess.org_id == org_id,
                     MyTrialUserDeliverableAccess.is_active == True,
                     MyTrialUserDeliverableAccess.access_level >= AccessLevel.VIEW,
-                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.module_uq_id == module_uq_id,
                     MyTrialModule.is_active == True,
                 ),
                 # Team deliverable-level grant
@@ -447,7 +447,7 @@ class PermissionChecker:
                     MyTrialTeam.is_active == True,
                     MyTrialTeamDeliverableAccess.is_active == True,
                     MyTrialTeamDeliverableAccess.access_level >= AccessLevel.VIEW,
-                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.module_uq_id == module_uq_id,
                     MyTrialModule.is_active == True,
                 ),
                 # User section-level grant
@@ -460,7 +460,7 @@ class PermissionChecker:
                     MyTrialUserSectionAccess.org_id == org_id,
                     MyTrialUserSectionAccess.is_active == True,
                     MyTrialUserSectionAccess.access_level >= AccessLevel.VIEW,
-                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.module_uq_id == module_uq_id,
                     MyTrialModule.is_active == True,
                 ),
                 # Team section-level grant
@@ -477,7 +477,7 @@ class PermissionChecker:
                     MyTrialTeam.is_active == True,
                     MyTrialTeamSectionAccess.is_active == True,
                     MyTrialTeamSectionAccess.access_level >= AccessLevel.VIEW,
-                    MyTrialModule.module_type == module_type,
+                    MyTrialModule.module_uq_id == module_uq_id,
                     MyTrialModule.is_active == True,
                 ),
             )
@@ -875,13 +875,13 @@ class PermissionChecker:
                 select(
                     MyTrialModule.id,
                     MyTrialModule.trial_id,
-                    MyTrialModule.module_type,
+                    MyTrialModule.module_uq_id,
                 ).where(MyTrialModule.id.in_(module_ids))
             )).all()
             module_meta = {
                 m_id: {
                     "trial_id": t_id,
-                    "module_type": mt.value if hasattr(mt, "value") else str(mt),
+                    "module_uq_id": mt.value if hasattr(mt, "value") else str(mt),
                 }
                 for m_id, t_id, mt in rows
             }
@@ -894,7 +894,7 @@ class PermissionChecker:
                     MyTrialDeliverable.id,
                     MyTrialDeliverable.trial_id,
                     MyTrialDeliverable.module_id,
-                    MyTrialModule.module_type,
+                    MyTrialModule.module_uq_id,
                 )
                 .join(MyTrialModule, MyTrialModule.id == MyTrialDeliverable.module_id)
                 .where(MyTrialDeliverable.id.in_(deliv_ids))
@@ -903,7 +903,7 @@ class PermissionChecker:
                 d_id: {
                     "trial_id": t_id,
                     "module_id": m_id,
-                    "module_type": mt.value if hasattr(mt, "value") else str(mt),
+                    "module_uq_id": mt.value if hasattr(mt, "value") else str(mt),
                 }
                 for d_id, t_id, m_id, mt in rows
             }
@@ -917,7 +917,7 @@ class PermissionChecker:
                     MyTrialSection.trial_id,
                     MyTrialSection.deliverable_id,
                     MyTrialDeliverable.module_id,
-                    MyTrialModule.module_type,
+                    MyTrialModule.module_uq_id,
                 )
                 .join(MyTrialDeliverable, MyTrialDeliverable.id == MyTrialSection.deliverable_id)
                 .join(MyTrialModule, MyTrialModule.id == MyTrialDeliverable.module_id)
@@ -928,7 +928,7 @@ class PermissionChecker:
                     "trial_id": t_id,
                     "deliverable_id": d_id,
                     "module_id": m_id,
-                    "module_type": mt.value if hasattr(mt, "value") else str(mt),
+                    "module_uq_id": mt.value if hasattr(mt, "value") else str(mt),
                 }
                 for s_id, t_id, d_id, m_id, mt in rows
             }
