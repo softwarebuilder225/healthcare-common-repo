@@ -4,7 +4,8 @@
 # Import enums first
 from .enum import *
 
-# Import agent models (AgentMaster, AgentMasterTool, AgentAvailableTools, AgentModelList)\nfrom .agent import *
+# Import agent models (AgentMaster, AgentMasterTool, AgentAvailableTools, AgentModelList)
+from .agent import *
 
 # Import chat models (Conversation, ConversationMessage, ConversationSummary)
 from .chat import *
