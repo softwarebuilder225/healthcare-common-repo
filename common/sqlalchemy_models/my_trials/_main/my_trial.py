@@ -153,7 +153,6 @@ class MyTrialDeliverable(Base):
     deliverable_access      = relationship("MyTrialUserDeliverableAccess", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     deliverable_context     = relationship("MyTrialDeliverableContext", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     conversations           = relationship("Conversation", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
-    agent_assignment        = relationship("DeliverableAgentAssignment", back_populates="deliverable", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
     kb_associations         = relationship("KnowledgeBaseAssociations", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     data_hub_associations   = relationship("MyTrialDataHubAssociations", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
 
