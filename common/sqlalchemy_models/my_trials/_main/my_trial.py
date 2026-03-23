@@ -157,8 +157,7 @@ class MyTrialDeliverable(Base):
     deliverable_access      = relationship("MyTrialUserDeliverableAccess", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     deliverable_context     = relationship("MyTrialDeliverableContext", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     conversations           = relationship("Conversation", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
-    shared_conversations    = relationship("SharedConversation", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
-    section_agent_settings  = relationship("SectionAgentSettings", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
+    agent_assignment        = relationship("DeliverableAgentAssignment", back_populates="deliverable", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
     kb_associations         = relationship("KnowledgeBaseAssociations", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     data_hub_associations   = relationship("MyTrialDataHubAssociations", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
 
@@ -229,14 +228,10 @@ class MyTrialSection(Base):
     section_context         = relationship("MyTrialSectionContext", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     kb_associations         = relationship("KnowledgeBaseAssociations", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     
-    # Legacy section relationships (migrated from old SectionList)
-    agent_settings              = relationship("SectionAgentSettings", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     stage_contents              = relationship("StageContent", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
-    agent_states                = relationship("AgentState", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     stage_content_associations  = relationship("StageContentAssociation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     direct_content_blocks       = relationship("DirectContentBlock", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
     conversations               = relationship("Conversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
-    shared_conversations        = relationship("SharedConversation", back_populates="section", cascade="all, delete-orphan", passive_deletes=True)
 
 
 
