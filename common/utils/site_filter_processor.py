@@ -606,7 +606,7 @@ class SiteFilterProcessor:
             query = query.add_columns(
                 OrganizationSiteAssociation.tags.label('org_tags'),
                 OrganizationSiteAssociation.notes.label('org_notes'),
-                OrganizationSiteAssociation.is_public.label('org_is_public')
+                OrganizationSiteAssociation.is_public.label('org_site_association_public')
             )
         
         # Apply bounding box filter if provided
