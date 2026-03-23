@@ -468,7 +468,13 @@ class SiteFilterProcessor:
                 
                 # Use PostgreSQL array overlap operator for efficient matching
                 query = query.filter(KitsaSite.site_tags.overlap(site_tags_lower))
-            
+
+        # Apply affiliated_groups filter
+        if affiliated_groups := processed_filters.get("affiliated_groups"):
+            if isinstance(affiliated_groups, list) and affiliated_groups:
+                affiliated_groups_lower = [g.lower() for g in affiliated_groups]
+                query = query.filter(KitsaSite.affiliated_groups.overlap(affiliated_groups_lower))
+
         return query
 
     async def apply_saved_site_filters(self, query, processed_filters: Optional[Dict[str, Any]] = None):
