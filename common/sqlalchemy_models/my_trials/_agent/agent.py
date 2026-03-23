@@ -71,7 +71,6 @@ class AgentMaster(Base):
     default_model               = relationship("AgentModelList", back_populates="agent_masters_default", foreign_keys=[default_model_id])
     available_tools             = relationship("AgentAvailableTools", back_populates="agent", cascade="all, delete-orphan", passive_deletes=True)
     conversations               = relationship("Conversation", back_populates="agent_master", passive_deletes=True)
-    deliverable_assignments     = relationship("DeliverableAgentAssignment", back_populates="agent_master", passive_deletes=True)
 
 
 class AgentMasterTool(Base):
@@ -131,42 +130,5 @@ class AgentAvailableTools(Base):
     tool                        = relationship("AgentMasterTool", back_populates="agent_associations")
 
 
-class DeliverableAgentDefault(Base):
-    """
-    Default orchestrator per deliverable_type.
-    Seeded from deliverable_agent_defaults_init.json.
-    Used by the deliverable creation handler to auto-assign the correct orchestrator.
 
-    PK = deliverable_type String — no surrogate id.
-    """
-    __tablename__ = "deliverable_agent_default"
-    __table_args__ = {'schema': 'my_trials'}
-
-    deliverable_type            = Column(String(100), primary_key=True)  # e.g. 'protocol', 'csr'
-    agent_id                    = Column(String(100), ForeignKey("my_trials.agent_master.agent_id", ondelete="RESTRICT"), nullable=False)
-
-    # Relationships
-    agent_master                = relationship("AgentMaster")
-
-
-class DeliverableAgentAssignment(Base):
-    """
-    One orchestrator assigned per deliverable instance.
-    PK = deliverable_id — one assignment per deliverable, enforced by PK.
-
-    model_override_id and temperature_override are nullable — null means use AgentMaster defaults.
-    System prompt is NEVER stored here; always read live from AgentMaster.
-    """
-    __tablename__ = "deliverable_agent_assignment"
-    __table_args__ = {'schema': 'my_trials'}
-
-    deliverable_id              = Column(BigInteger, ForeignKey("my_trials.my_trial_deliverables.id", ondelete="CASCADE"), primary_key=True)
-    agent_id                    = Column(String(100), ForeignKey("my_trials.agent_master.agent_id", ondelete="RESTRICT"), nullable=False)
-    model_override_id           = Column(String(100), ForeignKey("my_trials.agent_model_list.model_id", ondelete="SET NULL"), nullable=True)
-    temperature_override        = Column(Float, nullable=True)
-
-    # Relationships
-    deliverable                 = relationship("MyTrialDeliverable", back_populates="agent_assignment", passive_deletes=True)
-    agent_master                = relationship("AgentMaster", back_populates="deliverable_assignments")
-    model_override              = relationship("AgentModelList", foreign_keys=[model_override_id])
 
