@@ -196,7 +196,7 @@ def trace_request(
                      message_length=len(message))
         
         trace_request(logger, "Agent Call",
-                     agent_type="objectives_endpoints",
+                     agent_type="full_protocol_objectives_endpoints",
                      model="gpt-4o",
                      tokens=1500)
         
