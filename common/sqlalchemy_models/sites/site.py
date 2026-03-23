@@ -43,6 +43,7 @@ class KitsaSite(Base):
     qr_code_url                     = Column(String(512))
 
     site_tags                       = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
+    affiliated_groups               = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
 
     # CORRECTED RELATIONSHIPS with proper cascade configuration
     contact                 = relationship("KitsaSiteContact", back_populates="site", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
