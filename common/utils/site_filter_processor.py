@@ -419,6 +419,10 @@ class SiteFilterProcessor:
             # Notes filter - search in organization notes directly
             if org_notes := processed_filters.get("org_notes"):
                 query = query.filter(OrganizationSiteAssociation.notes.ilike(f"%{self._escape_like(org_notes)}%", escape='\\'))
+
+            # is_public_only filter - restrict to publicly visible associations
+            if processed_filters.get("is_public_only"):
+                query = query.filter(OrganizationSiteAssociation.is_public == True)
         
         # Apply trial-centric filters EARLY - typically very selective for 750K sites
 
@@ -601,7 +605,8 @@ class SiteFilterProcessor:
         if include_org_association and processed_filters and processed_filters.get("org_id"):
             query = query.add_columns(
                 OrganizationSiteAssociation.tags.label('org_tags'),
-                OrganizationSiteAssociation.notes.label('org_notes')
+                OrganizationSiteAssociation.notes.label('org_notes'),
+                OrganizationSiteAssociation.is_public.label('org_is_public')
             )
         
         # Apply bounding box filter if provided
