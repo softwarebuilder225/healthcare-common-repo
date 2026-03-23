@@ -190,8 +190,9 @@ class OrganizationSiteAssociation(Base):
 
     tags        = Column(ARRAY(String), nullable=False, server_default=text("'{}'::character varying[]"))
     notes       = Column(Text, nullable=True)
+    is_public   = Column(Boolean, nullable=False, server_default=text('true'))
 
-    
+
     # Relationships
     organization = relationship("Organization", back_populates="site_associations")
     site = relationship("KitsaSite", back_populates="organization_associations")
