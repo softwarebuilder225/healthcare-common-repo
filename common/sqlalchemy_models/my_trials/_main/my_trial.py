@@ -202,6 +202,7 @@ class MyTrialSection(Base):
     deliverable_id          = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=False)
 
     section_uq_id           = Column(String(100), nullable=True)  # From ref_sections.section_uq_id — drives backend identity
+    agent_id                = Column(String(100), nullable=True)   # Denormalized from ref_sections.agent_id — avoids join on dispatch
     section_type            = Column(Enum(SectionType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)  # UX category only
     section_name            = Column(String(255), nullable=False)
     section_description     = Column(Text)

@@ -46,6 +46,7 @@ class RefSections(Base):
     module_uq_id                = Column(Enum(ModuleType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), ForeignKey('my_trials.ref_modules.module_uq_id', ondelete='CASCADE'), nullable=False)
     deliverable_uq_id           = Column(String(100), nullable=True)  # "__all__" for virtual sections, specific deliverable_uq_id for static sections
     applicable_deliverables     = Column(ARRAY(String), nullable=True)  # NULL = all deliverables; list = only those deliverables
+    agent_id                    = Column(String(100), nullable=True)   # agent responsible for this section
     section_type                = Column(Enum(SectionType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
     sequence_order              = Column(Integer, nullable=True)
     section_number              = Column(String(50))
