@@ -81,15 +81,14 @@ class MyTrialModule(Base):
     """
     __tablename__ = "my_trial_modules"
     __table_args__ = (
-        UniqueConstraint('trial_id', 'module_type', name='uq_my_trial_modules_trial_type'),
+        UniqueConstraint('trial_id', 'module_uq_id', name='uq_my_trial_modules_trial_type'),
         {'schema': 'my_trials'}
     )
 
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
-    
-    module_type             = Column(Enum(ModuleType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), 
-                                    nullable=False)
+
+    module_uq_id            = Column(Enum(ModuleType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), ForeignKey('my_trials.ref_modules.module_uq_id', ondelete='RESTRICT'), nullable=False)
     module_name             = Column(String(255), nullable=False)
     module_description      = Column(Text)
     sequence_order           = Column(Integer, nullable=True)
@@ -124,17 +123,15 @@ class MyTrialDeliverable(Base):
     """
     __tablename__ = "my_trial_deliverables"
     __table_args__ = (
-        UniqueConstraint('module_id', 'deliverable_type', name='uq_my_trial_deliverables_module_deliverable_type'),
+        UniqueConstraint('module_id', 'deliverable_uq_id', name='uq_my_trial_deliverables_module_deliverable_type'),
         {'schema': 'my_trials'}
     )
 
     id                      = Column(BigInteger, primary_key=True, autoincrement=True)
     trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
     module_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete="CASCADE"), nullable=False)
-    # TODO: Refactor - workflow_definitions table deleted, use RefStages instead
-    # workflow_definition_id  = Column(BigInteger, ForeignKey('my_trials.workflow_definitions.id'), nullable=True)
-    
-    deliverable_type        = Column(Enum(DeliverableType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
+
+    deliverable_uq_id       = Column(Enum(DeliverableType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), ForeignKey('my_trials.ref_deliverables.deliverable_uq_id', ondelete='RESTRICT'), nullable=False)
     deliverable_name        = Column(String(255), nullable=False)
     deliverable_description = Column(Text)    
     
@@ -151,8 +148,7 @@ class MyTrialDeliverable(Base):
     
     # Relationships
     module                  = relationship("MyTrialModule", back_populates="deliverables", passive_deletes=True)
-    # TODO: Refactor - WorkflowDefinition class deleted, use RefStages instead
-    # workflow_definition     = relationship("WorkflowDefinition", passive_deletes=True)
+
     sections                = relationship("MyTrialSection", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     deliverable_access      = relationship("MyTrialUserDeliverableAccess", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
     deliverable_context     = relationship("MyTrialDeliverableContext", back_populates="deliverable", cascade="all, delete-orphan", passive_deletes=True)
@@ -196,7 +192,7 @@ class MyTrialSection(Base):
     """
     __tablename__ = "my_trial_sections"
     __table_args__ = (
-        UniqueConstraint('deliverable_id', 'section_type', name='uq_my_trial_sections_deliverable_section_type'),
+        UniqueConstraint('deliverable_id', 'section_uq_id', name='uq_my_trial_sections_deliverable_section'),
         {'schema': 'my_trials'}
     )
 
@@ -204,8 +200,9 @@ class MyTrialSection(Base):
     trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete="CASCADE"), nullable=False)
     module_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete="CASCADE"), nullable=False)
     deliverable_id          = Column(BigInteger, ForeignKey('my_trials.my_trial_deliverables.id', ondelete="CASCADE"), nullable=False)
-    
-    section_type            = Column(Enum(SectionType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)
+
+    section_uq_id           = Column(String(100), nullable=True)  # From ref_sections.section_uq_id — drives backend identity
+    section_type            = Column(Enum(SectionType, values_callable=lambda x: [e.value for e in x], schema='my_trials'), nullable=False)  # UX category only
     section_name            = Column(String(255), nullable=False)
     section_description     = Column(Text)
 

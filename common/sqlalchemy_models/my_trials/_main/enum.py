@@ -64,41 +64,14 @@ class AccessLevel(enum.Enum):
 
 class SectionType(enum.Enum):
     """
-    Types of sections in a protocol and CSR.
-    Includes both content sections (that go into the final protocol/CSR document)
-    and virtual sections (for agent interactions like KB, general chat).
+    UX-level category for a section.
+    Determines display grouping and UI behaviour only.
+    Backend routing is driven by section_uq_id, not section_type.
     """
-    # Protocol content sections (appear in protocol document)
-    GENERAL_INFORMATION = "general_information"
-    OBJECTIVES_ENDPOINTS = "objectives_endpoints"
-    STUDY_DESIGN = "study_design"
-    ELIGIBILITY_CRITERIA = "eligibility_criteria"
-    STUDY_INTERVENTION = "study_intervention"
-    SCHEDULE_ACTIVITIES = "schedule_activities"
-    STATISTICAL_CONSIDERATIONS = "statistical_considerations"
-    
-    # CSR content sections (appear in Clinical Study Report document)
-    CSR_GENERAL_INFORMATION = "csr_general_information"
-    CSR_SYNOPSIS = "csr_synopsis"
-    CSR_INTRODUCTION = "csr_introduction"
-    CSR_STUDY_OBJECTIVES = "csr_study_objectives"
-    CSR_INVESTIGATIONAL_PLAN = "csr_investigational_plan"
-    CSR_STUDY_PATIENTS = "csr_study_patients"
-    CSR_EFFICACY_EVALUATION = "csr_efficacy_evaluation"
-    CSR_SAFETY_EVALUATION = "csr_safety_evaluation"
-    CSR_DISCUSSION_CONCLUSIONS = "csr_discussion_conclusions"
-    
-    # Virtual sections (for agent interactions, not in protocol/CSR document)
-    KB_RESEARCH_AGENT = "kb_research_agent"     # Research/KB agent workspace
-    GENERAL_CHAT = "general"                    # General protocol Q&A workspace
-    BENCHMARKING = "benchmarking"               # Protocol comparison workspace
-    DELTA = "delta"                             # Protocol delta/comparison workspace
-    REGULATORY = "regulatory"                   # Regulatory guidance workspace
-    MEDICAL_WRITING = "medical_writing"         # Medical writing style workspace
-    # Generate pipeline agents (virtual sections for UI access control)
-    GENERATE_DOCUMENTS = "generate_documents"                   # Generic document section writer
-    GENERATE_EXISTING_DOCUMENTS = "generate_existing_documents" # Existing document replacement planner
-    GENERATE_DOCUMENTS_PLANNER = "generate_documents_planner"   # Document generation planner
+    CONTENT  = "content"   # Sections that appear in the deliverable document
+    RESEARCH = "research"  # Knowledge base / research workspace
+    GENERATE = "generate"  # Document generation pipeline
+    VIRTUAL  = "virtual"   # Other utility workspaces
 
 
 class SectionStatus(enum.Enum):
