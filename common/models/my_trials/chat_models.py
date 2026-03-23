@@ -85,7 +85,7 @@ class ConversationSummaryResponse(BaseModel):
 class ConversationHistoryResponse(BaseModel):
     """Response model for conversation history with pagination info"""
     conversation_id: int
-    agent_id: int
+    agent_id: str
     section_id: int
     status: str
     title: str
