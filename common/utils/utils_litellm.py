@@ -18,7 +18,7 @@ class LiteLLMClient:
     Allows flexible model selection and configuration.
     """
 
-    def __init__(self, model_name: str, variable_name: str = None, api_key: str = None, **kwargs):
+    def __init__(self, model_name: str = None, variable_name: str = None, api_key: str = None, **kwargs):
         """
         Initialize the LiteLLM client with a model and optional configuration.
         
