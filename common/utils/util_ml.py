@@ -78,3 +78,48 @@ def get_bedrock_model_config(model_path: str) -> Tuple[bool, Optional[Any]]:
     except Exception as e:
         logger.error(f"Error configuring Bedrock model: {e}", exc_info=True)
         return False, None
+
+
+def build_model_settings(
+    model_path: str,
+    max_output_tokens: Optional[int],
+    temperature: float,
+    thinking_budget_tokens: Optional[int] = None,
+) -> dict:
+    """
+    Build the ``model_settings`` dict for a pydantic-ai agent run.
+
+    Rules applied here (Bedrock + Anthropic Claude):
+    - ``temperature`` is forced to ``1`` when extended thinking is enabled
+      (Bedrock validation requirement).
+    - ``bedrock_additional_model_requests_fields`` is added for Bedrock models
+      when ``thinking_budget_tokens`` is set.
+
+    For non-Bedrock models, ``thinking_budget_tokens`` is silently ignored
+    (Anthropic direct API uses a different mechanism).
+
+    Args:
+        model_path:            Agent model path (e.g. ``"bedrock:us.anthropic.claude-sonnet-4-6"``).
+        max_output_tokens:     Token budget for the model response.
+        temperature:           Sampling temperature from agent config.
+        thinking_budget_tokens: Optional extended-thinking token budget.
+
+    Returns:
+        Dict ready to pass as ``model_settings=`` to ``agent.run()`` /
+        ``AGUIAdapter.dispatch_request()``.
+    """
+    settings: dict = {
+        "max_tokens": max_output_tokens,
+        "temperature": temperature,
+    }
+
+    is_bedrock, _ = get_bedrock_model_config(model_path)
+    if thinking_budget_tokens:
+        # Bedrock requires temperature=1 when extended thinking is enabled
+        settings["temperature"] = 1
+        if is_bedrock:
+            settings["bedrock_additional_model_requests_fields"] = {
+                "thinking": {"type": "enabled", "budget_tokens": thinking_budget_tokens}
+            }
+
+    return settings
