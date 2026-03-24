@@ -1,4 +1,5 @@
 import tiktoken
+from functools import lru_cache
 from typing import Any, Optional, Tuple
 import boto3
 from botocore.config import Config
@@ -27,6 +28,7 @@ def estimate_appr_token_count(text: str) -> int:
     return len(tokenizer.encode(text))
 
 
+@lru_cache(maxsize=None)
 def get_bedrock_model_config(model_path: str) -> Tuple[bool, Optional[Any]]:
     """
     Check if the model is a Bedrock model and return configuration if it is.
