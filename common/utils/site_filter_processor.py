@@ -399,6 +399,12 @@ class SiteFilterProcessor:
             else:
                 query = query.filter(KitsaSite.kitsa_id == kitsa_id)
 
+        if profile_id := processed_filters.get("profile_id"):
+            if isinstance(profile_id, list):
+                query = query.filter(KitsaSite.profile_id.in_(profile_id))
+            else:
+                query = query.filter(KitsaSite.profile_id == profile_id)
+
         # Apply org_id filter NEXT - often very selective
         # OPTIMIZED: Use single JOIN instead of multiple IN subqueries
         if org_id := processed_filters.get("org_id"):
