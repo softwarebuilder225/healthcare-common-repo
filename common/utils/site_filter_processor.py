@@ -576,7 +576,7 @@ class SiteFilterProcessor:
         else:
             return query.order_by(sort_field)
     
-    async def query_sites(self, 
+    async def query_sites(self,
                          processed_filters: Optional[Dict[str, Any]] = None,
                          bounds: Optional[Tuple[float, float, float, float]] = None,
                          user_id: Optional[int] = None,
@@ -586,7 +586,8 @@ class SiteFilterProcessor:
                          sort_dir: Optional[str] = "asc",
                          for_saved_sites: bool = False,
                          for_map: bool = False,
-                         include_org_association: bool = False) -> List:
+                         include_org_association: bool = False,
+                         include_total_count: bool = False) -> List:
         """
         Main entry point for querying sites with filtering, pagination and sorting
         
@@ -635,14 +636,20 @@ class SiteFilterProcessor:
         
         # Apply sorting
         query = await self.apply_sorting(query, sort_by, sort_dir, for_saved_sites=for_saved_sites, for_map=for_map)
-        
+
+        # Embed total row count via window function when requested.
+        # Computed after all filters/sorts but before LIMIT — eliminates the separate
+        # count_filtered_sites() round-trip. Read from result[0]._total_count in the caller.
+        if include_total_count:
+            query = query.add_columns(func.count().over().label('_total_count'))
+
         # Apply pagination if requested
         if page is not None and limit:
             query = await self.apply_pagination(query, page, limit)
         elif limit:
             # Just apply limit without pagination
             query = query.limit(limit)
-            
+
         # Execute the query
         result = await self.db.execute(query)
         return result.all()
