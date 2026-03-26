@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, Integer, Float, BigInteger, ForeignKey, Text, Enum
+from sqlalchemy import Column, String, Integer, BigInteger, ForeignKey, Text, Enum
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.sql import text
@@ -46,23 +46,20 @@ class ConversationMessage(Base):
     conversation_id             = Column(BigInteger, ForeignKey("my_trials.conversations.id", ondelete="CASCADE"), nullable=False)
     role                        = Column(String(20), nullable=False)  # 'user' or 'agent'
     content                     = Column(Text, nullable=False)
-    
+
     token_count                 = Column(Integer)
     model_id                    = Column(String(100), ForeignKey("my_trials.agent_model_list.model_id", ondelete="SET NULL"), nullable=False)
-    parent_message_id           = Column(BigInteger, ForeignKey("my_trials.conversation_messages.id", ondelete="SET NULL"), nullable=True)
-    is_current                  = Column(Boolean, default=True)
 
-    is_edited                   = Column(Boolean, default=False)
-    edit_history                = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
+    message_type                = Column(String(50), nullable=False, server_default=text("'agent_final'"))
+    sequence_order              = Column(Integer, nullable=False, server_default=text("0"))
+    turn_group_id               = Column(String(36), nullable=True)
+    tool_name                   = Column(String(100), nullable=True)
 
     additional_metadata         = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
-    thinking_steps              = Column(postgresql.JSONB, server_default=text("'[]'::jsonb"))
 
     # Relationships
     conversation = relationship("Conversation", back_populates="messages", passive_deletes=True)
-    model           = relationship("AgentModelList", back_populates="conversation_messages", passive_deletes=True)
-    parent_message  = relationship("ConversationMessage", remote_side=[id], passive_deletes=True)
-    child_messages  = relationship("ConversationMessage", back_populates="parent_message", foreign_keys=[parent_message_id], cascade="all, delete-orphan", passive_deletes=True)
+    model        = relationship("AgentModelList", back_populates="conversation_messages", passive_deletes=True)
 
 
 class ConversationSummary(Base):

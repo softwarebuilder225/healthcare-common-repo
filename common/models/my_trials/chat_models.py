@@ -5,6 +5,20 @@ from enum import Enum
 
 
 # ------------------------------------------------
+# Message Type Constants
+# ------------------------------------------------
+
+class MessageType:
+    """Plain string constants for ConversationMessage.message_type."""
+    USER_INPUT     = 'user_input'
+    AGENT_FINAL    = 'agent_final'
+    AGENT_THINKING = 'agent_thinking'
+    AGENT_TEXT     = 'agent_text'
+    TOOL_CALL      = 'tool_call'
+    TOOL_RESULT    = 'tool_result'
+
+
+# ------------------------------------------------
 # Form Models
 # ------------------------------------------------
 

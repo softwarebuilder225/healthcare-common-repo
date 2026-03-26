@@ -87,6 +87,7 @@ def build_model_settings(
     max_output_tokens: Optional[int],
     temperature: float,
     thinking_budget_tokens: Optional[int] = None,
+    has_structured_output: bool = False,
 ) -> dict:
     """
     Build the ``model_settings`` dict for a pydantic-ai agent run.
@@ -96,6 +97,9 @@ def build_model_settings(
       (Bedrock validation requirement).
     - ``bedrock_additional_model_requests_fields`` is added for Bedrock models
       when ``thinking_budget_tokens`` is set.
+    - Thinking is **disabled** when ``has_structured_output=True`` because
+      pydantic-ai forces ``tool_choice`` for Pydantic ``output_type`` models,
+      and Bedrock/Claude reject that combination (ValidationException).
 
     For non-Bedrock models, ``thinking_budget_tokens`` is silently ignored
     (Anthropic direct API uses a different mechanism).
@@ -105,6 +109,9 @@ def build_model_settings(
         max_output_tokens:     Token budget for the model response.
         temperature:           Sampling temperature from agent config.
         thinking_budget_tokens: Optional extended-thinking token budget.
+        has_structured_output: Pass ``True`` when the agent uses a Pydantic
+                               ``output_type`` — thinking is suppressed to avoid
+                               the forced-tool_choice conflict.
 
     Returns:
         Dict ready to pass as ``model_settings=`` to ``agent.run()`` /
@@ -116,7 +123,7 @@ def build_model_settings(
     }
 
     is_bedrock, _ = get_bedrock_model_config(model_path)
-    if thinking_budget_tokens:
+    if thinking_budget_tokens and not has_structured_output:
         # Bedrock requires temperature=1 when extended thinking is enabled
         settings["temperature"] = 1
         if is_bedrock:
