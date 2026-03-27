@@ -75,9 +75,6 @@ def setup_test_environment(
     os.environ["STAGE"] = stage
     os.environ["RUN_LOCAL"] = "true" if run_local else "false"
     
-    if run_local:
-        os.environ["USE_SSH_TUNNEL"] = "True"
-    
     # Initialize logging FIRST (before other imports that might use logger)
     if enable_logging:
         setup_logging(log_level=log_level)
@@ -98,7 +95,7 @@ def setup_test_environment(
         settings = get_settings()
         
         logger.info(f"TEST SETTINGS: STAGE={settings.STAGE}, RUN_LOCAL={settings.RUN_LOCAL}")
-        logger.info(f"FRONTEND_URL={settings.FRONTEND_URL}, USE_SSH_TUNNEL={settings.USE_SSH_TUNNEL}")
+        logger.info(f"FRONTEND_URL={settings.FRONTEND_URL}")
         
             
     except Exception as e:

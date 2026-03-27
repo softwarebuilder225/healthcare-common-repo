@@ -1,14 +1,14 @@
 # app/db/session.py
 import os
 import logging
-from typing import Optional, Dict, Any
+from typing import Dict
 from contextlib import asynccontextmanager, contextmanager
 
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import sessionmaker
 
-from common.db.config             import get_db_config, get_ssh_tunnel_config, GlobalCache
+from common.db.config             import get_db_config, GlobalCache
 from common.utils.config_settings import get_settings
 
 # Set up logging
@@ -22,111 +22,28 @@ _async_session_factory = None
 _sync_engine = None
 _sync_session_factory = None
 
-# Global SSH tunnel (shared between sync and async)
-_ssh_tunnel = None
+def get_connection_url(config: Dict[str, str], is_async: bool = True) -> str:
+    """Generate database connection URL.
 
-
-def get_connection_url(config: Dict[str, str], is_async: bool = True, use_tunnel: bool = False) -> str:
-    """Generate database connection URL"""
-    global _ssh_tunnel
-    
+    For local development (RUN_LOCAL=True) the app connects to the localhost
+    port opened by connect.sh (SSM port-forwarding tunnel) — no SSL needed.
+    For all other environments it targets the RDS Proxy endpoint with SSL/TLS.
+    """
+    settings = get_settings()
     dialect = "postgresql+asyncpg" if is_async else "postgresql"
-    
-    if use_tunnel:
-        if _ssh_tunnel and _ssh_tunnel.is_active:
-            # Use the actual local port that's being used by the tunnel
-            host = "127.0.0.1"  # Use explicit IP instead of "localhost" 
-            port = str(_ssh_tunnel.local_bind_port)
-            logger.info(f"Using SSH tunnel connection on {host}:{port}")
-        else:
-            logger.warning("SSH tunnel requested but not active, using direct connection")
-            host = config["host"]
-            port = config["port"]
-    else:
-        host = config["host"]
-        port = config["port"]
-    
-    # Build base URL
-    base_url = f"{dialect}://{config['username']}:{config['password']}@{host}:{port}/{config['database']}"
-    
-    # Add SSL parameters for RDS Proxy (only when not using SSH tunnel)
-    if not use_tunnel:
-        if is_async:
-            # asyncpg: 'require' enforces TLS - connection fails if TLS unavailable
-            base_url += "?ssl=require"
-        else:
-            # psycopg2: 'require' enforces TLS - connection fails if TLS unavailable
-            base_url += "?sslmode=require"
-        logger.debug("Added SSL/TLS parameters for RDS Proxy connection")
-    
-    return base_url
 
+    if settings.RUN_LOCAL:
+        host = "127.0.0.1"
+        port = str(settings.LOCAL_DB_PORT)
+        logger.info(f"Using local SSM tunnel connection on {host}:{port}")
+        return f"{dialect}://{config['username']}:{config['password']}@{host}:{port}/{config['database']}"
 
-def setup_ssh_tunnel() -> Optional[Any]:
-    """Set up SSH tunnel for local development"""
-    global _ssh_tunnel
-    
-    # If tunnel exists but isn't active, clean it up
-    if _ssh_tunnel is not None:
-        if not _ssh_tunnel.is_active:
-            logger.warning("Found inactive SSH tunnel, recreating...")
-            try:
-                _ssh_tunnel.stop()
-            except:
-                pass
-            _ssh_tunnel = None
-        else:
-            logger.info(f"Using existing SSH tunnel on port {_ssh_tunnel.local_bind_port}")
-            return _ssh_tunnel
-    
-    try:
-        from sshtunnel import SSHTunnelForwarder
-    except ImportError:
-        logger.error("SSH tunnel package not available. Install with: pip install sshtunnel")
-        return None
-    
-    try:
-        # Get SSH tunnel configuration
-        ssh_config = get_ssh_tunnel_config()
-        
-        if not ssh_config:
-            logger.error("Failed to get SSH tunnel configuration")
-            return None
-        
-        # Log SSH tunnel parameters (excluding sensitive info)
-        logger.info(f"Setting up SSH tunnel to {ssh_config['remote_host']} via {ssh_config['ssh_host']}")
-        
-        # Verify SSH key permissions - SSH keys need to be protected
-        import os
-        try:
-            os.chmod(ssh_config["ssh_key_path"], 0o600)
-            logger.info(f"Set permissions on SSH key: {ssh_config['ssh_key_path']}")
-        except Exception as e:
-            logger.warning(f"Could not set permissions on SSH key: {e}")
-        
-        # Create SSH tunnel with improved parameters
-        _ssh_tunnel = SSHTunnelForwarder(
-            (ssh_config["ssh_host"], 22),
-            ssh_username=ssh_config["ssh_username"],
-            ssh_pkey=ssh_config["ssh_key_path"],
-            remote_bind_address=(ssh_config["remote_host"], ssh_config["remote_port"]),
-            local_bind_address=("127.0.0.1", 0),
-            set_keepalive=10  # Add keepalive for connection stability
-        )
-        
-        # Start SSH tunnel with timeout to catch hanging connections
-        _ssh_tunnel.start()
-        
-        if not _ssh_tunnel.is_active:
-            logger.error("SSH tunnel failed to start")
-            return None
-        
-        logger.info(f"SSH tunnel established on port {_ssh_tunnel.local_bind_port}")
-        return _ssh_tunnel
-    
-    except Exception as e:
-        logger.error(f"Failed to set up SSH tunnel: {str(e)}", exc_info=True)
-        return None
+    # Production/staging: direct RDS Proxy with mandatory TLS
+    host = config["host"]
+    port = config["port"]
+    ssl_param = "ssl=require" if is_async else "sslmode=require"
+    logger.debug("Using direct RDS Proxy connection with SSL/TLS")
+    return f"{dialect}://{config['username']}:{config['password']}@{host}:{port}/{config['database']}?{ssl_param}"
 
 
 # =============================================================================
@@ -141,21 +58,12 @@ def init_db_engine(force_renew: bool = False) -> None:
     if not force_renew and _async_engine is not None and _async_session_factory is not None:
         return
     
-    # Use settings instead of direct environment variables
-    settings = get_settings()
-    
-    # Determine if we need to use SSH tunnel
-    use_tunnel = settings.USE_SSH_TUNNEL
-    if use_tunnel:
-        logger.info("Using SSH tunnel for database connection")
-        setup_ssh_tunnel()
-    
     # Get database configuration
     db_config = get_db_config()
     
     try:
         # Create asynchronous engine with production-optimized settings
-        async_url = get_connection_url(db_config, is_async=True, use_tunnel=use_tunnel)
+        async_url = get_connection_url(db_config, is_async=True)
         _async_engine = create_async_engine(
             async_url,
             **GlobalCache.DB_POOL_CONFIG,
@@ -262,21 +170,12 @@ def init_sync_db_engine() -> None:
     if _sync_engine is not None and _sync_session_factory is not None:
         return
     
-    # Use settings instead of direct environment variables
-    settings = get_settings()
-    
-    # Determine if we need to use SSH tunnel
-    use_tunnel = settings.USE_SSH_TUNNEL
-    if use_tunnel:
-        logger.info("Using SSH tunnel for synchronous database connection")
-        setup_ssh_tunnel()
-    
     # Get database configuration
     db_config = get_db_config()
     
     try:
         # Create synchronous engine with production-optimized settings
-        sync_url = get_connection_url(db_config, is_async=False, use_tunnel=use_tunnel)
+        sync_url = get_connection_url(db_config, is_async=False)
         _sync_engine = create_engine(
             sync_url,
             pool_size=GlobalCache.DB_POOL_CONFIG['pool_size'],
@@ -312,19 +211,8 @@ def get_sync_db_connection():
 
 def get_sync_connection_url() -> str:
     """Get synchronous database connection URL"""
-    # Use settings instead of direct environment variables
-    settings = get_settings()
-    
-    # Determine if we need to use SSH tunnel
-    use_tunnel = settings.USE_SSH_TUNNEL
-    if use_tunnel:
-        setup_ssh_tunnel()
-    
-    # Get database configuration
     db_config = get_db_config()
-    
-    # Get connection URL
-    return get_connection_url(db_config, is_async=False, use_tunnel=use_tunnel)
+    return get_connection_url(db_config, is_async=False)
 
 
 @contextmanager
@@ -359,13 +247,12 @@ def get_sync_session():
 
 def clear_db_cache() -> None:
     """Clear database cache to force reconnection with new environment variables"""
-    global _async_engine, _async_session_factory, _sync_engine, _sync_session_factory, _ssh_tunnel
+    global _async_engine, _async_session_factory, _sync_engine, _sync_session_factory
     
     try:
         # Close and clear async engine
         if _async_engine is not None:
             try:
-                # Use sync dispose for cleanup
                 _async_engine.sync_engine.dispose()
             except:
                 pass
@@ -380,32 +267,10 @@ def clear_db_cache() -> None:
         _async_session_factory = None
         _sync_session_factory = None
         
-        # Close SSH tunnel
-        if _ssh_tunnel is not None:
-            if _ssh_tunnel.is_active:
-                try:
-                    _ssh_tunnel.stop()
-                except:
-                    pass
-            _ssh_tunnel = None
-        
         logger.info("Database cache cleared successfully")
     
     except Exception as e:
         logger.warning(f"Error while clearing database cache: {str(e)}")
-
-
-def close_ssh_tunnel() -> None:
-    """Close SSH tunnel if active"""
-    global _ssh_tunnel
-    
-    if _ssh_tunnel is not None and _ssh_tunnel.is_active:
-        try:
-            _ssh_tunnel.stop()
-            _ssh_tunnel = None
-            logger.info("SSH tunnel closed successfully")
-        except Exception as e:
-            logger.error(f"Failed to close SSH tunnel: {str(e)}")
 
 
 async def dispose_engines() -> None:

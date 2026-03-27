@@ -23,7 +23,7 @@ from alembic.runtime.environment import EnvironmentContext
 from difflib import unified_diff
 
 # Import the new database connection functions
-from common.db.session import get_sync_connection_url, close_ssh_tunnel, init_sync_db_engine
+from common.db.session import get_sync_connection_url, init_sync_db_engine
 from common.utils.config_settings import get_settings
 
 # Configure logging
@@ -124,11 +124,8 @@ class DatabaseSyncChecker:
             
             # Step 1b: Read tables from portal database
             print(f"\nStep 1b: Reading all tables from portal database...")
-            from common.db.multi_db_session import get_multi_db_connection_url, setup_ssh_tunnel_for_db
-            portal_use_tunnel = get_settings().USE_SSH_TUNNEL
-            if portal_use_tunnel:
-                setup_ssh_tunnel_for_db("portal")
-            portal_url = get_multi_db_connection_url("portal", is_async=False, use_tunnel=portal_use_tunnel)
+            from common.db.multi_db_session import get_multi_db_connection_url
+            portal_url = get_multi_db_connection_url("portal", is_async=False)
             print("****Connecting to portal database****")
             self.engine_portal = create_engine(portal_url)
             self.db_tables_info_portal = self._load_database_metadata(self.engine_portal, "portal")
@@ -640,17 +637,7 @@ class DatabaseSyncChecker:
             ))
             return SyncStatus.UNKNOWN, self.issues
         finally:
-            # Clean up website DB SSH tunnel
-            close_ssh_tunnel()
-            # Clean up portal DB SSH tunnel
-            try:
-                from common.db.multi_db_session import _ssh_tunnels
-                tunnel = _ssh_tunnels.get('portal')
-                if tunnel and tunnel.is_active:
-                    tunnel.stop()
-                    logger.info("Portal SSH tunnel closed")
-            except Exception as cleanup_err:
-                logger.debug(f"Could not close portal SSH tunnel: {cleanup_err}")
+            pass  # Connections are closed by SQLAlchemy engine disposal
 
     def _compare_db_vs_models(self):
         """Compare database tables (from all sources) with SQLAlchemy models."""

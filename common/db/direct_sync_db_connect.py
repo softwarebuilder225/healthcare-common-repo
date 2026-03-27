@@ -6,7 +6,6 @@ from functools import wraps
 from common.db.session import (
     init_sync_db_engine, 
     dispose_sync_engines, 
-    close_ssh_tunnel, 
     get_sync_session,
     get_sync_connection_url
 )
@@ -53,6 +52,5 @@ def direct_sync_db_connect(func: Callable[..., T]) -> Callable[..., T]:
         finally:
             # Clean up resources
             dispose_sync_engines()
-            close_ssh_tunnel()
     
     return wrapper

@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from typing import Callable, Any, TypeVar, Coroutine
 from functools import wraps
 
-from common.db.session import init_db_engine, dispose_engines, close_ssh_tunnel, get_async_session, get_fresh_async_session
+from common.db.session import init_db_engine, dispose_engines, get_async_session, get_fresh_async_session
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -63,6 +63,5 @@ def direct_async_db_connect(func: Callable[..., Coroutine[Any, Any, T]]) -> Call
         finally:
             # Properly await the cleanup
             await dispose_engines()
-            close_ssh_tunnel()
     
     return wrapper

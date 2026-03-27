@@ -3,7 +3,7 @@ import logging
 import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
-from common.db.session import init_db_engine, dispose_engines, close_ssh_tunnel
+from common.db.session import init_db_engine, dispose_engines
 from common.cache.redis_config import get_redis_client, close_redis_connection
 
 # Set up logging
@@ -58,7 +58,6 @@ async def lifespan(app: FastAPI):
     try:
         logger.info("Cleaning up database resources")
         await dispose_engines()
-        close_ssh_tunnel()
         logger.info("Database resources cleaned up successfully")
     except Exception as e:
         logger.error(f"Error during database cleanup: {str(e)}")

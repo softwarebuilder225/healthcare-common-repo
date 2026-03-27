@@ -8,9 +8,6 @@ from contextlib import contextmanager
 from common.db.config import get_parameter_value, get_secret_value
 from common.utils.config_settings import get_settings
 
-# Track SSH tunnels for multiple databases
-_db_tunnels = {}
-
 
 def generate_password(length: int = 32) -> str:
     """Generate a secure random password"""
@@ -18,119 +15,45 @@ def generate_password(length: int = 32) -> str:
     return ''.join(secrets.choice(alphabet) for _ in range(length))
 
 
-def setup_tunnel_for_db(db_type: str):
-    """
-    Set up SSH tunnel for a specific database type.
-    Returns tunnel object and local port.
-    """
-    settings = get_settings()
-    
-    if db_type in _db_tunnels:
-        tunnel = _db_tunnels[db_type]
-        if tunnel and tunnel.is_active:
-            return tunnel
-    
-    from sshtunnel import SSHTunnelForwarder
-    
-    # Get SSH configuration
-    ssh_key_id = get_parameter_value(
-        f'/{settings.PROJECT_NAME}/{settings.STAGE}/cdk/kitsa_pre_cicd_infra/bastion_ec2_key_id'
-    )
-    ssh_key_contents = get_parameter_value(
-        f'/ec2/keypair/{ssh_key_id}', 
-        with_decryption=True
-    )
-    ssh_host = get_parameter_value(
-        f'/{settings.PROJECT_NAME}/{settings.STAGE}/cdk/kitsa_pre_cicd_infra/bastion_ec2_public_dns_name'
-    )
-    ssh_username = get_parameter_value(
-        f'/{settings.PROJECT_NAME}/{settings.STAGE}/cdk/kitsa_pre_cicd_infra/bastion_ec2_username'
-    )
-    
-    # Get database proxy endpoint
-    proxy_endpoint = get_parameter_value(
-        f'/{settings.PROJECT_NAME}/{settings.STAGE}/{db_type}/cdk/rds_pgdb/proxy_endpoint'
-    )
-    
-    # Write SSH key to temp file
-    import tempfile
-    import platform
-    temp_key_file = tempfile.NamedTemporaryFile(mode='w', suffix='.pem', delete=False)
-    temp_key_file.write(ssh_key_contents)
-    temp_key_file.close()
-    
-    if platform.system() != 'Windows':
-        os.chmod(temp_key_file.name, 0o600)
-    
-    print(f"  Setting up SSH tunnel for {db_type} database via {ssh_host}...")
-    
-    # Create SSH tunnel
-    tunnel = SSHTunnelForwarder(
-        (ssh_host, 22),
-        ssh_username=ssh_username,
-        ssh_pkey=temp_key_file.name,
-        remote_bind_address=(proxy_endpoint, 5432),
-        local_bind_address=('127.0.0.1', 0),
-        set_keepalive=10
-    )
-    
-    tunnel.start()
-    _db_tunnels[db_type] = tunnel
-    
-    print(f"  ✓ SSH tunnel for {db_type} established on localhost:{tunnel.local_bind_port}")
-    
-    return tunnel
-
-
-def cleanup_tunnels():
-    """Close all SSH tunnels"""
-    for db_type, tunnel in _db_tunnels.items():
-        if tunnel and tunnel.is_active:
-            print(f"  Closing SSH tunnel for {db_type}...")
-            tunnel.stop()
-    _db_tunnels.clear()
-
-
 @contextmanager
 def get_db_connection(db_type: str):
     """
     Get a psycopg2 connection for the specified database type.
-    Automatically handles SSH tunneling when RUN_LOCAL=true.
-    
+    When RUN_LOCAL=True uses the localhost port opened by connect.sh;
+    otherwise connects directly to the RDS Proxy with SSL.
+
     Args:
         db_type: 'website' or 'portal'
     """
     settings = get_settings()
-    
-    # Get database credentials
+
     secret_arn = get_parameter_value(
         f'/{settings.PROJECT_NAME}/{settings.STAGE}/{db_type}/cdk/rds_pgdb/secret_arn'
     )
-    
     secret = get_secret_value(secret_arn)
     proxy_endpoint = get_parameter_value(
         f'/{settings.PROJECT_NAME}/{settings.STAGE}/{db_type}/cdk/rds_pgdb/proxy_endpoint'
     )
-    
-    # Determine host and port based on SSH tunnel
-    if settings.USE_SSH_TUNNEL:
-        tunnel = setup_tunnel_for_db(db_type)
+
+    if settings.RUN_LOCAL:
         host = '127.0.0.1'
-        port = tunnel.local_bind_port
+        port = settings.get_local_db_port(db_type)
+        sslmode = 'disable'
     else:
         host = proxy_endpoint
         port = 5432
-    
-    # Connect to database
+        sslmode = 'require'
+
     conn = psycopg2.connect(
         host=host,
         port=port,
         database=secret['dbname'],
         user=secret['username'],
-        password=secret['password']
+        password=secret['password'],
+        sslmode=sslmode,
     )
     conn.autocommit = True
-    
+
     try:
         yield conn
     finally:
@@ -768,10 +691,7 @@ a fresh replication user with new credentials.
         """)
     
     finally:
-        # Cleanup SSH tunnels
-        if get_settings().USE_SSH_TUNNEL:
-            print("\nClosing SSH tunnels...")
-            cleanup_tunnels()
+        pass  # Connections are closed by get_db_connection() context managers
 
 
 if __name__ == "__main__":

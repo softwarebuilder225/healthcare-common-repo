@@ -6,7 +6,6 @@ from fastapi import FastAPI
 from common.db.multi_db_session import (
     init_multi_db_engine, 
     dispose_all_engines, 
-    close_all_ssh_tunnels,
     DBType
 )
 from common.cache.redis_config import get_redis_client, close_redis_connection
@@ -80,7 +79,6 @@ async def multi_db_lifespan(app: FastAPI, db_types: list[DBType] = ["website", "
     try:
         logger.info("Cleaning up all database resources")
         await dispose_all_engines()
-        close_all_ssh_tunnels()
         logger.info("All database resources cleaned up successfully")
     except Exception as e:
         logger.error(f"Error during database cleanup: {str(e)}")

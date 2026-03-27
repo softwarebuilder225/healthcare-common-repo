@@ -7,7 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 
-from common.db.config import get_parameter_value, get_secret_value, GlobalCache, get_ssh_tunnel_config
+from common.db.config import get_parameter_value, get_secret_value, GlobalCache
 from common.utils.config_settings import get_settings
 
 # Set up logging
@@ -19,18 +19,19 @@ DBType = Literal["website", "portal"]
 # Global variables for multi-database support
 _engines: Dict[str, Any] = {}  # Stores engines by db_type
 _session_factories: Dict[str, Any] = {}  # Stores session factories by db_type
-_ssh_tunnels: Dict[str, Any] = {}  # Stores SSH tunnels by db_type
 
 
 def get_multi_db_connection_url(
-    db_type: DBType, 
-    is_async: bool = True, 
-    use_tunnel: bool = False
+    db_type: DBType,
+    is_async: bool = True,
 ) -> str:
-    """Generate database connection URL for specific database type"""
+    """Generate database connection URL for specific database type.
+
+    Local (RUN_LOCAL=True): connects to the localhost port opened by connect.sh.
+    Production/staging: direct RDS Proxy endpoint with SSL/TLS.
+    """
     settings = get_settings()
-    
-    # Get database configuration for specific type
+
     secret_arn = get_parameter_value(
         f'/{settings.PROJECT_NAME}/{settings.STAGE}/{db_type}/cdk/rds_pgdb/secret_arn'
     )
@@ -38,119 +39,19 @@ def get_multi_db_connection_url(
     proxy_endpoint = get_parameter_value(
         f'/{settings.PROJECT_NAME}/{settings.STAGE}/{db_type}/cdk/rds_pgdb/proxy_endpoint'
     )
-    
+
     dialect = "postgresql+asyncpg" if is_async else "postgresql"
-    
-    if use_tunnel:
-        tunnel = _ssh_tunnels.get(db_type)
-        if tunnel and tunnel.is_active:
-            host = "127.0.0.1"
-            port = str(tunnel.local_bind_port)
-            logger.info(f"Using SSH tunnel for {db_type} on {host}:{port}")
-        else:
-            logger.warning(f"SSH tunnel for {db_type} not active, using direct connection")
-            host = proxy_endpoint
-            port = "5432"
-    else:
-        host = proxy_endpoint
-        port = "5432"
-    
-    # Build base URL
-    base_url = f"{dialect}://{secret['username']}:{secret['password']}@{host}:{port}/{secret['dbname']}"
-    
-    # Add SSL parameters for RDS Proxy (only when not using SSH tunnel)
-    if not use_tunnel:
-        if is_async:
-            # asyncpg: 'require' enforces TLS - connection fails if TLS unavailable
-            base_url += "?ssl=require"
-        else:
-            # psycopg2: 'require' enforces TLS - connection fails if TLS unavailable
-            base_url += "?sslmode=require"
-        logger.debug(f"Added SSL/TLS parameters for {db_type} RDS Proxy connection")
-    
-    return base_url
 
+    if settings.RUN_LOCAL:
+        host = "127.0.0.1"
+        port = str(settings.get_local_db_port(db_type))
+        logger.info(f"Using local SSM tunnel for {db_type} on {host}:{port}")
+        return f"{dialect}://{secret['username']}:{secret['password']}@{host}:{port}/{secret['dbname']}"
 
-def setup_ssh_tunnel_for_db(db_type: DBType) -> Optional[Any]:
-    """Set up SSH tunnel for specific database type"""
-    global _ssh_tunnels
-    
-    # Check if tunnel already exists and is active
-    if db_type in _ssh_tunnels:
-        tunnel = _ssh_tunnels[db_type]
-        if tunnel.is_active:
-            logger.info(f"Using existing SSH tunnel for {db_type} on port {tunnel.local_bind_port}")
-            return tunnel
-        else:
-            logger.warning(f"Found inactive SSH tunnel for {db_type}, recreating...")
-            try:
-                tunnel.stop()
-            except:
-                pass
-            del _ssh_tunnels[db_type]
-    
-    try:
-        from sshtunnel import SSHTunnelForwarder
-    except ImportError:
-        logger.error("SSH tunnel package not available. Install with: pip install sshtunnel")
-        return None
-    
-    try:
-        settings = get_settings()
-        
-        # Get SSH configuration (common for all databases)
-        ssh_key_id = get_parameter_value(
-            f'/{settings.PROJECT_NAME}/{settings.STAGE}/cdk/kitsa_pre_cicd_infra/bastion_ec2_key_id'
-        )
-        ssh_key_contents = get_parameter_value(
-            f'/ec2/keypair/{ssh_key_id}', 
-            with_decryption=True
-        )
-        ssh_host = get_parameter_value(
-            f'/{settings.PROJECT_NAME}/{settings.STAGE}/cdk/kitsa_pre_cicd_infra/bastion_ec2_public_dns_name'
-        )
-        ssh_username = get_parameter_value(
-            f'/{settings.PROJECT_NAME}/{settings.STAGE}/cdk/kitsa_pre_cicd_infra/bastion_ec2_username'
-        )
-        
-        # Get database-specific proxy endpoint
-        proxy_endpoint = get_parameter_value(
-            f'/{settings.PROJECT_NAME}/{settings.STAGE}/{db_type}/cdk/rds_pgdb/proxy_endpoint'
-        )
-        
-        # Write SSH key to temp file
-        import tempfile
-        import platform
-        import os
-        
-        temp_key_file = tempfile.NamedTemporaryFile(mode='w', suffix='.pem', delete=False)
-        temp_key_file.write(ssh_key_contents)
-        temp_key_file.close()
-        
-        if platform.system() != 'Windows':
-            os.chmod(temp_key_file.name, 0o600)
-        
-        logger.info(f"Setting up SSH tunnel for {db_type} database via {ssh_host}...")
-        
-        # Create SSH tunnel
-        tunnel = SSHTunnelForwarder(
-            (ssh_host, 22),
-            ssh_username=ssh_username,
-            ssh_pkey=temp_key_file.name,
-            remote_bind_address=(proxy_endpoint, 5432),
-            local_bind_address=('127.0.0.1', 0),
-            set_keepalive=10
-        )
-        
-        tunnel.start()
-        _ssh_tunnels[db_type] = tunnel
-        
-        logger.info(f"SSH tunnel for {db_type} established on localhost:{tunnel.local_bind_port}")
-        return tunnel
-    
-    except Exception as e:
-        logger.error(f"Failed to set up SSH tunnel for {db_type}: {str(e)}", exc_info=True)
-        return None
+    # Production/staging: direct RDS Proxy with mandatory TLS
+    ssl_param = "ssl=require" if is_async else "sslmode=require"
+    logger.debug(f"Using direct RDS Proxy connection for {db_type} with SSL/TLS")
+    return f"{dialect}://{secret['username']}:{secret['password']}@{proxy_endpoint}:5432/{secret['dbname']}?{ssl_param}"
 
 
 def init_multi_db_engine(db_type: DBType) -> None:
@@ -162,17 +63,9 @@ def init_multi_db_engine(db_type: DBType) -> None:
     if engine_key in _engines and engine_key in _session_factories:
         return
     
-    settings = get_settings()
-    
-    # Set up SSH tunnel if needed
-    use_tunnel = settings.USE_SSH_TUNNEL
-    if use_tunnel:
-        logger.info(f"Using SSH tunnel for {db_type} database connection")
-        setup_ssh_tunnel_for_db(db_type)
-    
     try:
         # Create asynchronous engine
-        async_url = get_multi_db_connection_url(db_type, is_async=True, use_tunnel=use_tunnel)
+        async_url = get_multi_db_connection_url(db_type, is_async=True)
         engine = create_async_engine(
             async_url,
             **GlobalCache.DB_POOL_CONFIG,
@@ -261,21 +154,6 @@ async def get_multi_db_session(db_type: DBType):
         raise
     finally:
         await session.close()
-
-
-def close_all_ssh_tunnels() -> None:
-    """Close all SSH tunnels"""
-    global _ssh_tunnels
-    
-    for db_type, tunnel in _ssh_tunnels.items():
-        if tunnel and tunnel.is_active:
-            try:
-                tunnel.stop()
-                logger.info(f"SSH tunnel for {db_type} closed successfully")
-            except Exception as e:
-                logger.error(f"Failed to close SSH tunnel for {db_type}: {str(e)}")
-    
-    _ssh_tunnels.clear()
 
 
 async def dispose_all_engines() -> None:
