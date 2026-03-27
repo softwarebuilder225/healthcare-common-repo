@@ -38,8 +38,11 @@ class SiteFilterProcessor:
         logger.info(f"Processing NLQ: {nlq_text}")
         
         # Get the model name from environment or use default
-        model_name = os.environ.get("WEBSITE_MAP_NLQ_LLM_MODEL", "groq/llama3-70b-8192")
-        
+        from common.utils.config_settings import get_settings
+        settings = get_settings()
+        # model_name = os.environ.get("WEBSITE_MAP_NLQ_LLM_MODEL", settings.DEFAULT_LLM_MODEL)
+        model_name = settings.DEFAULT_LLM_MODEL
+
         # Get cache duration from environment or use default (14 days)
         cache_days = int(os.environ.get("NLQ_CACHE_DAYS", "14"))
         

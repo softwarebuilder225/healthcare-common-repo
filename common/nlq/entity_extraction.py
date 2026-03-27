@@ -4,8 +4,7 @@ from typing import Dict, List, Any, Optional
 import os
 from datetime import datetime, timezone, timedelta
 
-import litellm
-from litellm import completion
+from common.utils.utils_llm import LLMClient
 from sqlalchemy import select, update
 
 from common.nlq.prompt_nlq_sites            import get_system_prompt, get_user_prompt
@@ -21,8 +20,11 @@ class LLMEntityExtractor:
     
     def __init__(self, model_name: Optional[str] = None, search_context: str = "site_search"):
         # Get model from param or environment, with a fallback default
-        self.model_name = model_name or os.environ.get("WEBSITE_MAP_NLQ_LLM_MODEL", "groq/llama3-70b-8192")
+        # NOTE: do we need to use WEBSITE_MAP_NLQ_LLM_MODEL model yet or claude 4.6?
+        # self.model_name = model_name or os.environ.get("WEBSITE_MAP_NLQ_LLM_MODEL", "bedrock/us.anthropic.claude-sonnet-4-6")
+        self.model_name = model_name or "bedrock/us.anthropic.claude-sonnet-4-6"
         self.search_context = search_context
+        self._client = LLMClient(model_name=self.model_name, temperature=0, max_tokens=2000)
         logger.info(f"Initialized LLMEntityExtractor with model: {self.model_name}, context: {search_context}")
     
     async def extract_entities(self, nlq_text: str) -> Dict[str, List[str]]:
@@ -39,18 +41,10 @@ class LLMEntityExtractor:
                 system_prompt = get_system_prompt()
                 user_message = get_user_prompt(nlq_text)
             
-            response = await litellm.acompletion(  
-                model=self.model_name,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_message}
-                ],
-                temperature=0, 
-                max_tokens=2000
+            content = await self._client.async_generate_response(
+                prompt=user_message,
+                system_prompt=system_prompt,
             )
-            
-            # Extract the content from the response
-            content = response.choices[0].message.content
             
             # Parse the JSON response
             try:
@@ -181,7 +175,7 @@ def create_extractor(model_name: str, search_context: str = "site_search") -> LL
     """Create a new extractor with a specific model and search context"""
     return LLMEntityExtractor(model_name, search_context)
 
-async def get_or_create_nlq_result(db, query_text: str, llm_model: str = "groq/llama3-70b-8192", 
+async def get_or_create_nlq_result(db, query_text: str, llm_model: str = "bedrock/us.anthropic.claude-sonnet-4-6", 
                                  search_context: str = "site_search", cache_days: int = 7) -> Dict[str, Any]:
     """
     Get cached NLQ result if it exists, or create a new one using LLM.
@@ -284,7 +278,7 @@ async def extract_nlq_entities(nlq_text: str, db=None, model_name: Optional[str]
     """
     # If model_name not provided, try to get from environment variables
     if not model_name:
-        model_name = os.environ.get("WEBSITE_MAP_NLQ_LLM_MODEL", "groq/llama3-70b-8192")
+        model_name = os.environ.get("WEBSITE_MAP_NLQ_LLM_MODEL", "bedrock/us.anthropic.claude-sonnet-4-6")
     
     # If DB is provided, use caching system
     if db:
