@@ -1815,7 +1815,8 @@ async def bulk_merge_sites_without_approval(
             # Using raw query to get IDs only, avoiding ORM object tracking
             child_selection_query = select(
                 MySiteSelectionSites.id,
-                MySiteSelectionSites.site_selection_id,
+                MySiteSelectionSites.trial_id,
+                MySiteSelectionSites.module_id,
                 MySiteSelectionSites.tags,
                 MySiteSelectionSites.notes
             ).where(
@@ -1831,14 +1832,15 @@ async def bulk_merge_sites_without_approval(
             records_to_delete = []
             records_to_update = []
             
-            for record_id, site_selection_id, tags, notes in child_site_selection_records:
-                # Check if parent site already exists for this site_selection_id
+            for record_id, trial_id, module_id, tags, notes in child_site_selection_records:
+                # Check if parent site already exists for this (trial_id, module_id)
                 check_query = select(
                     MySiteSelectionSites.id,
                     MySiteSelectionSites.tags,
                     MySiteSelectionSites.notes
                 ).where(
-                    MySiteSelectionSites.site_selection_id == site_selection_id,
+                    MySiteSelectionSites.trial_id == trial_id,
+                    MySiteSelectionSites.module_id == module_id,
                     MySiteSelectionSites.site_id == parent_id
                 )
                 check_result = await db_t.execute(check_query)
@@ -2284,9 +2286,10 @@ async def merge_sites_without_approval(
             
             if child_site_selection_records:
                 for record in child_site_selection_records:
-                    # Check if parent site already exists for this site_selection_id
+                    # Check if parent site already exists for this (trial_id, module_id)
                     check_query = select(MySiteSelectionSites).where(
-                        MySiteSelectionSites.site_selection_id == record.site_selection_id,
+                        MySiteSelectionSites.trial_id == record.trial_id,
+                        MySiteSelectionSites.module_id == record.module_id,
                         MySiteSelectionSites.site_id == parent_site_id
                     )
                     check_result = await db_t.execute(check_query)
