@@ -6,7 +6,7 @@ Provides environment-specific settings for the auto token refresh middleware.
 
 import os
 from typing import List, Optional, Dict, Any
-from pydantic import Field
+from pydantic import ConfigDict, Field
 from pydantic_settings import BaseSettings
 
 class AutoRefreshSettings(BaseSettings):
@@ -55,9 +55,7 @@ class AutoRefreshSettings(BaseSettings):
         description="Minimum time remaining before allowing auto-refresh"
     )
     
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
+    model_config = ConfigDict(env_file=".env", case_sensitive=True)
 
 # Global settings instance
 auto_refresh_settings = AutoRefreshSettings()
