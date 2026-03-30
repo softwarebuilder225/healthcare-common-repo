@@ -18,7 +18,6 @@ class RedisCache:
     REDIS_CONFIG = {
         'socket_timeout': 60,
         'socket_connect_timeout': 30,
-        'retry_on_timeout': True,
         'health_check_interval': 30,
         'max_connections': 100,
         'ssl': True,          # AWS Valkey requires TLS end-to-end (even via SSM tunnel)
