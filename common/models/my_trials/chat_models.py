@@ -12,6 +12,7 @@ class MessageType:
     """Plain string constants for ConversationMessage.message_type."""
     USER_INPUT     = 'user_input'
     AGENT_FINAL    = 'agent_final'
+    AGENT_ERROR    = 'agent_error'   # Error response — shown in UI but excluded from agent context
     AGENT_THINKING = 'agent_thinking'
     AGENT_TEXT     = 'agent_text'
     TOOL_CALL      = 'tool_call'
