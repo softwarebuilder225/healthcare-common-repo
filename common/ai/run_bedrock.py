@@ -1,4 +1,3 @@
-import re
 import boto3
 import logging
 from typing import Optional
@@ -73,13 +72,7 @@ def invoke_bedrock_model(
         content = response["output"]["message"]["content"]
         result = "".join(block["text"] for block in content if "text" in block).strip()
         logger.debug("Bedrock response received, length=%d", len(result))
-
-        json_match = re.search(r'\{.*\}', result, re.DOTALL)
-        if json_match:
-            return json_match.group()
-        else:
-            logger.error(f"No JSON found in the response.")
-            return result
+        return result
 
     except ClientError as e:
         logger.error("Bedrock ClientError: %s", e)
