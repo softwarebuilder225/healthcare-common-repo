@@ -65,6 +65,7 @@ class Post(Base):
     media = relationship("PostMedia", back_populates="post", cascade="all, delete-orphan", passive_deletes=True)
     likes = relationship("Like", back_populates="post", cascade="all, delete-orphan", passive_deletes=True)
     comments = relationship("Comment", back_populates="post", cascade="all, delete-orphan", passive_deletes=True)
+    bookmarks = relationship("Bookmark", back_populates="post", cascade="all, delete-orphan", passive_deletes=True)
     
     def __repr__(self):
         org_info = f", org_id={self.organization_id}" if self.organization_id else ""
@@ -233,3 +234,37 @@ class Comment(Base):
     
     def __repr__(self):
         return f"<Comment(id={self.id}, post_id={self.post_id}, user_id={self.user_id})>"
+
+
+# ============================================================================
+# BOOKMARK MODEL
+# ============================================================================
+
+class Bookmark(Base):
+    """
+    Bookmark model for saving posts for later reference.
+    Only users can bookmark posts (not organizations).
+    """
+    __tablename__ = "bookmarks"
+    __table_args__ = (
+        # Unique constraint to prevent duplicate bookmarks
+        UniqueConstraint('user_id', 'post_id', name='uq_social_bookmarks'),
+        {'schema': 'social'}
+    )
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+
+    # User who bookmarked the post
+    user_id = Column(BigInteger, ForeignKey('users.users.id', ondelete='CASCADE'), nullable=False)
+
+    # Post that was bookmarked
+    post_id = Column(BigInteger, ForeignKey('social.posts.id', ondelete='CASCADE'), nullable=False)
+
+    # Optional collection/label to organise bookmarks (e.g. "Read later", "Research")
+    collection = Column(String(100), nullable=True)
+
+    # Relationships
+    post = relationship("Post", back_populates="bookmarks", passive_deletes=True)
+
+    def __repr__(self):
+        return f"<Bookmark(id={self.id}, user_id={self.user_id}, post_id={self.post_id})>"
