@@ -260,8 +260,7 @@ class Bookmark(Base):
     # Post that was bookmarked
     post_id = Column(BigInteger, ForeignKey('social.posts.id', ondelete='CASCADE'), nullable=False)
 
-    # Optional collection/label to organise bookmarks (e.g. "Read later", "Research")
-    collection = Column(String(100), nullable=True)
+    tags    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
 
     # Relationships
     post = relationship("Post", back_populates="bookmarks", passive_deletes=True)
