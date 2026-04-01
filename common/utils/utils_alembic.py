@@ -4,9 +4,139 @@ from sqlalchemy import text, inspect
 import hashlib
 
 
+def _parse_fk_constraint(constraint):
+    """
+    Extract (local_cols, referent_schema, referent_table, remote_cols) from a
+    ForeignKeyConstraint whose colspecs may be 'schema.table.col' or 'table.col'.
+    """
+    local_cols = list(constraint.column_keys)
+    remote_cols = []
+    referent_schema = None
+    referent_table = None
+
+    for fk in constraint.elements:
+        parts = fk._colspec.split('.')
+        if len(parts) == 3:
+            referent_schema, referent_table = parts[0], parts[1]
+            remote_cols.append(parts[2])
+        elif len(parts) == 2:
+            referent_table = parts[0]
+            remote_cols.append(parts[1])
+        else:
+            remote_cols.append(parts[0])
+
+    return local_cols, referent_schema, referent_table, remote_cols
+
+
+def _fk_signature(fk_dict):
+    """
+    Build a comparable signature from an inspector FK dict so we can match
+    unnamed FKs by structure rather than by name.
+    """
+    return (
+        frozenset(fk_dict['constrained_columns']),
+        fk_dict.get('referred_schema'),
+        fk_dict['referred_table'],
+        frozenset(fk_dict['referred_columns']),
+        (fk_dict.get('options') or {}).get('ondelete', '').upper() or None,
+        (fk_dict.get('options') or {}).get('onupdate', '').upper() or None,
+    )
+
+
+def _create_missing_foreign_keys(table_name, constraints, schema, inspector):
+    """
+    For an existing table, reconcile ForeignKeyConstraints against the DB:
+
+    - Named FKs: no-op if a FK with that name already exists.
+    - Unnamed FKs (name=None in code): matched by structural signature
+      (local cols, referent table/schema, remote cols, ondelete, onupdate).
+      An existing FK whose name is NOT in `defined_fk_names` AND whose
+      signature does NOT match any defined unnamed FK is considered stale and
+      is dropped. This avoids dropping-and-recreating on every run.
+    """
+    existing_fks = inspector.get_foreign_keys(table_name, schema=schema)
+
+    # Names explicitly defined in the migration constraints
+    defined_fk_names = {
+        c.name for c in constraints
+        if isinstance(c, sa.ForeignKeyConstraint) and c.name is not None
+    }
+
+    # Structural signatures of all unnamed constraints we want to have
+    desired_unnamed_sigs = set()
+    for c in constraints:
+        if isinstance(c, sa.ForeignKeyConstraint) and c.name is None:
+            local_cols, referent_schema, referent_table, remote_cols = _parse_fk_constraint(c)
+            desired_unnamed_sigs.add((
+                frozenset(local_cols),
+                referent_schema,
+                referent_table,
+                frozenset(remote_cols),
+                (c.ondelete or '').upper() or None,
+                (c.onupdate or '').upper() or None,
+            ))
+
+    # Drop FKs that are neither explicitly named by us nor structurally matching
+    # one of our desired unnamed FKs.
+    for fk in existing_fks:
+        if fk['name'] is None or fk['name'] in defined_fk_names:
+            continue
+        if _fk_signature(fk) in desired_unnamed_sigs:
+            # This auto-named FK already matches what we want — keep it silently
+            continue
+        op.drop_constraint(fk['name'], table_name, schema=schema, type_='foreignkey')
+        print(f"Dropped stale FK {fk['name']} from {schema}.{table_name}")
+
+    # Refresh after drops
+    existing_fks_after = inspector.get_foreign_keys(table_name, schema=schema)
+    existing_fk_names_after = {fk['name'] for fk in existing_fks_after if fk['name'] is not None}
+    existing_unnamed_sigs_after = {_fk_signature(fk) for fk in existing_fks_after}
+
+    for constraint in constraints:
+        if not isinstance(constraint, sa.ForeignKeyConstraint):
+            continue
+
+        constraint_name = constraint.name
+        local_cols, referent_schema, referent_table, remote_cols = _parse_fk_constraint(constraint)
+
+        if constraint_name is not None:
+            if constraint_name in existing_fk_names_after:
+                continue
+        else:
+            sig = (
+                frozenset(local_cols),
+                referent_schema,
+                referent_table,
+                frozenset(remote_cols),
+                (constraint.ondelete or '').upper() or None,
+                (constraint.onupdate or '').upper() or None,
+            )
+            if sig in existing_unnamed_sigs_after:
+                continue
+
+        try:
+            op.create_foreign_key(
+                constraint_name,
+                table_name, referent_table,
+                local_cols, remote_cols,
+                source_schema=schema,
+                referent_schema=referent_schema,
+                ondelete=constraint.ondelete,
+                onupdate=constraint.onupdate,
+            )
+            print(f"Created FK constraint {constraint_name or '(unnamed)'} on {local_cols} -> {schema}.{table_name}")
+        except Exception as e:
+            if 'already exists' in str(e).lower() or 'duplicate' in str(e).lower():
+                print(f"FK constraint {constraint_name or '(unnamed)'} already exists (caught exception), skipping")
+            else:
+                raise
+
+
 def create_table_safely(table_name, columns, constraints, schema):
     """
     Safely creates a table if it doesn't already exist in the specified schema.
+    If the table already exists, checks for any missing ForeignKeyConstraints
+    (e.g. cascade-deleted when a referenced table was dropped) and creates them.
     
     Args:
         table_name (str): Name of the table to create
@@ -32,6 +162,7 @@ def create_table_safely(table_name, columns, constraints, schema):
             raise
     else:
         print(f"Table {table_name} already exists in schema {schema}, skipping")
+        _create_missing_foreign_keys(table_name, constraints, schema, inspector)
 
 
 def create_index_if_not_exists(index_name, table_name, columns, schema=None, **kwargs):
