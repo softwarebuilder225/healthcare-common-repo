@@ -50,7 +50,7 @@ class ConversationMessage(Base):
     token_count                 = Column(Integer)
     model_id                    = Column(String(100), ForeignKey("my_trials.agent_model_list.model_id", ondelete="SET NULL"), nullable=False)
 
-    message_type                = Column(String(50), nullable=False, server_default=text("'agent_final'"))
+    message_type                = Column(String(50), nullable=False)
     sequence_order              = Column(Integer, nullable=False, server_default=text("0"))
     turn_group_id               = Column(String(36), nullable=True)
     tool_name                   = Column(String(100), nullable=True)
