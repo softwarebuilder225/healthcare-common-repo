@@ -152,9 +152,11 @@ async def get_fresh_async_session():
     session = _async_session_factory()
     try:
         yield session
-    except Exception as ex:
-        raise ex
-    else:
+    except Exception:
+        if session.in_transaction():
+            await session.rollback()
+        raise
+    finally:
         await session.close()
 
 
