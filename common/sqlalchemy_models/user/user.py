@@ -55,6 +55,9 @@ class User(Base):
     
     # Relationships with Site Curation
     site_curation_team_members   = relationship("SiteCurationTeamMember", back_populates="user", cascade="all, delete-orphan")
+
+    # Relationships with User Data
+    answer_registry_data = relationship("UserDataAnswerRegistry", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     
 
 #  Account model (for OAuth providers)
