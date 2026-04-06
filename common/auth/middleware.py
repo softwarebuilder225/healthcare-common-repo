@@ -153,8 +153,10 @@ class AutoTokenRefreshMiddleware(BaseHTTPMiddleware):
                 )
                 
                 if refresh_result:
-                    new_access_token, expires_in = refresh_result
-                    return new_access_token, refresh_token, expires_in
+                    new_access_token, same_refresh_token, access_expires, _ = refresh_result
+                    from datetime import datetime, timezone
+                    expires_in = max(0, int((access_expires - datetime.now(timezone.utc)).total_seconds()))
+                    return new_access_token, same_refresh_token, expires_in
                 else:
                     logger.debug("Token refresh failed during auto-refresh")
                     return None

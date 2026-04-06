@@ -1,10 +1,14 @@
 import jwt
+import json
+import base64
 import secrets
 from datetime import datetime, timedelta, timezone
 import logging
 from typing import Dict, Optional, Tuple, Any, Literal
 
-from common.auth.secrets import get_jwt_keys
+import boto3
+
+from common.auth.secrets import get_kms_key_arns, get_kms_public_key, invalidate_kms_arns_cache
 from common.utils.config_settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -27,6 +31,93 @@ def get_token_config():
         }
 
 TokenType = Literal["access", "refresh", "device"]
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# KMS JWT signing helper
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _base64url_encode(data: bytes) -> str:
+    """URL-safe base64 encoding without padding."""
+    return base64.urlsafe_b64encode(data).decode("utf-8").rstrip("=")
+
+
+def _jwt_json_default(obj):
+    """JSON serializer for JWT payloads: datetime → Unix timestamp int."""
+    if isinstance(obj, datetime):
+        return int(obj.timestamp())
+    raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
+
+
+def _kms_encode_jwt(payload: dict, key_arn: str) -> str:
+    """
+    Build and sign a JWT using AWS KMS RSASSA_PKCS1_V1_5_SHA_256 (RS256).
+
+    PyJWT cannot delegate signing to an external service, so we construct the
+    token manually:
+        1. Encode header + payload as base64url JSON.
+        2. Ask KMS to sign the joining string (MessageType='RAW').
+        3. Append the base64url-encoded DER signature.
+
+    The header includes a `kid` equal to the full KMS key ARN so verifiers
+    can locate the correct public key unambiguously.
+    """
+    header  = {"alg": "RS256", "typ": "JWT", "kid": key_arn}
+
+    header_b64  = _base64url_encode(json.dumps(header,  separators=(",", ":")).encode())
+    payload_b64 = _base64url_encode(json.dumps(payload, separators=(",", ":"), default=_jwt_json_default).encode())
+    signing_input = f"{header_b64}.{payload_b64}".encode()
+
+    settings = get_settings()
+    kms = boto3.client("kms", region_name=settings.ENV_REGION)
+
+    response  = kms.sign(
+        KeyId            = key_arn,
+        Message          = signing_input,
+        MessageType      = "RAW",
+        SigningAlgorithm = "RSASSA_PKCS1_V1_5_SHA_256",
+    )
+    signature_b64 = _base64url_encode(response["Signature"])
+    return f"{header_b64}.{payload_b64}.{signature_b64}"
+
+
+def _decode_jwt_rs256(token: str, project_name: str, stage: str) -> dict:
+    """
+    Decode and verify an RS256 JWT.
+
+    Looks up the public key by reading the `kid` claim from the unverified
+    header, then fetches the RSA public key from the KMS cache.  On a cache
+    miss for an unknown kid (e.g. just after key rotation) the SSM ARN cache
+    is invalidated and one retry is attempted before raising.
+    """
+    try:
+        unverified_header = jwt.get_unverified_header(token)
+    except jwt.exceptions.DecodeError as e:
+        raise jwt.PyJWTError(f"Could not decode JWT header: {e}") from e
+
+    kid = unverified_header.get("kid")
+    if not kid:
+        raise jwt.PyJWTError("RS256 token is missing 'kid' in header")
+
+    def _try_decode_with_kid(k: str) -> dict:
+        public_key = get_kms_public_key(k)
+        return jwt.decode(
+            token,
+            public_key,
+            algorithms=["RS256"],
+            options={"leeway": 10},
+        )
+
+    try:
+        return _try_decode_with_kid(kid)
+    except (ValueError, Exception) as first_error:
+        # kid not in cache or key ARN unrecognised — re-fetch SSM ARNs and retry once
+        logger.debug(f"kid {kid} not found in cache, re-fetching SSM ARNs and retrying")
+        invalidate_kms_arns_cache(project_name, stage)
+        try:
+            return _try_decode_with_kid(kid)
+        except Exception:
+            raise jwt.PyJWTError(f"RS256 verification failed for kid={kid}: {first_error}") from first_error
 
 """
 TOKEN REFRESH STRATEGY GUIDE:
@@ -77,7 +168,6 @@ async def create_token_pair(
     device_fingerprint: Optional[str] = None,
     ip_address: Optional[str] = None,
     user_agent: Optional[str] = None,
-    algorithm: str = "HS256"
 ) -> Tuple[str, str, datetime, datetime]:
     """
     Create access and refresh token pair with enhanced security
@@ -88,16 +178,11 @@ async def create_token_pair(
         device_fingerprint: Browser/device fingerprint for binding
         ip_address: Client IP address for session tracking
         user_agent: User agent string for session tracking
-        algorithm: JWT algorithm to use
     
     Returns:
         Tuple of (access_token, refresh_token, access_expires, refresh_expires)
     """
     project_name, stage = get_project_and_stage()
-    jwt_keys = get_jwt_keys(project_name, stage)
-    
-    if not jwt_keys or "key" not in jwt_keys:
-        raise ValueError("JWT keys not available")
     
     # Base payload
     base_payload = data.copy()
@@ -153,9 +238,15 @@ async def create_token_pair(
     if device_fingerprint:
         refresh_payload["device"] = device_fingerprint
     
-    # Encode tokens
-    access_token = jwt.encode(access_payload, jwt_keys["key"], algorithm=algorithm)
-    refresh_token = jwt.encode(refresh_payload, jwt_keys["key"], algorithm=algorithm)
+    # Encode tokens using KMS RS256
+    kms_key_arns  = get_kms_key_arns(project_name, stage)
+    current_key_arn = (kms_key_arns or {}).get("current", "")
+
+    if not current_key_arn:
+        raise ValueError("KMS current key ARN is not available")
+
+    access_token  = _kms_encode_jwt(access_payload,  current_key_arn)
+    refresh_token = _kms_encode_jwt(refresh_payload, current_key_arn)
     
     # Create Session Tracking Record
     if db and "sub" in data:
@@ -196,7 +287,6 @@ async def create_token_pair(
 def decode_token(
     token: str, 
     expected_type: Optional[TokenType] = None,
-    algorithm: str = "HS256", 
     verify_signature: bool = True
 ) -> Dict[str, Any]:
     """
@@ -205,7 +295,6 @@ def decode_token(
     Args:
         token: The JWT token string
         expected_type: Expected token type ("access", "refresh", "device")
-        algorithm: JWT algorithm to use
         verify_signature: Whether to verify the signature
     
     Returns:
@@ -216,27 +305,12 @@ def decode_token(
         ValueError: If token type doesn't match expected
     """
     project_name, stage = get_project_and_stage()
-    jwt_keys = get_jwt_keys(project_name, stage)
-    
-    if not jwt_keys or "key" not in jwt_keys:
-        raise ValueError("JWT keys not available")
-    
-    options = {"verify_signature": verify_signature}
-    
-    # Try current key first
-    try:
-        payload = jwt.decode(token, jwt_keys["key"], algorithms=[algorithm], options=options)
-    except jwt.PyJWTError as e:
-        # Try previous key if available (e.g. after key rotation)
-        if jwt_keys.get("previous_key"):
-            try:
-                payload = jwt.decode(token, jwt_keys["previous_key"], algorithms=[algorithm], options=options)
-                logger.debug("Used previous JWT key for token decoding")
-                # Successfully decoded with previous key — do not re-raise
-            except jwt.PyJWTError:
-                raise e  # Both keys failed — raise the original error
-        else:
-            raise e  # No previous key to try
+
+    if not verify_signature:
+        # Debugging path – decode without verification
+        payload = jwt.decode(token, options={"verify_signature": False})
+    else:
+        payload = _decode_jwt_rs256(token, project_name, stage)
     
     # Verify token type if specified
     if expected_type:
@@ -306,12 +380,8 @@ async def refresh_access_token(
         
         # Create only new access token
         project_name, stage = get_project_and_stage()
-        jwt_keys = get_jwt_keys(project_name, stage)
-        
-        if not jwt_keys or "key" not in jwt_keys:
-            raise ValueError("JWT keys not available")
-        
-        # FIXED: Use centralized configuration
+
+        # Use centralized configuration
         token_config = get_token_config()
         
         # Generate new access token
@@ -334,8 +404,14 @@ async def refresh_access_token(
         if device_fingerprint:
             access_payload["device"] = device_fingerprint
         
-        # Encode new access token
-        new_access_token = jwt.encode(access_payload, jwt_keys["key"], algorithm="HS256")
+        # Encode new access token via KMS RS256
+        kms_key_arns    = get_kms_key_arns(project_name, stage)
+        current_key_arn = (kms_key_arns or {}).get("current", "")
+
+        if not current_key_arn:
+            raise ValueError("KMS current key ARN is not available")
+
+        new_access_token = _kms_encode_jwt(access_payload, current_key_arn)
         
         # UPDATE SESSION WITH NEW ACCESS TOKEN JTI ATOMICALLY
         if db and payload.get("jti"):  # refresh token JTI
