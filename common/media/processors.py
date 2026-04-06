@@ -54,18 +54,13 @@ def process_image(
         if image.mode in ("RGBA", "P"):
             image = image.convert("RGB")
         
-        # Resize maintaining aspect ratio
+        # Resize maintaining aspect ratio (fits within size, no upscaling)
         image.thumbnail(size, Image.Resampling.LANCZOS)
         
-        # Create canvas and center image
-        canvas = Image.new("RGB", size, (255, 255, 255))
-        x = (size[0] - image.size[0]) // 2
-        y = (size[1] - image.size[1]) // 2
-        canvas.paste(image, (x, y))
-        
-        # Save with specified format
+        # Save at actual resized dimensions — no canvas padding so landscape/portrait
+        # images are not letterboxed with white bars
         output_buffer = io.BytesIO()
-        canvas.save(output_buffer, format=format, quality=quality, optimize=True)
+        image.save(output_buffer, format=format, quality=quality, optimize=True)
         
         return output_buffer.getvalue()
         
