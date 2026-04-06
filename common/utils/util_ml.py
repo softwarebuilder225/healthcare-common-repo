@@ -120,6 +120,11 @@ def build_model_settings(
     settings: dict = {
         "max_tokens": max_output_tokens,
         "temperature": temperature,
+        # Prompt caching — pydantic-ai adds cache_control to the last system
+        # prompt block and last tool definition. Reduces cost by ~90% for
+        # repeated system prompt + tool schemas across conversation turns.
+        "anthropic_cache_instructions": True,
+        "anthropic_cache_tool_definitions": True,
     }
 
     is_bedrock, _ = get_bedrock_model_config(model_path)
