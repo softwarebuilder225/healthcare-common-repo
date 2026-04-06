@@ -19,8 +19,10 @@ _kms_key_arns_expiry: Dict[str, datetime] = {}     # cache_key → expiry dateti
 _kms_public_key_cache: Dict[str, object] = {}      # key_arn → RSAPublicKey object
 _kms_public_key_expiry: Dict[str, datetime] = {}   # key_arn → expiry datetime
 
-KMS_ARN_CACHE_TTL_SECONDS       = 600    # 10 minutes – fast enough to pick up rotation
-KMS_PUBLIC_KEY_CACHE_TTL_SECONDS = 3600  # 1 hour – public keys change only on rotation
+KMS_ARN_CACHE_TTL_SECONDS       = 1800   # 30 minutes – after rotation, new logins use new key within 30 min
+                                         # (lower = faster emergency rotation propagation, 30 min is a reasonable trade-off)
+KMS_PUBLIC_KEY_CACHE_TTL_SECONDS = 86400 # 24 hours – KMS asymmetric key material is immutable;
+                                         # same ARN always returns the same public key bytes, safe to cache long-term
 
 
 def get_kms_key_arns(project_name: str, stage: str) -> Dict[str, str]:
