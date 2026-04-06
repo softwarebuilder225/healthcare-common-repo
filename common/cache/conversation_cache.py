@@ -124,10 +124,10 @@ class ConversationCache:
     # ------------------------------------------------------------------
 
     def _meta_key(self, conv_id: int) -> str:
-        return f"conv:{conv_id}:meta"
+        return f"{{conv:{conv_id}}}:meta"
 
     def _msg_key(self, conv_id: int) -> str:
-        return f"conv:{conv_id}:messages"
+        return f"{{conv:{conv_id}}}:messages"
 
     # ------------------------------------------------------------------
     # Meta operations
