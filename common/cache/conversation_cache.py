@@ -164,8 +164,21 @@ class ConversationCache:
             return False
 
     async def update_status(self, conv_id: int, status: str) -> bool:
-        """Shorthand to update just the status field."""
-        return await self.set_meta(conv_id, status=status)
+        """
+        Update the status field ONLY if meta already exists.
+
+        Does NOT create a new meta hash — that would produce an orphaned meta
+        without message_count or messages, which get_messages() misinterprets
+        as an empty conversation (false cache hit).
+        """
+        try:
+            exists = await self._redis.exists(self._meta_key(conv_id))
+            if not exists:
+                return False  # Don't create orphaned meta
+            return await self.set_meta(conv_id, status=status)
+        except Exception as exc:
+            logger.warning("ConversationCache.update_status(%d): %s", conv_id, exc)
+            return False
 
     async def is_cached(self, conv_id: int) -> bool:
         """Return True if the meta key exists in Redis (i.e. conversation is warm)."""
@@ -263,7 +276,15 @@ class ConversationCache:
                 meta = await self.get_meta(conv_id)
                 if meta is None:
                     return None  # Not cached at all
-                # Conversation exists in cache but has no messages yet
+
+                # Meta exists but no messages. Check if the conversation
+                # actually has messages (message_count > 0). If so, this is
+                # a stale cache — return None to trigger DB re-warm.
+                msg_count = int(meta.get("message_count", 0) or 0)
+                if msg_count > 0:
+                    return None  # Stale — messages missing, trigger re-warm
+
+                # Genuinely empty conversation (e.g., just created)
                 return {
                     "conversation_id": conv_id,
                     "messages": [],
