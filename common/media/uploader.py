@@ -33,14 +33,14 @@ def get_media_variants(media_category: str, media_type: str = "image") -> List[M
     # Image configurations
     image_configurations = {
         "profile": [
-            MediaVariant("original", settings.PROFILE_ORIGINAL_MAX_SIZE, 90),
-            MediaVariant("thumbnail", settings.PROFILE_THUMBNAIL_SIZES["small"], 80),
-            MediaVariant("medium", settings.PROFILE_THUMBNAIL_SIZES["medium"], 80)
+            MediaVariant("original", settings.PROFILE_ORIGINAL_MAX_SIZE, 90, fit_to_canvas=False),
+            MediaVariant("thumbnail", settings.PROFILE_THUMBNAIL_SIZES["small"], 80, fit_to_canvas=True),
+            MediaVariant("medium", settings.PROFILE_THUMBNAIL_SIZES["medium"], 80, fit_to_canvas=True)
         ],
         "gallery": [
-            MediaVariant("original", settings.PROFILE_ORIGINAL_MAX_SIZE, 90),
-            MediaVariant("thumbnail", settings.PROFILE_THUMBNAIL_SIZES["small"], 80),
-            MediaVariant("medium", settings.PROFILE_THUMBNAIL_SIZES["medium"], 80)
+            MediaVariant("original", settings.PROFILE_ORIGINAL_MAX_SIZE, 90, fit_to_canvas=False),
+            MediaVariant("thumbnail", settings.PROFILE_THUMBNAIL_SIZES["small"], 80, fit_to_canvas=True),
+            MediaVariant("medium", settings.PROFILE_THUMBNAIL_SIZES["medium"], 80, fit_to_canvas=False)
         ],
         "qrcode": [
             MediaVariant("original", (1024, 1024), 100)
@@ -171,7 +171,8 @@ class MediaUploader:
                     processed_data = process_image(
                         file_data,
                         variant.size,
-                        quality=variant.quality
+                        quality=variant.quality,
+                        fit_to_canvas=variant.fit_to_canvas
                     )
                     
                     # Build S3 path
