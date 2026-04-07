@@ -20,22 +20,28 @@ class MediaVariant:
     name: str
     size: Tuple[int, int]
     quality: int = 85
+    fit_to_canvas: bool = False  # Pad to exact size (True for square profile/thumbnail outputs)
 
 
 def process_image(
     image_data: bytes,
     size: Tuple[int, int],
     quality: int = 85,
-    format: str = "WebP"
+    format: str = "WebP",
+    fit_to_canvas: bool = False
 ) -> bytes:
     """
     Process image: resize, optimize, convert format.
     
     Args:
         image_data: Raw image bytes
-        size: Target size tuple (width, height)
+        size: Target size tuple (width, height) — used as the max bounding box for resizing
         quality: Image quality (1-100)
         format: Output format (WebP, JPEG, PNG)
+        fit_to_canvas: When True, pads the resized image onto an exact `size` canvas
+                       (useful for square profile/thumbnail outputs). When False (default),
+                       saves the image at its natural aspect-ratio-preserved dimensions
+                       so no white borders are added (suitable for gallery/social images).
         
     Returns:
         Processed image bytes
@@ -54,13 +60,23 @@ def process_image(
         if image.mode in ("RGBA", "P"):
             image = image.convert("RGB")
         
-        # Resize maintaining aspect ratio (fits within size, no upscaling)
+        # Resize maintaining aspect ratio within the bounding box
         image.thumbnail(size, Image.Resampling.LANCZOS)
         
-        # Save at actual resized dimensions — no canvas padding so landscape/portrait
-        # images are not letterboxed with white bars
+        if fit_to_canvas:
+            # Pad onto an exact-size canvas (e.g. square profile pictures)
+            canvas = Image.new("RGB", size, (255, 255, 255))
+            x = (size[0] - image.size[0]) // 2
+            y = (size[1] - image.size[1]) // 2
+            canvas.paste(image, (x, y))
+            output_image = canvas
+        else:
+            # Save at natural dimensions — no white padding added
+            output_image = image
+        
+        # Save with specified format
         output_buffer = io.BytesIO()
-        image.save(output_buffer, format=format, quality=quality, optimize=True)
+        output_image.save(output_buffer, format=format, quality=quality, optimize=True)
         
         return output_buffer.getvalue()
         
