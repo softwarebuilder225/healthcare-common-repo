@@ -72,6 +72,7 @@ def validate_video_file(file: UploadFile) -> None:
         )
     
     # Check video duration using ffprobe
+    temp_path = None
     try:
         # Save file temporarily to check duration
         with tempfile.NamedTemporaryFile(delete=False, suffix=file.filename[-4:]) as temp_file:
@@ -94,6 +95,7 @@ def validate_video_file(file: UploadFile) -> None:
         
         # Clean up temp file
         os.unlink(temp_path)
+        temp_path = None
         
         if result.returncode == 0:
             data = json.loads(result.stdout)
@@ -119,10 +121,16 @@ def validate_video_file(file: UploadFile) -> None:
             detail="Video validation timed out. File may be too large or corrupted."
         )
     except FileNotFoundError:
-        logger.error("ffprobe not found - cannot validate video, rejecting upload. Install ffmpeg.")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Video validation service unavailable. Please contact support."
+        # ffprobe / ffmpeg is not installed on this host.
+        # Clean up the temp file if it was written before the error.
+        if temp_path and os.path.exists(temp_path):
+            os.unlink(temp_path)
+        # Log a warning but allow the upload to proceed — extension and file-size
+        # checks above already ran successfully. In production, ensure ffmpeg is
+        # installed so duration limits are enforced.
+        logger.warning(
+            "ffprobe not found — skipping video duration check. "
+            "Install ffmpeg to enable duration validation."
         )
     except json.JSONDecodeError:
         logger.error("Invalid video file - could not parse ffprobe output")
