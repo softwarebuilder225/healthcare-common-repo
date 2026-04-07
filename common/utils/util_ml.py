@@ -129,6 +129,11 @@ def build_model_settings(
 
     is_bedrock, _ = get_bedrock_model_config(model_path)
     if thinking_budget_tokens and not has_structured_output:
+        # Bedrock/Claude requires max_tokens > thinking.budget_tokens.
+        # Add thinking budget + output budget so both fit within the limit.
+        if max_output_tokens and max_output_tokens <= thinking_budget_tokens:
+            settings["max_tokens"] = thinking_budget_tokens + max_output_tokens
+
         # Bedrock requires temperature=1 when extended thinking is enabled
         settings["temperature"] = 1
         if is_bedrock:
