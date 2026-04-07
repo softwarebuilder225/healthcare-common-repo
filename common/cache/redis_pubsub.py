@@ -36,7 +36,7 @@ import logging
 import json
 import asyncio
 from typing import Optional, Callable, Dict
-from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import ConnectionError as RedisConnectionError, TimeoutError as RedisTimeoutError
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +124,7 @@ class WebSocketPubSubManager:
                 try:
                     await self.pubsub.unsubscribe()
                     await self.pubsub.close()
-                except (RedisConnectionError, ConnectionRefusedError, OSError) as e:
+                except (RedisConnectionError, RedisTimeoutError, ConnectionRefusedError, OSError) as e:
                     # Redis already closed during shutdown - this is fine
                     logger.debug(f"Redis already closed during Pub/Sub cleanup: {e}")
             
@@ -167,7 +167,7 @@ class WebSocketPubSubManager:
             
         except asyncio.CancelledError:
             logger.info("Redis Pub/Sub listener cancelled")
-        except (RedisConnectionError, ConnectionRefusedError, OSError) as e:
+        except (RedisConnectionError, RedisTimeoutError, ConnectionRefusedError, OSError) as e:
             if self._running:
                 logger.info("Redis Pub/Sub listener stopped due to connection loss (shutdown race condition)")
                 self._running = False
