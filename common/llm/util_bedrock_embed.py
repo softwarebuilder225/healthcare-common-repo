@@ -154,9 +154,12 @@ class BedrockEmbedder:
             if truncated_char_length:
                 logger.warning(f"Text was truncated at char {truncated_char_length} (input length: {len(text)})")
             
+            # Bedrock does not return token counts; approximate via 4 chars/token heuristic.
+            # truncatedCharLength is only set when the input was truncated by the model.
+            char_count = truncated_char_length or len(text)
             return {
                 "embedding": embedding,
-                "token_length": truncated_char_length or len(text)
+                "token_length": char_count // 4
             }
             
         except Exception as e:
