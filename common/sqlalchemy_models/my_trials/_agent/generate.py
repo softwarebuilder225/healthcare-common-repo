@@ -30,7 +30,7 @@ class AgentJob(Base):
     total_steps         = Column(Integer, default=0)
     completed_steps     = Column(Integer, default=0)
 
-    plan                = Column(postgresql.JSONB, server_default=text("'[]'::jsonb"))
+    plan                = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     result              = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     checkpoint_data     = Column(postgresql.JSONB, server_default=text("'{}'::jsonb"))
     error_message       = Column(Text, nullable=True)
