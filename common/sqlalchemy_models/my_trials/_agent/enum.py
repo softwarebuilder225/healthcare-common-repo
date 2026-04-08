@@ -40,6 +40,7 @@ class AgentJobType(enum.Enum):
     GENERATE_NEW_DOC    = "generate_new_doc"    # Generate new document from template
     PATCH_EXISTING_DOC  = "patch_existing_doc"  # Patch sections in existing document
     SECTION_GENERATE    = "section_generate"    # Generate a single section
+    VALIDATE_DOCUMENTS  = "validate_documents"  # Validate uploaded documents
 
 
 class AgentJobStatus(enum.Enum):
@@ -70,4 +71,7 @@ class AgentJobStepStage(enum.Enum):
     CONSISTENCY_REVIEW  = "consistency_review"
     TEMPLATE_PATCH      = "template_patch"
     FINALIZE            = "finalize"
+    VALIDATION_PLANNING = "validation_planning"
+    CHECK_EXECUTION     = "check_execution"
+    SYNTHESIS           = "synthesis"
 
