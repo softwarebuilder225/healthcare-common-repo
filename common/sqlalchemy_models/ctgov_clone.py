@@ -342,6 +342,7 @@ class FacilityInvestigators(Base):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
 
 
+
 class Designs(Base):
     __tablename__ = 'designs'
     __table_args__ = (UniqueConstraint('nct_id', name='uq_designs_nct_id'), {'schema': 'ctgov'})
