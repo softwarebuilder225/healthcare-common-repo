@@ -17,6 +17,7 @@ class MessageType:
     AGENT_TEXT     = 'agent_text'
     TOOL_CALL      = 'tool_call'
     TOOL_RESULT    = 'tool_result'
+    PIPELINE_EVENT = 'pipeline_event'  # Background pipeline progress (generation/validation stages)
 
 
 # ------------------------------------------------
