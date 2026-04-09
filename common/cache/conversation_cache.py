@@ -230,6 +230,28 @@ class ConversationCache:
             logger.warning("ConversationCache.add_message(%d): %s", conv_id, exc)
             return False
 
+    async def replace_message(self, conv_id: int, old_data: Dict[str, Any], new_data: Dict[str, Any]) -> bool:
+        """Remove an existing member from the sorted set and add the replacement.
+
+        Used when a part flushed during streaming is later promoted (e.g. AGENT_TEXT
+        → AGENT_FINAL) so Redis reflects the final message_type and metadata.
+        """
+        try:
+            old_member = json.dumps(old_data, default=str)
+            seq = await self._next_seq(conv_id)
+            if seq < 0:
+                return False
+            new_member = json.dumps(new_data, default=str)
+            pipe = self._redis.pipeline()
+            pipe.zrem(self._msg_key(conv_id), old_member)
+            pipe.zadd(self._msg_key(conv_id), {new_member: seq})
+            pipe.expire(self._msg_key(conv_id), self._ttl)
+            await pipe.execute()
+            return True
+        except Exception as exc:
+            logger.warning("ConversationCache.replace_message(%d): %s", conv_id, exc)
+            return False
+
     async def add_messages_bulk(self, conv_id: int, messages: List[Dict[str, Any]]) -> bool:
         """Append multiple messages in one pipeline, preserving list order."""
         if not messages:
