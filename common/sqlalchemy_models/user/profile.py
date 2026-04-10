@@ -26,6 +26,8 @@ class UserProfile(Base):
     date_of_birth       = Column(Date)
     company_name        = Column(String(255))
 
+    is_profile_visible  = Column(Boolean, default=False)
+
     # Relationship
     user = relationship("User", back_populates="profile", uselist=False)
 
