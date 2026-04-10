@@ -86,7 +86,7 @@ async def close_redis_connection():
     """Close Redis connection."""
     if RedisCache.client:
         try:
-            await RedisCache.client.close()
+            await RedisCache.client.aclose()
             RedisCache.client = None
         except Exception as e:
             logger.error(f"Error closing Redis connection: {str(e)}")
