@@ -1,6 +1,7 @@
 # app/auth/auth_service.py
-import logging
 import re
+import uuid
+import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import and_, delete
@@ -94,6 +95,22 @@ async def get_user_by_id(db: AsyncSession, user_id: int) -> Optional[User]:
     return result.scalars().first()
 
 
+def generate_profile_id(name: str | None) -> str:
+    """
+    Generate a slug-like profile_id from the user's name.
+    e.g. "John Doe" -> "john-doe-a1b2c3d4"
+    Falls back to "user-<uid>" if name is empty.
+    """
+    unique_suffix = uuid.uuid4().hex[:8]
+
+    if name and name.strip():
+        # Lowercase, replace non-alphanumeric chars with hyphens, strip leading/trailing hyphens
+        slug = re.sub(r'[^a-z0-9]+', '-', name.strip().lower()).strip('-')
+        return f"{slug}-{unique_suffix}"
+
+    return f"user-{unique_suffix}"
+
+
 async def create_user(
     db: AsyncSession, 
     email: str, 
@@ -129,6 +146,8 @@ async def create_user(
     
     user = User(
         email=normalized_email,
+        user_uq_id=User.generate_user_uq_id(),
+        profile_id=generate_profile_id(name),
         password=password,
         name=name,
         image=image,
