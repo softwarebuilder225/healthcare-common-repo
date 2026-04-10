@@ -35,7 +35,10 @@ class PostType(enum.Enum):
     
     # Kitsa official
     KITSA_ANNOUNCEMENT = "kitsa_announcement"       # Official posts from Kitsa
-    
+
+    # Site/Org profile showcase
+    SITE_PROFILE = "site_profile"                   # Research site capabilities and track record
+
     # Other
     JOB_POSTING = "job_posting"                     # Job opportunities
     OTHER = "other"                                 # Other content

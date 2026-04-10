@@ -267,3 +267,40 @@ class Bookmark(Base):
 
     def __repr__(self):
         return f"<Bookmark(id={self.id}, user_id={self.user_id}, post_id={self.post_id})>"
+
+
+# ============================================================================
+# POST TEMPLATE MODEL
+# ============================================================================
+
+class PostTemplate(Base):
+    """
+    Admin-defined templates that drive the dynamic post creation UI.
+    A template is an ordered list of typed UX blocks stored as JSONB.
+    Posts created from a template freeze a snapshot of the template into
+    post_metadata so historical posts are unaffected by future template edits.
+    """
+    __tablename__ = "post_templates"
+    __table_args__ = (
+        {'schema': 'social'}
+    )
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    template_uq_id = Column(String(100), unique=True, nullable=False, index=True)
+
+    # Identity
+    name        = Column(String(255), nullable=False)
+    slug        = Column(String(100), unique=True, nullable=False, index=True)
+    description = Column(Text, nullable=True)
+    icon        = Column(String(100), nullable=True)               # lucide icon name
+
+    # Block definitions (ordered list of PostBlockDefinition objects)
+    blocks = Column(JSONB, server_default=text("'[]'::jsonb"), nullable=False)
+
+    # Flags
+    is_system  = Column(Boolean, default=False, nullable=False)   # pinned shortcut in CreatePost
+    is_active  = Column(Boolean, default=True,  nullable=False)   # visible in UI
+    is_deleted = Column(Boolean, default=False, nullable=False)   # soft delete
+
+    def __repr__(self):
+        return f"<PostTemplate(id={self.id}, slug='{self.slug}', active={self.is_active})>"
