@@ -1,3 +1,5 @@
+import uuid
+
 from sqlalchemy import Column, String, Boolean, Integer, BigInteger, ForeignKey, Text, DateTime, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import JSONB
@@ -18,10 +20,14 @@ class User(Base):
     __tablename__   = "users"
     __table_args__  = (
         UniqueConstraint('email', name='uq_users_users'),
+        UniqueConstraint('user_uq_id', name='uq_users_users_uq_id'),
+        UniqueConstraint('profile_id', name='uq_users_users_profile_id'),
         {'schema': 'users'}
     )
     
     id                          = Column(BigInteger             , primary_key=True, autoincrement=True)
+    user_uq_id                  = Column(String(255)            , nullable=False)
+    profile_id                  = Column(String(255)            , nullable=False)
     name                        = Column(String(255)            , nullable=True)
     email                       = Column(String(255)            , nullable=False)
     is_email_verified           = Column(Boolean                , nullable=False, default=False)
@@ -58,6 +64,11 @@ class User(Base):
 
     # Relationships with User Data
     answer_registry_data = relationship("UserDataAnswerRegistry", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
+    
+    @classmethod
+    def generate_user_uq_id(cls):
+        """Generate a unique user ID"""
+        return f"ku-{uuid.uuid4().hex[:8]}"
     
 
 #  Account model (for OAuth providers)

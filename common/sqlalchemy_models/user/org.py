@@ -50,7 +50,7 @@ class Organization(Base):
     name        = Column(String(255), nullable=False)
     description = Column(Text)
     logo_url    = Column(String(512))
-    is_profile_visible = Column(Boolean, default=True)
+    is_profile_visible = Column(Boolean, default=False)
 
     profile_photo_original_url   = Column(String(512))
     profile_photo_thumbnail_url  = Column(String(512))

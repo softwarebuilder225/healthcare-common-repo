@@ -20,7 +20,7 @@ def generate_profile_url(profile_type: str, profile_id: str) -> str:
     Generate the profile URL for QR code based on environment
     
     Args:
-        profile_type: Either 'org' or 'site'
+        profile_type: Either 'user', 'org' or 'site'
         profile_id: The org_uq_id or kitsa_id
         
     Returns:
@@ -34,8 +34,10 @@ def generate_profile_url(profile_type: str, profile_id: str) -> str:
         return f"{base_url}/qro/{profile_id}"
     elif profile_type == "site":
         return f"{base_url}/qrs/{profile_id}"
+    elif profile_type == "user":
+        return f"{base_url}/qru/{profile_id}"
     else:
-        raise ValueError(f"Invalid profile_type: {profile_type}. Must be 'org' or 'site'")
+        raise ValueError(f"Invalid profile_type: {profile_type}. Must be 'org', 'site' or 'user'")
 
 
 def generate_qr_code_image(url: str, size: int = 1024) -> bytes:
@@ -120,7 +122,7 @@ def generate_and_upload_qr_code(profile_type: str, profile_id: str) -> str:
     Generate QR code for a profile and upload to S3
     
     Args:
-        profile_type: Either 'org' or 'site'
+        profile_type: Either 'user', 'org' or 'site'
         profile_id: The org_uq_id or kitsa_id
         
     Returns:
@@ -150,7 +152,7 @@ async def generate_qr_code(profile_type: str, profile_id: str) -> str:
     Generate QR code for a profile and upload to S3
     
     Args:
-        profile_type: Either 'org' or 'site'
+        profile_type: Either 'user', 'org' or 'site'
         profile_id: The org_uq_id or kitsa_id
         
     Returns:
