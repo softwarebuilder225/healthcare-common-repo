@@ -2,6 +2,7 @@ import boto3
 import logging
 from typing import Optional
 
+from botocore.config import Config
 from botocore.exceptions import ClientError
 from common.utils.config_settings import get_settings
 
@@ -54,7 +55,15 @@ def invoke_bedrock_model(
     if region_name is None:
         region_name = get_settings().ENV_REGION
     model_id = _resolve_model_id(model_name)
-    client = boto3.client("bedrock-runtime", region_name=region_name)
+    client = boto3.client(
+        "bedrock-runtime",
+        region_name=region_name,
+        config=Config(
+            read_timeout=300,
+            connect_timeout=30,
+            retries={"max_attempts": 3, "mode": "standard"},
+        ),
+    )
 
     try:
         response = client.converse(
