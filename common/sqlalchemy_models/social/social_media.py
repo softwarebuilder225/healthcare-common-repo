@@ -13,7 +13,7 @@ from sqlalchemy.sql import func, text
 from datetime import datetime, timezone
 
 from common.sqlalchemy_models.base_class import Base
-from common.sqlalchemy_models.social.enums import EntityType, PostType, VisibilityType, CommentStatus
+from common.sqlalchemy_models.social.enums import EntityType, VisibilityType, CommentStatus
 
 
 # ============================================================================
@@ -37,12 +37,13 @@ class Post(Base):
     user_id = Column(BigInteger, ForeignKey('users.users.id', ondelete='CASCADE'), nullable=False)
     organization_id = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=True)  # NULL = personal post, NOT NULL = org post
     
-    # Repost reference (for post_type = REPOST)
+    # Repost reference
     parent_post_id = Column(BigInteger, ForeignKey('social.posts.id', ondelete='CASCADE'), nullable=True)  # References original post if this is a repost
+    is_repost = Column(Boolean, default=False, nullable=False)  # True if this row is a repost of another post
     
     # Content
     content = Column(Text, nullable=False)
-    post_type = Column(Enum(PostType, values_callable=lambda x: [e.value for e in x], schema='social'), nullable=False, default=PostType.UPDATE)
+    post_type = Column(String(100), nullable=False, server_default='update')
     visibility = Column(Enum(VisibilityType, values_callable=lambda x: [e.value for e in x], schema='social'), nullable=False, default=VisibilityType.PUBLIC)
     
     # Tags and additional data
@@ -69,7 +70,7 @@ class Post(Base):
     
     def __repr__(self):
         org_info = f", org_id={self.organization_id}" if self.organization_id else ""
-        return f"<Post(id={self.id}, user_id={self.user_id}{org_info}, type='{self.post_type.value}')>"
+        return f"<Post(id={self.id}, user_id={self.user_id}{org_info}, type='{self.post_type}')>"
 
 
 class PostMedia(Base):
@@ -267,3 +268,37 @@ class Bookmark(Base):
 
     def __repr__(self):
         return f"<Bookmark(id={self.id}, user_id={self.user_id}, post_id={self.post_id})>"
+
+
+# ============================================================================
+# POST TEMPLATE MODEL
+# ============================================================================
+
+class PostTemplate(Base):
+    """
+    Admin-defined templates that drive the dynamic post creation UI.
+    A template is an ordered list of typed UX blocks stored as JSONB.
+    Posts created from a template freeze a snapshot of the template into
+    post_metadata so historical posts are unaffected by future template edits.
+    """
+    __tablename__ = "post_templates"
+    __table_args__ = (
+        {'schema': 'social'}
+    )
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    template_uq_id = Column(String(100), unique=True, nullable=False, index=True)
+
+    # Identity
+    name        = Column(String(255), nullable=False)
+    description = Column(Text, nullable=True)
+    icon        = Column(String(512), nullable=True)               # lucide icon name
+
+    # Block definitions (ordered list of PostBlockDefinition objects)
+    blocks = Column(JSONB, server_default=text("'[]'::jsonb"), nullable=False)
+
+    # Visibility
+    is_public = Column(Boolean, default=True, nullable=False)  # True = visible in post creation modal
+
+    def __repr__(self):
+        return f"<PostTemplate(id={self.id}, uq_id='{self.template_uq_id}', public={self.is_public})>"

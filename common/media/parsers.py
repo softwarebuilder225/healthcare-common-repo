@@ -246,10 +246,10 @@ def parse_enum_from_form(value: Optional[str], enum_class, default):
         Enum value or default
         
     Example:
-        post_type = parse_enum_from_form(
-            form_data.get("post_type"),
-            PostType,
-            PostType.GENERAL
+        visibility = parse_enum_from_form(
+            form_data.get("visibility"),
+            VisibilityType,
+            VisibilityType.PUBLIC
         )
     """
     if not value:
