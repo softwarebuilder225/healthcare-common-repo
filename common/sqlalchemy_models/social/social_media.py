@@ -37,9 +37,8 @@ class Post(Base):
     user_id = Column(BigInteger, ForeignKey('users.users.id', ondelete='CASCADE'), nullable=False)
     organization_id = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=True)  # NULL = personal post, NOT NULL = org post
     
-    # Repost reference
-    parent_post_id = Column(BigInteger, ForeignKey('social.posts.id', ondelete='CASCADE'), nullable=True)  # References original post if this is a repost
-    is_repost = Column(Boolean, default=False, nullable=False)  # True if this row is a repost of another post
+    # Repost reference — non-NULL means this row is a repost of another post
+    parent_post_id = Column(BigInteger, ForeignKey('social.posts.id', ondelete='CASCADE'), nullable=True)
     
     # Content
     content = Column(Text, nullable=False)
