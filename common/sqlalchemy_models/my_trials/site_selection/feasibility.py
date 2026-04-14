@@ -79,7 +79,7 @@ class FeasibilityFormSent(Base):
     """Model for tracking organizations that a feasibility form is shared with"""
     __tablename__ = "feasibility_forms_sent"
     __table_args__ = (
-        UniqueConstraint('form_uq_id', 'response_org_id', name='uq_feasibility_form_sent'),
+        UniqueConstraint('form_uq_id', 'response_org_id', 'site_selection_site_id', name='uq_feasibility_form_sent'),
         {'schema': 'site_selection'}
     )
     
@@ -87,6 +87,7 @@ class FeasibilityFormSent(Base):
     form_uq_id              = Column(String(16), ForeignKey('site_selection.feasibility_form_trial.form_uq_id', ondelete="CASCADE"), nullable=False)
     trial_id                = Column(BigInteger, ForeignKey('my_trials.my_trials.id', ondelete='CASCADE'), nullable=True)
     module_id               = Column(BigInteger, ForeignKey('my_trials.my_trial_modules.id', ondelete='CASCADE'), nullable=True)
+    site_selection_site_id  = Column(BigInteger, ForeignKey('site_selection.my_site_selection_sites.id', ondelete="CASCADE"), nullable=False)
     response_org_id         = Column(BigInteger, ForeignKey('users.organizations.id', ondelete='CASCADE'), nullable=False)  # Organization receiving/responding to the form
     
     # Response tracking
