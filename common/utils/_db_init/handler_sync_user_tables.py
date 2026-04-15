@@ -38,7 +38,7 @@ def get_db_connection(db_type: str):
     if settings.RUN_LOCAL:
         host = '127.0.0.1'
         port = settings.get_local_db_port(db_type)
-        sslmode = 'disable'
+        sslmode = 'require'
     else:
         host = proxy_endpoint
         port = 5432
@@ -268,28 +268,77 @@ def create_enum_types(source_conn, target_conn, schema: str, table: str):
 
 def replicate_table_structure(source_conn, target_conn, schema: str, table: str):
     """
-    Check if table exists in target. If not, create it with same structure as source.
+    Ensure target table has all columns from source.
+    - If the table does not exist, create it fresh from source DDL.
+    - If it exists, ADD any missing columns only — never DROP the table,
+      as that would cascade-delete FK-dependent data in the target DB.
     """
-    if table_exists(target_conn, schema, table):
-        print(f"✓ Table {schema}.{table} already exists in target")
-        return
-    
-    print(f"  Creating table {schema}.{table} in target...")
-    
-    # Ensure schema exists
+    # Ensure schema exists in target
     create_schema_if_not_exists(target_conn, schema)
-    
+
     # Create enum types if needed
     create_enum_types(source_conn, target_conn, schema, table)
-    
-    # Get DDL from source
-    ddl = get_table_ddl(source_conn, schema, table)
-    
-    # Create table in target
+
+    if not table_exists(target_conn, schema, table):
+        print(f"  Table {schema}.{table} does not exist in target — creating...")
+        ddl = get_table_ddl(source_conn, schema, table)
+        with target_conn.cursor() as cur:
+            cur.execute(ddl)
+        print(f"  ✓ Created table {schema}.{table} in target")
+        return
+
+    # Table exists — check for missing columns and add them safely
+    with source_conn.cursor() as src_cur:
+        src_cur.execute("""
+            SELECT
+                c.column_name,
+                c.data_type,
+                c.character_maximum_length,
+                c.is_nullable,
+                c.column_default,
+                c.udt_name
+            FROM information_schema.columns c
+            WHERE c.table_schema = %s AND c.table_name = %s
+            ORDER BY c.ordinal_position
+        """, (schema, table))
+        source_cols = {row[0]: row for row in src_cur.fetchall()}
+
+    with target_conn.cursor() as tgt_cur:
+        tgt_cur.execute("""
+            SELECT column_name FROM information_schema.columns
+            WHERE table_schema = %s AND table_name = %s
+        """, (schema, table))
+        target_col_names = {row[0] for row in tgt_cur.fetchall()}
+
+    missing = {name: info for name, info in source_cols.items() if name not in target_col_names}
+
+    if not missing:
+        print(f"  ✓ Table {schema}.{table} already has all source columns")
+        return
+
+    print(f"  Table {schema}.{table} is missing columns: {list(missing.keys())} — adding them...")
     with target_conn.cursor() as cur:
-        cur.execute(ddl)
-    
-    print(f"✓ Created table {schema}.{table} in target")
+        for col_name, (_, data_type, char_len, is_nullable, col_default, udt_name) in missing.items():
+            if data_type == 'USER-DEFINED':
+                col_type = f'"{schema}".{udt_name}'
+            elif data_type == 'character varying':
+                col_type = f'VARCHAR({char_len})' if char_len else 'VARCHAR'
+            elif data_type == 'timestamp with time zone':
+                col_type = 'TIMESTAMP WITH TIME ZONE'
+            elif data_type == 'timestamp without time zone':
+                col_type = 'TIMESTAMP'
+            else:
+                col_type = data_type.upper()
+
+            null_clause = '' if is_nullable == 'YES' else ' NOT NULL'
+            default_clause = f' DEFAULT {col_default}' if col_default and not col_default.startswith('nextval') else ''
+
+            cur.execute(
+                f'ALTER TABLE "{schema}"."{table}" ADD COLUMN IF NOT EXISTS "{col_name}" {col_type}{default_clause}'
+            )
+            print(f"    ✓ Added column {col_name} {col_type}")
+
+
 
 
 def setup_replication():
@@ -322,7 +371,28 @@ def setup_replication():
         print("=" * 60)
         print("STEP 0: Verify and create table structures")
         print("=" * 60)
-        
+
+        # Drop any existing subscription on target first — required before DROP TABLE
+        print("\nDropping existing subscription on target (if any)...")
+        with get_db_connection(TARGET_TYPE) as target_conn:
+            with target_conn.cursor() as cur:
+                cur.execute("DROP SUBSCRIPTION IF EXISTS portal_users_orgs_sub")
+                print("  ✓ Subscription portal_users_orgs_sub dropped (or did not exist)")
+
+        # Drop any orphaned replication slot on source
+        print("Dropping orphaned replication slot on source (if any)...")
+        with get_db_connection(SOURCE_TYPE) as source_conn:
+            with source_conn.cursor() as cur:
+                cur.execute("""
+                    SELECT slot_name FROM pg_replication_slots
+                    WHERE slot_name = 'portal_users_orgs_sub'
+                """)
+                if cur.fetchone():
+                    cur.execute("SELECT pg_drop_replication_slot('portal_users_orgs_sub')")
+                    print("  ✓ Replication slot dropped from source")
+                else:
+                    print("  ✓ No orphaned replication slot found")
+
         with get_db_connection(SOURCE_TYPE) as source_conn:
             print("✓ Connected to source database (website)")
             
@@ -696,6 +766,6 @@ a fresh replication user with new credentials.
 
 if __name__ == "__main__":
     # Set environment just like other handlers
-    os.environ['STAGE'] = 'prd'
+    os.environ['STAGE'] = 'dev'
     
     setup_replication()
