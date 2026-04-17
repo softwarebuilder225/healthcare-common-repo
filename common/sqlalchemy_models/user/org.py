@@ -106,6 +106,7 @@ class OrganizationMember(Base):
     role            = Column(Enum(OrganizationRoleType, values_callable=lambda x: [e.value for e in x], schema='users'), nullable=False, default="member")
     permissions     = Column(JSONB, default={})
     is_active       = Column(Boolean, default=False, nullable=False)
+    is_public       = Column(Boolean, default=False, nullable=False)  # visible on user public profile
     
     
     # Relationships - use string references instead of imported classes
