@@ -68,7 +68,8 @@ class MyTrialDataHubEmbedding(Base):
     
     embedding_type                  = Column(String(50), nullable=False, default='summary')  # 'summary', 'full_text', 'chunk'
     chunk_index                     = Column(Integer)  # For chunked embeddings of large documents
-    
+    chunk_metadata                  = Column(postgresql.JSONB, nullable=True)  # Section provenance for docling chunks
+
     text_content                    = Column(Text, nullable=False)  # The text that was embedded
     content_token_length            = Column(Integer)
     embedding                       = Column(Vector(1024), nullable=False)  # AWS Bedrock Nova Multimodal @ 1024 dimensions
