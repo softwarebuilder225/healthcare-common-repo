@@ -20,6 +20,7 @@ Requirements:
 
 import asyncio
 import hashlib
+import itertools
 import json
 import logging
 from functools import wraps
@@ -337,7 +338,13 @@ def with_cache_invalidation(
         async def wrapper(*args, **kwargs):
             # Execute the handler first
             result = await func(*args, **kwargs)
-            
+
+            # Only invalidate after a successful mutation — avoid evicting good cache on error responses
+            result_status = getattr(result, 'status', None)
+            status_value = result_status.value if hasattr(result_status, 'value') else str(result_status) if result_status is not None else None
+            if status_value is not None and status_value != "success":
+                return result
+
             # Invalidate cache in background (non-blocking)
             if enabled:
                 try:
@@ -416,7 +423,7 @@ async def invalidate_cache_for_entities(
     Example usage:
         # Invalidate site list cache for multiple organizations
         await invalidate_cache_for_entities(
-            keys=["site_list/table", "profile/org/managed_sites"],
+            keys=["site_list/table", "profile/org/sites"],
             invalidation_params={"org_id": [1, 2, 3]},
             redis=redis
         )
@@ -440,40 +447,20 @@ async def invalidate_cache_for_entities(
         return
     
     try:
-        # Expand invalidation params into list of value combinations
-        # If any param has a list value, we need to create separate patterns for each value
-        param_combinations = []
-        
-        # Convert all values to lists for uniform processing
-        params_as_lists = {}
-        for param_name, param_value in invalidation_params.items():
-            if isinstance(param_value, list):
-                params_as_lists[param_name] = param_value
-            else:
-                params_as_lists[param_name] = [param_value]
-        
-        # If we have list values, create a pattern for each value
-        # For now, assuming single-level expansion (all params have single values or one param has list)
-        max_length = max(len(v) for v in params_as_lists.values())
-        
-        if max_length == 1:
-            # Simple case: all single values
-            inv_parts = [f"{k}={v[0]}" for k, v in params_as_lists.items()]
-            param_combinations.append(":".join(inv_parts))
-        else:
-            # Complex case: at least one list value
-            # Expand lists into separate patterns
-            for param_name, param_values in params_as_lists.items():
-                if len(param_values) > 1:
-                    # This is the list param - create pattern for each value
-                    for value in param_values:
-                        inv_str = f"{param_name}={value}"
-                        param_combinations.append(inv_str)
-                    break  # Handle one list param for now
-            else:
-                # Fallback: create single pattern
-                inv_parts = [f"{k}={v[0]}" for k, v in params_as_lists.items()]
-                param_combinations.append(":".join(inv_parts))
+        # Build every (key, value) combination using the cartesian product of all
+        # param values.  Insertion order of invalidation_params is preserved so
+        # that the generated patterns match the key shapes produced by
+        # _generate_cache_key (which follows invalidation_keys order).
+        # Callers must pass params in the same order as invalidation_keys.
+        keys_in_order  = list(invalidation_params.keys())
+        values_as_lists = [
+            v if isinstance(v, list) else [v]
+            for v in invalidation_params.values()
+        ]
+        param_combinations = [
+            ":".join(f"{k}={v}" for k, v in zip(keys_in_order, combo))
+            for combo in itertools.product(*values_as_lists)
+        ]
         
         # Use shared invalidation logic
         total_deleted = await _invalidate_by_patterns(redis, keys, param_combinations)
@@ -498,7 +485,7 @@ async def add_cache_for_entities(
     Uses the EXACT same key generation logic as @with_cache decorator.
     
     Args:
-        key: Cache key identifier (e.g., "profile/org/managed_sites")
+        key: Cache key identifier (e.g., "profile/org/sites")
         invalidation_keys: List of param names that are entity identifiers (e.g., ["active_org_id"])
         data: Data to cache (should be StandardResponse or dict)
         ttl: Time to live in seconds (default: 24 hours = 86400s)
@@ -508,7 +495,7 @@ async def add_cache_for_entities(
     Example usage:
         # Just pass locals() to capture all parameters automatically!
         await add_cache_for_entities(
-            key="profile/org/managed_sites",
+            key="profile/org/sites",
             invalidation_keys=["active_org_id"],
             data=result,
             ttl=1800,  # 30 minutes

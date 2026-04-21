@@ -1,436 +1,372 @@
-# Redis Route-Level Caching Guide
+# Common Redis Cache Guide
 
-## Overview
+This directory contains shared cache utilities used by application repos. Keep
+cache behavior predictable across repos: use stable key shapes, scope cached data
+explicitly, invalidate only the affected cache families, and test key contracts.
 
-The `route_cache.py` module provides a general-purpose caching decorator for FastAPI routes. It supports:
-- ✅ Read-through caching for GET requests
-- ✅ Background cache updates (non-blocking)
-- ✅ Automatic cache invalidation for mutations
-- ✅ Configurable TTL per route
-- ✅ Smart cache key generation with invalidation keys
+## Available Patterns
 
-## Quick Start
+### 1. Route Decorator Cache
 
-### 1. Basic Read-Through Cache
+Use `with_cache` for straightforward read-through caching of route handlers that
+return `StandardResponse`.
 
 ```python
 from common.cache.route_cache import with_cache
-from common.cache.redis_dependencies import RedisSession
-from common.models.api_models import StandardResponse
+from common.models.api_models import ResponseStatus, StandardResponse
 
-@router.get("/endpoint")
-@with_cache(key="my_endpoint", invalidation_keys=["user_id"])  # ttl defaults to 24 hours
-async def my_endpoint(
-    redis: RedisSession,  # ✅ REQUIRED for caching
-    user_id: str,         # ✅ Used for cache invalidation
-    param1: str,          # ✅ Included in cache key
-    param2: int           # ✅ Included in cache key
-):
-    # Your handler logic
-    return StandardResponse(status=ResponseStatus.SUCCESS, data={...})  # ✅ Required structure
+
+@router.get("/profiles/{profile_id}")
+@with_cache(key="profile/info", invalidation_keys=["profile_id"], ttl=900)
+async def get_profile(profile_id: str, db: DBSession):
+    data = await load_profile(profile_id, db)
+    return StandardResponse(
+        status=ResponseStatus.SUCCESS,
+        message="Profile loaded",
+        data=data,
+    )
 ```
 
-**How it works:**
-1. First request → Cache MISS → Execute handler → Store result (if status="success") → Return
-2. Subsequent requests with same params → Cache HIT → Return cached result immediately
-3. After TTL expires (24 hours default) → Cache MISS → Repeat cycle
-4. Responses with status="error" are NOT cached
-5. Cache key includes invalidation parameter values: `cache:my_endpoint:user_id=123:hash=abc123`
+Current key shape:
 
-### 2. Cache Invalidation for Mutations
+```text
+profile/info:profile_id=abc:hash=12charmd5
+```
 
-Automatically clear cache after POST/PUT/DELETE using the same API:
+The decorator:
+
+- Gets the Redis client internally with `get_redis_client()`.
+- Excludes common dependencies from key hashing: `db`, `redis`, `user_context`,
+  `request`, `response`, and `background_tasks`.
+- Includes invalidation key values as readable key components.
+- Hashes all remaining parameters so pagination, filters, and sort options get
+  distinct cache entries.
+- Caches only responses whose `.status` value is `"success"`.
+- Returns cached data as the deserialized JSON value.
+
+Do not add a route-level Redis dependency just for `with_cache`; the decorator
+does not require one.
+
+Important compatibility note: in the current helper implementation, cache hits
+may return a deserialized `dict` while cache misses return the original response
+object. HTTP JSON output is usually the same, but wrappers or middleware that
+expect `.status` or `.data` attributes can behave differently on cache hits.
+Prefer rehydrating cached `StandardResponse` values in the helper before relying
+on object attributes after `with_cache`.
+
+### 2. Route Decorator Invalidation
+
+Use `with_cache_invalidation` when a mutation route can extract the same entity
+keys used by the matching read cache.
 
 ```python
 from common.cache.route_cache import with_cache_invalidation
+from common.models.api_models import ResponseStatus, StandardResponse
 
-@router.post("/trials/update")
-@with_cache_invalidation(keys=["site_trials"], invalidation_keys=["profile_id"])
-async def update_trial(
-    redis: RedisSession,  # ✅ REQUIRED
-    profile_id: str,      # ✅ Extracted for invalidation pattern
-    data: TrialUpdate
-):
-    # Handler logic - executes first
-    result = update_trial_in_db(data)
-    
-    # Cache invalidation happens in background after return
-    # Invalidates pattern: cache:site_trials:profile_id={profile_id}:*
-    return StandardResponse(status=ResponseStatus.SUCCESS, data=result)
-```
 
-**Invalidation patterns:**
-- Automatically built from `keys` and `invalidation_keys` parameters
-- `keys=["site_trials"], invalidation_keys=["profile_id"]` with `profile_id="mayo-clinic"` 
-  → Pattern: `cache:site_trials:profile_id=mayo-clinic:*`
-- Only invalidates caches for the specific resource being updated
-
-### 3. Combined Cache + Invalidation
-
-```python
-@router.put("/sites/{profile_id}/trials")
-@with_cache_invalidation(keys=["site_trials", "site_detail"], invalidation_keys=["profile_id"])
-@with_cache(key="site_trial_update", invalidation_keys=["profile_id"])
-async def update_site_trials(
-    redis: RedisSession,
-    profile_id: str,  # ✅ Used for both caching and invalidation
-    data: TrialUpdate
-):
-    # Both caching and invalidation applied
-    # Invalidates: cache:site_trials:profile_id={profile_id}:*
-    #              cache:site_detail:profile_id={profile_id}:*
-    return StandardResponse(status=ResponseStatus.SUCCESS, data={...})
-```
-
-## Configuration Options
-
-### `@with_cache` Parameters
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `key` | str | **required** | Identifier for cache keys (e.g., "site_trials") |
-| `invalidation_keys` | List[str] | **required** | Parameters to extract for cache invalidation (e.g., ["profile_id"]) |
-| `ttl` | int | 86400 (24 hours) | Time to live in seconds |
-| `enabled` | bool | True | Whether caching is enabled |
-
-**Note:** Decorator automatically:
-- **Raises TypeError** if response doesn't have `.status` attribute
-- Embeds invalidation key values in cache key structure: `cache:{key}:{inv_key=value}:hash={params}`
-- Includes remaining function parameters in hashed portion
-- Excludes `db`, `redis`, `user_context`, `request`, `response`, `background_tasks
-- Excludes `db`, `redis`, `user_context`, `request`, `response` from cache key
-- Updates cache in background (non-blocking)
-
-### `@with_cache_invalidation` Parameters
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `keys` | List[str] | **required** | Cache key identifiers to invalidate (e.g., ["site_trials", "site_qa"]) |
-| `enabled` | bool | True | Whether cache invalidation is enabled |
-| `invalidation_keys` | List[str] | **required** | Parameters to extract for building invalidation pattern (e.g., ["profile_id"]) |
-
-**How it works:**
-- Extracts values from function parameters matching `invalidation_keys`
-- Builds pattern: `cache:{key}:{inv_key1=val1}:{inv_key2=val2}:*`
-- Example: `keys=["site_trials"], invalidation_keys=["profile_id"]` with `profile_id="mayo-clinic"`
-  → Invalidates: `cache:site_trials:profile_id=mayo-clinic:*`
-
-## Cache Key Generation
-
-Cache keys are **automatically generated** with a two-part structure:
-
-**Structure:** `cache:{key}:{invalidation_keys}:hash={params_hash}`
-
-**Example:**
-```python
-@with_cache(key="site_trials", invalidation_keys=["profile_id"])
-async def get_trials(
-    redis: RedisSession,    # ❌ Excluded
-    db: DBSession,          # ❌ Excluded
-    profile_id: str,        # ✅ Extracted to invalidation part
-    page: int = 0,          # ✅ Hashed in params
-    limit: int = 10         # ✅ Hashed in params
-):
-    pass
-```
-
-**Generated cache key:** `cache:site_trials:profile_id=mayo-clinic:hash=a1b2c3d4`
-- `site_trials` = key identifier
-- `profile_id=mayo-clinic` = invalidation key values (enables precise invalidation)
-- `hash=a1b2c3d4` = MD5 hash of remaining params `{"page": 0, "limit": 10}`
-
-**Benefits:**
-- Same parameters → same cache key
-- Different parameters → different cache key
-- **Precise invalidation:** Pattern `cache:site_trials:profile_id=mayo-clinic:*` only invalidates mayo-clinic's caches
-- Other sites' caches remain intact
-
-## Real-World Examples
-
-### Example 1: Site Detail Trials (Current Implementation)
-
-```python
-@sites_router.get("/detail/trials")
-@with_cache(key="site_trials", invalidation_keys=["profile_id"], ttl=1800)  # 30 minutes
-async def site_detail_trials(
-    db: DBSession,
-    redis: RedisSession,
-    profile_id: str,
-    page: int = 0,
-    limit: int = 10,
-    sort_by: str = "start_date",
-    sort_dir: str = "desc"
-):
-    result = await handler_site_detail_trials(request, db)
-    # Must return StandardResponse(status=ResponseStatus.SUCCESS, ...)
-    return result
-    return await handler_site_detail_trials(request, db)
-```
-
-**Cache key example:** `cache:site_trials:profile_id=mayo-clinic:hash=f3a8b9c1`
-
-### Example 2: Site Updates with Invalidation
-
-```python
-@manage_sites_router.post("/trials/add")
-@with_cache_invalidation(keys=["site_trials"], invalidation_keys=["profile_id"])
-async def add_site_trial(
-    form: AddSiteTrialForm,  # Contains profile_id
-    db: DBSession,
-    redis: RedisSession
-):
-    # After successful execution, invalidates:
-    # cache:site_trials:profile_id={form.profile_id}:*
-    return await handler_trial_addition(form, db)
-
-@manage_sites_router.put("/qa/{profile_id}")
-@with_cache_invalidation(keys=["site_qa", "site_detail_info"], invalidation_keys=["profile_id"])
-async def update_site_qa(
-    profile_id: str,
-    qa_data: UpdateSiteQAForm,
-    db: DBSession,
-    redis: RedisSession
-):
-    # Invalidates both site_qa and site_detail_info caches
-    # for the specific profile_id only
-    return await handler_update_site_qa(qa_data, db)
-```
-
-### Example 3: Team Members with Query Parameter for Invalidation
-
-```python
-@manage_sites_router.put("/team-members/{member_id}")
-@with_cache_invalidation(keys=["site_team_members"], invalidation_keys=["profile_id"])
-async def update_site_team_member(
-    member_id: int,
-    update_data: UpdateSiteMemberForm,
-    db: DBSession,
-    redis: RedisSession,
-    profile_id: str = Query(..., description="Profile ID of the site")  # ✅ For cache invalidation
-):
-    # Even though route uses member_id, we pass profile_id for precise invalidation
-    # Invalidates: cache:site_team_members:profile_id={profile_id}:*
-   Monitoring & Debuggingm common.cache.route_cache import cache_stats
-
-print(cache_stats)  # Cache Stats - Hits: 150, Misses: 50, Hit Rate: 75.00%
-```
-
-### Enable Debug Logging
-
-```python
-import logging
-logging.getLogger('common.cache.route_cache').setLevel(logging.DEBUG)
-```
-
-## Best Practices
-
-### ✅ DO
-
-1. **Always add `redis: RedisSession` parameter** to cached routes
-2. **Always specify `invalidation_keys`** parameter - it's mandatory for `@with_cache`
-3. **Use descriptive `key` values** (e.g., "site_trials", not "st")
-4. **Set appropriate TTL** based on data change frequency (default: 3 hours)
-5. **Use consistent invalidation keys** across related GET and mutation endpoints
-6. **Return `StandardResponse` or objects with `.status` attribute**
-7. **Include identifying parameters** (e.g., `profile_id`, `user_id`) in function signature
-8. **Use same `invalidation_keys` in both `@with_cache` and `@with_cache_invalidation`** for precise invalidation
-
-### ❌ DON'T
-
-1. **Don't forget `redis: RedisSession` parameter** - caching will silently fail
-2. **Don't forget `invalidation_keys` parameter** - it's required
-3. **Don't use different invalidation keys** between cache and invalidation decorators
-4. **Don't return plain dicts without `.status` attribute**
-5. **Don't cache sensitive data** without user isolation (missing `user_id` in invalidation_keys)
-6. **Don't use broad invalidation patterns** - use precise invalidation_keys instead
-7. **Don't forget to add pagination params** if endpoint supports pagination
-
-## Critical Implementation Requirements
-
-### 1. Function Signature Design
-
-**Invalidation keys must match between cache and invalidation decorators** for precise cache clearing:
-
-✅ **Correct - Matching invalidation keys:**
-```python
-@sites_router.get("/detail/trials")
-@with_cache(key="site_trials", invalidation_keys=["profile_id"])  # ✅ Uses profile_id
-async def get_site_trials(
-    redis: RedisSession,
-    profile_id: str,  # ✅ Included in cache key structure
-    page: int = 0
-):
-    pass
-INFO)
-```
-
-**Log messages you'll see:**
-- `Cache HIT: cache:site_trials:profile_id=mayo-clinic:hash=abc123` - Data served from cache
-- `Cache MISS: cache:site_trials:profile_id=mayo-clinic:hash=abc123` - Computing fresh data
-- `Cached data for cache:site_trials:... (TTL: 86400s)` - Successfully stored in cache
-- `Invalidated 5 cache keys matching pattern: cache:site_trials:profile_id=mayo-clinic:*` - Cache cleared
-- `CACHE ERROR in 'my_handler': Handler must return StandardResponse...` - Validation errornage_sites_router.post("/trials/add")
-@with_cache_invalidation(keys=["site_trials"], invalidation_keys=["profile_id"])  # ✅ Same keys
-async def add_trial(24 hours)
-5. **Use consistent invalidation keys** across related GET and mutation endpoints
-6. **Must return `StandardResponse(status=ResponseStatus.SUCCESS, ...)`** - decorator raises TypeError otherwise
-    data: TrialData
-):
-    pass
-```
-
-**Result:** Adding a trial for `profile_id="mayo-clinic"` invalidatbe skipped
-2. **Don't forget `invalidation_keys` parameter** - it's required
-3. **Don't use different invalidation keys** between cache and invalidation decorators
-4. **Don't return plain dicts** - will raise TypeError (must be StandardResponse)
-@with_cache(key="site_trials", invalidation_keys=["site_id"])  # ❌ Uses site_id
-async def get_site_trials(redis: RedisSession, site_id: int, ...):
-    pass
-
-@with_cache_invalidation(keys=["site_trials"], invalidation_keys=["profile_id"])  # ❌ Uses profile_id
-async def add_trial(redis: RedisSession, profile_id: str, ...):
-    pass
-```
-
-**Result:** Cache invalidation fails because keys don't match (`site_id` vs `profile_id`).
-
-### 2. Response Structure Requirements
-
-The decorator **only caches responses with `status="success"`** and requires responses to have a `.status` attribute:
-
-✅ **Correct - StandardResponse:**
-```python
-from common.models.api_models import StandardResponse, ResponseStatus
-
-@with_cache(key="my_endpoint", invalidation_keys=[])
-async def my_endpoint(redis: RedisSession, ...):
+@router.put("/profiles/{profile_id}")
+@with_cache_invalidation(keys=["profile/info"], invalidation_keys=["profile_id"])
+async def update_profile(profile_id: str, form: UpdateProfileForm, db: DBSession):
+    await save_profile(profile_id, form, db)
     return StandardResponse(
-        status=ResponseStatus.SUCCESS,  # ✅ Will be cached
-        data={"results": [...]}
+        status=ResponseStatus.SUCCESS,
+        message="Profile updated",
+        data={"profile_id": profile_id},
     )
 ```
 
-✅ **Correct - Custom class with .status:**
-```python
-class MyResponse:
-    def __init__(self, status, data):
-        self.status = status
-        self.data = data
+Expected invalidation pattern:
 
-@with_cache(key="my_endpoint")
-async def my_endpoint(redis: RedisSession, ...):
-    return MyResponse(status="success", data={...})  # ✅ Will be cached
+```text
+profile/info:profile_id=abc:*
 ```
 
-❌ **Wrong - Plain dict:**
+The mutation should invalidate only after the underlying write succeeds. If the
+implementation does not success-gate invalidation yet, add that behavior before
+using the decorator on high-value or broad cache families.
+
+### 3. Manual Entity Invalidation
+
+Use `invalidate_cache_for_entities` when invalidation happens outside a decorator
+or when the entity IDs are computed after the handler runs.
+
 ```python
-@with_cache(key="my_endpoint")
-async def my_endpoint(redis: RedisSession, ...):
-    return {"status": "success", "data": {...}}  # ❌ ERROR: no .status attribute
+from common.cache.route_cache import invalidate_cache_for_entities
+
+
+await invalidate_cache_for_entities(
+    keys=["profile/info", "profile/photos"],
+    invalidation_params={"profile_id": profile_id},
+    redis=redis,
+)
 ```
 
-❌ **Wrong - Error responses:**
+This scans and deletes patterns shaped like:
+
+```text
+profile/info:profile_id=abc:*
+profile/photos:profile_id=abc:*
+```
+
+The helper also accepts list values for single-parameter fan-out:
+
 ```python
-@with_cache(key="my_endpoint")
-async def my_endpoint(redis: RedisSession, ...):
-    return StandardResponse(
-        status="error",  # ❌ NOT cached (only success cached)
-        message="Something went wrong"
+await invalidate_cache_for_entities(
+    keys=["profile/info"],
+    invalidation_params={"profile_id": ["abc", "def"]},
+    redis=redis,
+)
+```
+
+If `invalidation_params` contains both list and non-list values, verify the
+helper preserves every parameter in every generated pattern. A buggy
+implementation can accidentally turn:
+
+```python
+{"profile_id": ["a", "b"], "org_id": "1"}
+```
+
+into broad patterns like `profile_id=a:*` and `profile_id=b:*`, dropping
+`org_id=1`. The safe behavior is to generate complete combinations such as
+`profile_id=a:org_id=1:*` and `profile_id=b:org_id=1:*`.
+
+### 4. Redirect Cache
+
+Use `with_redirect_cache` for routes that return `RedirectResponse`, such as QR
+redirects.
+
+```python
+from common.cache.route_cache import with_redirect_cache
+
+
+@router.get("/qr/{kitsa_id}")
+@with_redirect_cache(key="profile/qr_redirect", invalidation_keys=["kitsa_id"], ttl=432000)
+async def redirect_qr(kitsa_id: str, db: DBSession):
+    target = await resolve_redirect(kitsa_id, db)
+    return RedirectResponse(url=target, status_code=301)
+```
+
+Redirect caches should be invalidated when the identifier or destination changes.
+
+### 5. Manual Cache-Aside
+
+Use manual cache-aside when the cached payload needs compression, custom
+serialization, a non-`StandardResponse` shape, per-request timeouts, or post-cache
+enrichment.
+
+```python
+import hashlib
+import json
+
+from common.cache.redis_config import get_redis_client
+
+
+CACHE_TTL = 600
+
+
+def make_search_key(filters: dict, page: int, limit: int) -> str:
+    key_data = json.dumps(
+        {"filters": filters, "page": page, "limit": limit},
+        sort_keys=True,
+        default=str,
     )
+    key_hash = hashlib.md5(key_data.encode()).hexdigest()[:16]
+    return f"search/results:hash={key_hash}"
+
+
+async def search_handler(form: SearchForm, db: DBSession):
+    cache_key = make_search_key(form.filters, form.page, form.limit)
+    redis = await get_redis_client()
+
+    cached = None
+    if redis:
+        raw = await redis.get(cache_key)
+        cached = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw) if raw else None
+
+    if cached is None:
+        cached = await query_shared_results(form, db)
+        if redis:
+            await redis.setex(cache_key, CACHE_TTL, json.dumps(cached, default=str).encode("utf-8"))
+
+    # Add viewer-specific fields after reading the shared cache.
+    if form.user_id:
+        cached = await enrich_for_user(cached, form.user_id, db)
+
+    return cached
 ```
 
-### 3. Parameter Types Handled
+Never store user-specific fields in a shared cache blob. Add user-specific fields
+after cache reads, or include `user_id` in the key if the full payload is
+user-specific.
 
-The cache decorator works with **all FastAPI parameter types**:
+## Key Design
 
-```python
-from fastapi import Query, Path, Body, Form
-❌ **Wrong - Plain dict:**
-```python
-@with_cache(key="my_endpoint", invalidation_keys=[])
-async def my_endpoint(redis: RedisSession, ...):
-    return {"status": "success", "data": {...}}  # ❌ TypeError
-    # All parameters above are included in cache key
-    # Same values = same cache, regardless of source (path/query/body/form)
-    pass
+Prefer readable prefixes plus deterministic hashes:
+
+```text
+{family}:{entity_key=value}:hash={params_hash}
+{family}:hash={params_hash}
 ```
+
+Examples:
+
+```text
+profile/info:profile_id=abc:hash=123456789abc
+search/results:org_id=42:hash=123456789abc
+reference/countries:hash=123456789abc
+```
+
+Rules:
+
+- Use `/` to group cache families, for example `profile/info`.
+- Use stable entity names such as `profile_id`, `user_id`, `org_id`, or
+  `trial_id`.
+- Put invalidation entity values before `hash=...`.
+- Include all result-changing filters, pagination, sort options, and feature
+  flags in the hashed portion.
+- Do not include auth or dependency objects in the hashed portion.
+- Do not use a `cache:` prefix unless the local Redis namespace requires it.
+- Avoid ad hoc broad patterns such as `family:*` unless the cache family is truly
+  global or the audit plan records the reason.
+- Treat wildcard key families such as `profile/org/*` as Redis glob patterns.
+  They can be useful for entity-wide invalidation, but they are subtle and must
+  be covered by tests.
+
+## Invalidation Rules
+
+1. Cache writes and invalidations must use the same family and entity key names.
+2. Mutations should invalidate only after a successful database change.
+3. Prefer entity-scoped invalidation over whole-family invalidation.
+4. If a mutation affects multiple entities, fan out over those entity IDs.
+5. If a mutation changes global reference data, use an intentional family-wide
+   helper or a documented `scan_iter` pattern.
+6. If cached data depends on joined tables, the mutation matrix must include all
+   writes to those tables.
+7. If a cache key has no invalidator, the TTL must be short enough to be safe.
+8. If an invalidation key has no matching writer, remove it or document it as a
+   cross-service cache.
+9. If a cache client factory supports multiple Redis or Valkey clusters, cache
+   client instances by cluster identifier. A single global client can silently
+   route calls for one cluster to another after the first initialization.
+10. For high-traffic expensive caches, consider stampede protection. Without a
+    lock or stale-while-revalidate strategy, many concurrent requests can hit the
+    database at once after expiry.
 
 ## TTL Guidelines
 
-| Data Type | Recommended TTL | Reasoning |
-|-----------|-----------------|-----------|
-| Static content (e.g., featured sites) | 3600s (1 hour) | Changes infrequently |
-| Trial lists | 1800s (30 min) | Moderate change rate |
-| Site details | 900s (15 min) | May update frequently |
-| Search results | 600s (10 min) | Personalized/varied |
-| Real-time data | 60s (1 min) | Changes constantly |
- (not cached but allowed):**
-```python
-@with_cache(key="my_endpoint", invalidation_keys=[])
-async def my_endpoint(redis: RedisSession, ...):
-    return StandardResponse(
-        status=ResponseStatus.ERROR,  # ❌ NOT cached (only status="success"
-2. ✓ Verify Redis is running and connected
-3. ✓ Check logs for serialization errors
-4. ✓ Ensure response is serializable (no Response objects)
+Use shorter TTLs when invalidation is incomplete or data is user-facing and
+volatile.
 
-### Cache not invalidating?
+| Data shape | Starting TTL | Notes |
+| --- | ---: | --- |
+| Global reference data | 1 day to 7 days | Requires explicit family invalidation for admin changes. |
+| Entity profile/detail | 15 minutes to 1 hour | Invalidate on profile update. |
+| Lists and search results | 5 minutes to 30 minutes | Include filters, pagination, and sort in the key. |
+| Social/feed-like data | 1 minute to 5 minutes | Prefer short TTL plus targeted invalidation. |
+| Map/tile/large derived data | 1 hour to 7 days | Needs a documented source-data invalidation strategy. |
+| Permission/access data | Minutes to days | Must have strong invalidation on access changes. |
+| Redirects | 1 day to 5 days | Invalidate on identifier or target changes. |
 
-1. ✓ Verify invalidation patterns match cache keys
-2. ✓ Check Redis SCAN permissions
-3. ✓ Review logs for invalidation errors
-4. ✓ Test pattern matching with `redis.keys("cache:*")`
+## Choosing A Pattern
 
-### Performance issues?, invalidation_keys=["category"])
-async def search(
-    redis: RedisSession,
-    # Path parameters
-    category: str = Path(...),  # ✅ Used for invalidation
-    
-    # Query parameters  
-    status: str = Query(None),
-    page: int = Query(0),
-    
-    # Request body (Pydantic models)
-    filters: SearchFilters = Body(...),
-    
-    # Form data
-    keyword: str = Form(None)
-):
-    # All parameters above are included in cache key
-    # Same values = same cache, regardless of source (path/query/body/form)
-    return StandardResponse(status=ResponseStatus.SUCCESS, data={...})
-    result = compute_result()
-    await redis.setex(cache_key, TTL, result)
-    return result
+Use `with_cache` when:
+
+- The handler returns `StandardResponse`.
+- The result can be keyed from route/function parameters.
+- The invalidation entity is obvious.
+- The cached payload does not require post-cache user enrichment.
+
+Use manual cache-aside when:
+
+- The result is shared but needs viewer-specific enrichment.
+- The payload is compressed, streamed, binary, or very large.
+- The cache key requires custom normalized filter handling.
+- You need custom timeout or fallback behavior.
+
+Do not cache when:
+
+- The response contains secrets, tokens, or user-private data without user
+  isolation.
+- The result changes too frequently and no safe invalidation exists.
+- The endpoint is a mutation.
+- The cost of incorrect stale data is higher than the saved database work.
+
+## Testing Checklist
+
+For every new cache family, add focused tests for:
+
+- Cold miss calls the handler/query and writes the expected key.
+- Warm hit skips the handler/query and returns cached data.
+- Error responses are not cached.
+- Each relevant mutation deletes the expected key pattern.
+- Other entity keys remain untouched.
+- Pagination/filter/sort variants share the same invalidation prefix but have
+  different hashes.
+- User-specific fields do not leak between users.
+- Failed mutations do not invalidate caches.
+- Cache-hit and cache-miss return shapes are compatible for downstream callers.
+- List-valued invalidation params preserve all non-list params.
+- Multiple Redis or Valkey client IDs do not share the wrong singleton client.
+
+For manual cache-aside, use fake Redis tests that assert exact key shapes and
+delete behavior. Avoid tests that only check that "some Redis call happened."
+
+## Audit Checklist
+
+When reviewing an existing repo, build a cache registry and mutation matrix.
+Keep repo-specific findings in that repo's local docs or issue tracker; keep
+this README focused on reusable cache rules.
+
+Inventory cache reads, writes, and invalidations:
+
+```bash
+rg -n "@with_cache\\(|@with_cache_invalidation\\(|@with_redirect_cache\\(" .
+rg -n "invalidate_cache_for_entities\\(|add_cache_for_entities\\(" .
+rg -n "redis\\.get\\(|redis\\.setex\\(|scan_iter\\(|redis\\.delete\\(" .
+rg -n "CACHE_TTL|cache_key|Cache HIT|Cache MISS|Invalidated" .
 ```
 
-**After:**
-```python86400s (24 hours) | Changes infrequently |
-| Trial lists | 3600s (1 hour) | Moderate change rate |
-| Site details | 1800s (30 min) | May update frequently |
-| Search results | 900s (15 min) | Personalized/varied |
-| Real-time data | 300s (5
+For each cache family, record:
 
-## Integration with Existing Systems
+| Cache family | Key pattern | Reader/writer | TTL | Scope | Source data | Invalidators | Risk |
+| --- | --- | --- | ---: | --- | --- | --- | --- |
+| `example/family` | `example/family:entity_id=...:hash=...` | file:function | 900 | entity | tables/fields | mutation/helper | low/med/high |
 
-Works seamlessly with:
-- ✅ `StandardResponse` from `common.models.api_models`
-- ✅ Pydantic models (auto-serialized)
-- ✅ FastAPI `invalidation_keys` parameter is specified
-3. ✓ Verify Redis is running and connected
-4. ✓ Check logs for "Cache HIT/MISS" messages
-5. ✓ Ensure handler returns `StandardResponse` with `.status` attribute
-6. ✓ Check for TypeError exceptions in logs
+For each mutation that changes cached source data, record:
 
----`invalidation_keys` match between `@with_cache` and `@with_cache_invalidation`
-2. ✓ Check logs for "Invalidated X keys matching pattern: ..." messages
-3. ✓ Verify Redis SCAN permissions
-4. ✓ Ensure mutation endpoint has `redis: RedisSession` parameter
-5. ✓ Test pattern manually: `redis.keys("cache:your_keyReview TTL settings - too short means more cache misses
-2. ✓ Monitor cache key patterns in Redis
-3. ✓ Check for excessive invalidation patterns
-4. ✓ Ensure background tasks are not blockingkey="my_handler", invalidation_keys=["user_id"], ttl=TTL)
-async def handler(form, db, redis):
-    result = compute_result()
-    return StandardResponse(status=ResponseStatus.SUCCESS, data=result)
+| Mutation | Source data changed | Changed IDs | Affected cache families | Expected pattern | Success-gated? |
+| --- | --- | --- | --- | --- | --- |
+| `PUT /example/{id}` | `example.name` | `entity_id` | `example/detail` | `example/detail:entity_id={id}:*` | yes/no |
+
+Common findings to look for:
+
+- Broad `scan_iter` invalidation that should be entity-scoped.
+- Invalidations that run after failed mutations.
+- Cache families with writers but no readers.
+- Invalidation keys with no matching cache writer.
+- Long TTLs on derived data without source-data invalidation.
+- Shared cache payloads containing user-specific fields.
+- Documentation that no longer matches `route_cache.py`.
+- Cache-hit and cache-miss return shapes that differ in ways downstream code can
+  observe.
+- Redis or Valkey client factories that ignore the requested cluster ID after
+  first initialization.
+
+## Common Deep-Audit Findings
+
+Use this checklist when auditing a repo before adding more cache:
+
+- Long-lived global caches with `invalidation_keys=[]` and no admin/source-data
+  invalidator. Either add explicit family invalidation or shorten the TTL.
+- Derived map, tile, search, or layer caches with multi-day TTLs and no
+  invalidation on source table changes.
+- Dead manual writes, where a helper writes a cache family that no read path ever
+  checks.
+- Relationship mutations that invalidate only one side of the relationship.
+- Curation/admin/bulk routes that change cached source data but bypass route
+  decorators.
+- Engagement or counter updates that invalidate only the acting user's cache
+  while accepting short-lived stale data for other viewers. This can be fine, but
+  it must be documented as an intentional TTL tradeoff.
+- Manual `scan_iter` blocks copied into route files instead of going through a
+  named helper with tests.
