@@ -14,6 +14,8 @@ import json
 import logging
 from typing import List, Dict, Union
 import concurrent.futures
+from botocore.exceptions import ClientError
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +25,7 @@ class BedrockEmbedderConfig:
     
     # Model Settings
     MODEL_ID = "amazon.nova-2-multimodal-embeddings-v1:0"
+    IMAGE_DESCRIBE_MODEL_ID = "amazon.nova-lite-v1:0"  # Used for figure/image description in PDF/DOCX processing
     SCHEMA_VERSION = "nova-multimodal-embed-v1"
     EMBEDDING_DIMENSIONS = 1024  # Supported: 256, 384, 1024, 3072
 
@@ -104,6 +107,12 @@ class BedrockEmbedder:
                 raise
         return self._client
 
+    @retry(
+        retry=retry_if_exception_type(ClientError),
+        wait=wait_exponential(min=1, max=30),
+        stop=stop_after_attempt(3),
+        reraise=True,
+    )
     def _invoke_model(self, text: str) -> Dict:
         """
         Invoke Bedrock model to get embedding for a single text.
@@ -219,6 +228,12 @@ class BedrockEmbedder:
         result = self._invoke_model(text)
         return result["embedding"]
 
+    @retry(
+        retry=retry_if_exception_type(ClientError),
+        wait=wait_exponential(min=1, max=30),
+        stop=stop_after_attempt(3),
+        reraise=True,
+    )
     def _invoke_model_image(self, image_bytes: bytes, image_format: str = "png") -> Dict:
         """
         Invoke Bedrock model to get embedding for a single image.
