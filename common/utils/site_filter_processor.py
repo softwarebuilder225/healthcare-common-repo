@@ -657,7 +657,369 @@ class SiteFilterProcessor:
         result = await self.db.execute(query)
         return result.all()
     
-    async def count_filtered_sites(self, 
+    async def query_sites_table_optimized(
+        self,
+        processed_filters: Optional[Dict[str, Any]] = None,
+        bounds: Optional[Tuple[float, float, float, float]] = None,
+        page: int = 0,
+        limit: int = 20,
+        sort_by: str = "parent_updated",
+        sort_dir: str = "desc",
+        include_org_association: bool = False,
+    ) -> Tuple[List, int]:
+        """
+        Single-pass MATERIALIZED CTE query for the site list table view.
+
+        sort_by="parent_updated" (default): multi-column sort —
+          is_parent DESC NULLS LAST, updated_at DESC NULLS LAST, id ASC.
+          The skinny CTE omits the site_locations join unless a bounds or
+          location filter actually requires it.
+
+        Any other sort_by value: single-column sort using sort_dir direction.
+
+        Returns (rows, total_count). Empty page triggers a fallback count query.
+        """
+        _LOCATION_FILTER_KEYS = frozenset({"state", "city", "zip", "country", "facility_name"})
+        _STATS_SORT_KEYS = frozenset({
+            "recruiting_trials_count", "total_trials_count",
+            "unique_sponsors_count", "unique_conditions_count",
+        })
+        _LOCATION_SORT_KEYS = frozenset({"name", "city", "state", "zip", "country"})
+
+        is_multi_sort = (sort_by == "parent_updated")
+
+        needs_location_for_filter = (
+            bounds is not None
+            or bool(processed_filters and any(processed_filters.get(k) for k in _LOCATION_FILTER_KEYS))
+        )
+        needs_location = needs_location_for_filter or (not is_multi_sort and sort_by in _LOCATION_SORT_KEYS)
+
+        needs_stats = (
+            bool(processed_filters and processed_filters.get("is_recruiting_any_trial"))
+            or (not is_multi_sort and sort_by in _STATS_SORT_KEYS)
+        )
+
+        # ── Skinny filtered query ──────────────────────────────────────────────
+        if is_multi_sort:
+            skinny = (
+                select(
+                    KitsaSite.id.label("site_id"),
+                    KitsaSite.is_parent.label("sort_is_parent"),
+                    KitsaSite.updated_at.label("sort_updated_at"),
+                )
+                .select_from(KitsaSite)
+            )
+            if needs_location:
+                skinny = skinny.join(KitsaSiteNameLocation, KitsaSite.id == KitsaSiteNameLocation.site_id)
+        else:
+            sort_fields = {
+                "name":                     KitsaSiteNameLocation.name,
+                "city":                     KitsaSiteNameLocation.city,
+                "state":                    KitsaSiteNameLocation.state,
+                "zip":                      KitsaSiteNameLocation.zip,
+                "country":                  KitsaSiteNameLocation.country,
+                "recruiting_trials_count":  SiteStatistics.recruiting_trials_count,
+                "total_trials_count":       SiteStatistics.total_trials_count,
+                "unique_sponsors_count":    SiteStatistics.unique_sponsors_count,
+                "unique_conditions_count":  SiteStatistics.unique_conditions_count,
+                "is_parent":                KitsaSite.is_parent,
+                "updated_at":               KitsaSite.updated_at,
+            }
+            sort_field = sort_fields.get(sort_by, KitsaSiteNameLocation.name)
+            skinny = (
+                select(KitsaSite.id.label("site_id"), sort_field.label("sort_value"))
+                .select_from(KitsaSite)
+                .join(KitsaSiteNameLocation, KitsaSite.id == KitsaSiteNameLocation.site_id)
+            )
+
+        if needs_stats:
+            skinny = skinny.join(SiteStatistics, KitsaSite.id == SiteStatistics.site_id)
+
+        if bounds:
+            min_lon, min_lat, max_lon, max_lat = bounds
+            skinny = await self.apply_bounding_box_filter(skinny, min_lat, min_lon, max_lat, max_lon)
+
+        skinny = await self.apply_filters(skinny, processed_filters)
+
+        # ── MATERIALIZED CTE — filter runs exactly once ────────────────────────
+        filtered_sites = (
+            skinny.order_by(None)
+            .cte("filtered_site_ids")
+            .prefix_with("MATERIALIZED")
+        )
+
+        # ── Page CTE ──────────────────────────────────────────────────────────
+        if is_multi_sort:
+            page_sites = (
+                select(
+                    filtered_sites.c.site_id,
+                    filtered_sites.c.sort_is_parent,
+                    filtered_sites.c.sort_updated_at,
+                )
+                .select_from(filtered_sites)
+                .order_by(
+                    filtered_sites.c.sort_is_parent.desc().nulls_last(),
+                    filtered_sites.c.sort_updated_at.desc().nulls_last(),
+                    filtered_sites.c.site_id.asc(),
+                )
+                .limit(limit)
+                .offset(page * limit)
+                .cte("page_sites")
+            )
+            enrichment_order = [
+                page_sites.c.sort_is_parent.desc().nulls_last(),
+                page_sites.c.sort_updated_at.desc().nulls_last(),
+                KitsaSite.id.asc(),
+            ]
+        else:
+            sort_expr = (
+                filtered_sites.c.sort_value.desc().nulls_last()
+                if sort_dir.lower() == "desc"
+                else filtered_sites.c.sort_value.asc().nulls_last()
+            )
+            page_sites = (
+                select(filtered_sites.c.site_id, filtered_sites.c.sort_value)
+                .select_from(filtered_sites)
+                .order_by(sort_expr, filtered_sites.c.site_id.asc())
+                .limit(limit)
+                .offset(page * limit)
+                .cte("page_sites")
+            )
+            enrichment_order = [
+                page_sites.c.sort_value.desc().nulls_last()
+                if sort_dir.lower() == "desc"
+                else page_sites.c.sort_value.asc().nulls_last(),
+                KitsaSite.id.asc(),
+            ]
+
+        # ── user_trial_counts CTE — runs on ≤limit IDs ────────────────────────
+        user_trial_counts = (
+            select(
+                SiteDataCtGovTrials.site_id,
+                func.count(SiteDataCtGovTrials.id).label("user_added_trial_count"),
+            )
+            .where(
+                SiteDataCtGovTrials.site_id.in_(select(page_sites.c.site_id)),
+                SiteDataCtGovTrials.is_visible == True,
+                SiteDataCtGovTrials.from_user == True,
+            )
+            .group_by(SiteDataCtGovTrials.site_id)
+            .cte("user_trial_counts")
+        )
+
+        # ── _total_count scalar subquery (reads from materialized CTE) ────────
+        count_sq = (
+            select(func.count().label("_total_count"))
+            .select_from(filtered_sites)
+            .scalar_subquery()
+        )
+
+        # ── Enrichment SELECT fields ──────────────────────────────────────────
+        fields = [
+            KitsaSite.id,
+            KitsaSite.profile_id,
+            KitsaSite.kitsa_id,
+            KitsaSite.is_verified,
+            KitsaSite.is_ehr_connected,
+            KitsaSite.is_parent,
+            KitsaSite.profile_photo_thumbnail_url,
+            KitsaSite.updated_at,
+            KitsaSiteNameLocation.id.label("location_id"),
+            KitsaSiteNameLocation.name,
+            KitsaSiteNameLocation.address,
+            KitsaSiteNameLocation.city,
+            KitsaSiteNameLocation.state,
+            KitsaSiteNameLocation.zip,
+            KitsaSiteNameLocation.country,
+            KitsaSiteNameLocation.latitude,
+            KitsaSiteNameLocation.longitude,
+            SiteStatistics.recruiting_trials_count,
+            SiteStatistics.unique_sponsors_count,
+            SiteStatistics.unique_conditions_count,
+            SiteStatistics.all_conditions,
+            SiteStatistics.all_sponsors,
+            SiteMedia.url.label("primary_photo_url"),
+            func.coalesce(user_trial_counts.c.user_added_trial_count, 0).label("user_added_trial_count"),
+            (
+                func.coalesce(SiteStatistics.total_trials_count, 0)
+                + func.coalesce(user_trial_counts.c.user_added_trial_count, 0)
+            ).label("total_trials_count"),
+            count_sq.label("_total_count"),
+        ]
+
+        org_id = processed_filters.get("org_id") if processed_filters else None
+        if include_org_association and org_id:
+            fields.extend([
+                OrganizationSiteAssociation.tags.label("org_tags"),
+                OrganizationSiteAssociation.notes.label("org_notes"),
+                OrganizationSiteAssociation.is_public.label("org_site_association_public"),
+            ])
+
+        # ── Enrichment query: heavy joins on page rows only ───────────────────
+        enrichment = (
+            select(*fields)
+            .select_from(page_sites)
+            .join(KitsaSite, KitsaSite.id == page_sites.c.site_id)
+            .join(KitsaSiteNameLocation, KitsaSite.id == KitsaSiteNameLocation.site_id)
+            .outerjoin(SiteStatistics, KitsaSite.id == SiteStatistics.site_id)
+            .outerjoin(
+                SiteMedia,
+                and_(
+                    SiteMedia.site_id == KitsaSite.id,
+                    SiteMedia.is_primary == True,
+                    SiteMedia.media_type == MediaType.PHOTO,
+                ),
+            )
+            .outerjoin(user_trial_counts, user_trial_counts.c.site_id == KitsaSite.id)
+            .order_by(*enrichment_order)
+        )
+
+        if include_org_association and org_id:
+            enrichment = enrichment.join(
+                OrganizationSiteAssociation,
+                and_(
+                    OrganizationSiteAssociation.site_id == KitsaSite.id,
+                    OrganizationSiteAssociation.org_id == org_id,
+                ),
+            )
+
+        result = await self.db.execute(enrichment)
+        rows = result.all()
+
+        if rows:
+            total_count = rows[0]._total_count
+        else:
+            # Empty page (beyond last page) — fallback count against skinny query.
+            # This is a rare path; the MATERIALIZED CTE is not reusable across statements.
+            fallback = select(func.count()).select_from(
+                skinny.order_by(None).subquery("fallback_count")
+            )
+            total_count = (await self.db.execute(fallback)).scalar() or 0
+
+        return rows, total_count
+
+    async def query_sites_map_optimized(
+        self,
+        processed_filters: Optional[Dict[str, Any]] = None,
+        bounds: Optional[Tuple[float, float, float, float]] = None,
+        limit: int = 500,
+    ) -> List:
+        """
+        Single-pass MATERIALIZED CTE query for the map tile view.
+
+        Sort: is_parent DESC NULLS LAST, updated_at DESC NULLS LAST, id ASC.
+        No total count. The skinny CTE omits the site_locations join unless
+        bounds or a location filter actually requires it.
+        """
+        _LOCATION_FILTER_KEYS = frozenset({"state", "city", "zip", "country", "facility_name"})
+
+        needs_location = (
+            bounds is not None
+            or bool(processed_filters and any(processed_filters.get(k) for k in _LOCATION_FILTER_KEYS))
+        )
+
+        skinny = (
+            select(
+                KitsaSite.id.label("site_id"),
+                KitsaSite.is_parent.label("sort_is_parent"),
+                KitsaSite.updated_at.label("sort_updated_at"),
+            )
+            .select_from(KitsaSite)
+        )
+        if needs_location:
+            skinny = skinny.join(KitsaSiteNameLocation, KitsaSite.id == KitsaSiteNameLocation.site_id)
+
+        if bounds:
+            min_lon, min_lat, max_lon, max_lat = bounds
+            skinny = await self.apply_bounding_box_filter(skinny, min_lat, min_lon, max_lat, max_lon)
+
+        skinny = await self.apply_filters(skinny, processed_filters)
+
+        # MATERIALIZED CTE — filter + bounds run exactly once
+        filtered_sites = (
+            skinny.order_by(None)
+            .cte("filtered_site_ids")
+            .prefix_with("MATERIALIZED")
+        )
+
+        # Top-N: is_parent DESC, updated_at DESC, id ASC
+        page_sites = (
+            select(
+                filtered_sites.c.site_id,
+                filtered_sites.c.sort_is_parent,
+                filtered_sites.c.sort_updated_at,
+            )
+            .select_from(filtered_sites)
+            .order_by(
+                filtered_sites.c.sort_is_parent.desc().nulls_last(),
+                filtered_sites.c.sort_updated_at.desc().nulls_last(),
+                filtered_sites.c.site_id.asc(),
+            )
+            .limit(limit)
+            .cte("page_sites")
+        )
+
+        # user_trial_counts — single GROUP BY on ≤limit IDs
+        user_trial_counts = (
+            select(
+                SiteDataCtGovTrials.site_id,
+                func.count(SiteDataCtGovTrials.id).label("user_added_trial_count"),
+            )
+            .where(
+                SiteDataCtGovTrials.site_id.in_(select(page_sites.c.site_id)),
+                SiteDataCtGovTrials.is_visible == True,
+                SiteDataCtGovTrials.from_user == True,
+            )
+            .group_by(SiteDataCtGovTrials.site_id)
+            .cte("user_trial_counts")
+        )
+
+        fields = [
+            KitsaSite.id,
+            KitsaSite.profile_id,
+            KitsaSiteNameLocation.name,
+            KitsaSiteNameLocation.city,
+            KitsaSiteNameLocation.state,
+            KitsaSiteNameLocation.zip,
+            KitsaSiteNameLocation.latitude,
+            KitsaSiteNameLocation.longitude,
+            SiteStatistics.recruiting_trials_count,
+            SiteStatistics.unique_sponsors_count,
+            SiteStatistics.unique_conditions_count,
+            func.coalesce(user_trial_counts.c.user_added_trial_count, 0).label("user_added_trial_count"),
+            (
+                func.coalesce(SiteStatistics.total_trials_count, 0)
+                + func.coalesce(user_trial_counts.c.user_added_trial_count, 0)
+            ).label("total_trials_count"),
+            SiteMedia.url.label("primary_photo_url"),
+        ]
+
+        enrichment = (
+            select(*fields)
+            .select_from(page_sites)
+            .join(KitsaSite, KitsaSite.id == page_sites.c.site_id)
+            .join(KitsaSiteNameLocation, KitsaSite.id == KitsaSiteNameLocation.site_id)
+            .outerjoin(SiteStatistics, KitsaSite.id == SiteStatistics.site_id)
+            .outerjoin(
+                SiteMedia,
+                and_(
+                    SiteMedia.site_id == KitsaSite.id,
+                    SiteMedia.is_primary == True,
+                    SiteMedia.media_type == MediaType.PHOTO,
+                ),
+            )
+            .outerjoin(user_trial_counts, user_trial_counts.c.site_id == KitsaSite.id)
+            .order_by(
+                page_sites.c.sort_is_parent.desc().nulls_last(),
+                page_sites.c.sort_updated_at.desc().nulls_last(),
+                KitsaSite.id.asc(),
+            )
+        )
+
+        result = await self.db.execute(enrichment)
+        return result.all()
+
+    async def count_filtered_sites(self,
                                 processed_filters: Optional[Dict[str, Any]] = None,
                                 bounds: Optional[Tuple[float, float, float, float]] = None,
                                 user_id: Optional[int] = None,
