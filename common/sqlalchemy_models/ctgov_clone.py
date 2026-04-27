@@ -1,5 +1,5 @@
 from sqlalchemy.orm         import DeclarativeBase, relationship
-from sqlalchemy             import Column, String, Text, Date, DateTime, Boolean, Integer, Numeric, UniqueConstraint, Index, ForeignKey
+from sqlalchemy             import Column, String, Text, Date, DateTime, Boolean, Integer, Numeric, Float, UniqueConstraint, Index, ForeignKey
 from sqlalchemy.dialects    import postgresql
 
 
@@ -222,7 +222,7 @@ class DetailedDescriptions(Base):
     __table_args__ = (UniqueConstraint('nct_id', name='uq_detailed_descriptions_nct_id'), {'schema': 'ctgov'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
     description                 = Column(Text)
 
     def as_dict(self):
@@ -361,6 +361,162 @@ class Designs(Base):
     caregiver_masked            = Column(Boolean)
     investigator_masked         = Column(Boolean)
     outcomes_assessor_masked    = Column(Boolean)
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+class ResultGroups(Base):
+    __tablename__ = 'result_groups'
+    __table_args__ = {'schema': 'ctgov'}
+
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    ctgov_group_code            = Column(String)
+    result_type                 = Column(String)
+    title                       = Column(String)
+    description                 = Column(Text)
+    outcome_id                  = Column(Integer, ForeignKey('ctgov.outcomes.id', ondelete='CASCADE'))
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+class ParticipantFlows(Base):
+    __tablename__ = 'participant_flows'
+    __table_args__ = {'schema': 'ctgov'}
+
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    recruitment_details         = Column(Text)
+    pre_assignment_details      = Column(Text)
+    units_analyzed              = Column(String)
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+class OutcomeMeasures(Base):
+    __tablename__ = 'outcomes'
+    __table_args__ = {'schema': 'ctgov'}
+
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    outcome_type                = Column(String)
+    title                       = Column(Text)
+    description                 = Column(Text)
+    time_frame                  = Column(Text)
+    population                  = Column(Text)
+    anticipated_posting_date    = Column(Date)
+    anticipated_posting_month_year = Column(String)
+    units                       = Column(String)
+    units_analyzed              = Column(String)
+    dispersion_type             = Column(String)
+    param_type                  = Column(String)
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+class OutcomeMeasurements(Base):
+    __tablename__ = 'outcome_measurements'
+    __table_args__ = {'schema': 'ctgov'}
+
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    outcome_id                  = Column(Integer, ForeignKey('ctgov.outcomes.id', ondelete='CASCADE'))
+    result_group_id             = Column(Integer, ForeignKey('ctgov.result_groups.id', ondelete='CASCADE'))
+    ctgov_group_code            = Column(String)
+    classification              = Column(String)
+    category                    = Column(String)
+    title                       = Column(String)
+    description                 = Column(Text)
+    units                       = Column(String)
+    param_type                  = Column(String)
+    param_value                 = Column(String)
+    param_value_num             = Column(Numeric)
+    dispersion_type             = Column(String)
+    dispersion_value            = Column(String)
+    dispersion_value_num        = Column(Numeric)
+    dispersion_lower_limit      = Column(Numeric)
+    dispersion_upper_limit      = Column(Numeric)
+    explanation_of_na           = Column(Text)
+    dispersion_upper_limit_raw  = Column(String)
+    dispersion_lower_limit_raw  = Column(String)
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+class ReportedEvents(Base):
+    __tablename__ = 'reported_events'
+    __table_args__ = {'schema': 'ctgov'}
+
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    result_group_id             = Column(Integer, ForeignKey('ctgov.result_groups.id', ondelete='CASCADE'))
+    ctgov_group_code            = Column(String)
+    time_frame                  = Column(Text)
+    event_type                  = Column(String)
+    default_vocab               = Column(String)
+    default_assessment          = Column(String)
+    subjects_affected           = Column(Integer)
+    subjects_at_risk            = Column(Integer)
+    description                 = Column(Text)
+    event_count                 = Column(Integer)
+    organ_system                = Column(String)
+    adverse_event_term          = Column(String)
+    frequency_threshold         = Column(Integer)
+    vocab                       = Column(String)
+    assessment                  = Column(String)
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+class OutcomeAnalyses(Base):
+    __tablename__ = 'outcome_analyses'
+    __table_args__ = {'schema': 'ctgov'}
+
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    outcome_id                  = Column(Integer, ForeignKey('ctgov.outcomes.id', ondelete='CASCADE'))
+    non_inferiority_type        = Column(String)
+    non_inferiority_description = Column(Text)
+    param_type                  = Column(String)
+    param_value                 = Column(Numeric)
+    dispersion_type             = Column(String)
+    dispersion_value            = Column(Numeric)
+    p_value_modifier            = Column(String)
+    p_value                     = Column(Float)
+    ci_n_sides                  = Column(String)
+    ci_percent                  = Column(Numeric)
+    ci_lower_limit              = Column(Numeric)
+    ci_upper_limit              = Column(Numeric)
+    ci_upper_limit_na_comment   = Column(String)
+    p_value_description         = Column(String)
+    method                      = Column(String)
+    method_description          = Column(Text)
+    estimate_description        = Column(Text)
+    groups_description          = Column(Text)
+    other_analysis_description  = Column(Text)
+    ci_upper_limit_raw          = Column(String)
+    ci_lower_limit_raw          = Column(String)
+    p_value_raw                 = Column(String)
+
+    def as_dict(self):
+        return {c.name: getattr(self, c.name) for c in self.__table__.columns}
+
+
+class OutcomeAnalysisGroups(Base):
+    __tablename__ = 'outcome_analysis_groups'
+    __table_args__ = {'schema': 'ctgov'}
+
+    id                          = Column(Integer, primary_key=True, autoincrement=False)
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    outcome_analysis_id         = Column(Integer, ForeignKey('ctgov.outcome_analyses.id', ondelete='CASCADE'))
+    result_group_id             = Column(Integer, ForeignKey('ctgov.result_groups.id', ondelete='CASCADE'))
+    ctgov_group_code            = Column(String)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
