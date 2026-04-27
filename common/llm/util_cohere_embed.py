@@ -11,8 +11,8 @@ logger = logging.getLogger(__name__)
 
 
 class CohereEmbedderConfig:
-    MODEL_ID = "cohere.embed-v4"
-    EMBEDDING_DIMENSIONS = 1024
+    MODEL_ID = "cohere.embed-v4:0"
+    EMBEDDING_DIMENSIONS = 1536
     MAX_BATCH_SIZE = 96
     MAX_WORKERS = 5
     INDEX_INPUT_TYPE = "search_document"
@@ -65,6 +65,7 @@ class CohereEmbedder:
             "texts": texts,
             "input_type": input_type,
             "embedding_types": ["float"],
+            "output_dimension": self.dimensions,
             "truncate": "END",
         }
 
@@ -76,7 +77,11 @@ class CohereEmbedder:
         )
 
         response_body = json.loads(response['body'].read())
-        embeddings = response_body.get('embeddings', {}).get('float', [])
+        embeddings_payload = response_body.get('embeddings', [])
+        if isinstance(embeddings_payload, dict):
+            embeddings = embeddings_payload.get('float', [])
+        else:
+            embeddings = embeddings_payload
 
         if not embeddings:
             raise ValueError(f"No embeddings returned from Cohere for batch of {len(texts)} texts")
@@ -133,12 +138,13 @@ class CohereEmbedder:
     )
     def get_image_embedding(self, image_bytes: bytes, image_format: str = 'png') -> List[float]:
         # Cohere Embed v4 accepts base64-encoded images via the `images` field.
-        # image_format is accepted but Cohere normalises to its own format internally.
+        # Bedrock expects a data URI rather than raw base64.
         b64 = base64.b64encode(image_bytes).decode('utf-8')
         request_body = {
-            "images": [b64],
+            "images": [f"data:image/{image_format};base64,{b64}"],
             "input_type": self.input_type,
             "embedding_types": ["float"],
+            "output_dimension": self.dimensions,
         }
         response = self.client.invoke_model(
             modelId=self.model_id,
@@ -147,7 +153,11 @@ class CohereEmbedder:
             body=json.dumps(request_body),
         )
         response_body = json.loads(response['body'].read())
-        embeddings = response_body.get('embeddings', {}).get('float', [])
+        embeddings_payload = response_body.get('embeddings', [])
+        if isinstance(embeddings_payload, dict):
+            embeddings = embeddings_payload.get('float', [])
+        else:
+            embeddings = embeddings_payload
         if not embeddings:
             raise ValueError("No image embedding returned from Cohere")
         return embeddings[0]

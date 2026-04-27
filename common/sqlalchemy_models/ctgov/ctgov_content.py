@@ -113,9 +113,9 @@ class CtgovContentEmbedding(Base):
     content_token_length = Column(Integer)
 
     # Embedding provenance
-    embedding_model      = Column(String(100))         # e.g. 'cohere.embed-v4'
-    embedding_dim        = Column(Integer)             # e.g. 1024
-    embedding            = Column(Vector(1024), nullable=False)
+    embedding_model      = Column(String(100))         # e.g. 'cohere.embed-v4:0'
+    embedding_dim        = Column(Integer)             # e.g. 1536
+    embedding            = Column(Vector(1536), nullable=False)
 
     # Relationships
     ctgov_content        = relationship(
