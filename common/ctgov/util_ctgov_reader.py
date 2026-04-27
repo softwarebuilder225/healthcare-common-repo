@@ -22,10 +22,60 @@ from common.sqlalchemy_models.ctgov_clone import (
     DetailedDescriptions,
     Designs,
     DesignOutcomes,
-    DesignGroups
+    DesignGroups,
+    BrowseConditions,
+    Facilities,
+    ResultGroups,
+    ParticipantFlows,
+    OutcomeMeasures,
+    OutcomeMeasurements,
+    ReportedEvents,
 )
 
 logger = logging.getLogger(__name__)
+
+_SPONSOR_CLASS_MAP = {
+    "INDUSTRY": "INDUSTRY",
+    "NIH": "NIH",
+    "FED": "OTHER_GOV",
+    "U.S. Fed": "OTHER_GOV",
+    "OTHER": "OTHER",
+    "NETWORK": "OTHER",
+    "INDIV": "OTHER",
+    "Unknown": "OTHER",
+}
+
+_PHASE_MAP = {
+    "Phase 1": "PHASE1",
+    "Phase 2": "PHASE2",
+    "Phase 3": "PHASE3",
+    "Phase 4": "PHASE4",
+    "Phase 1/Phase 2": "PHASE1_PHASE2",   # distinct from Phase 2/3; not pivotal
+    "Phase 2/Phase 3": "PHASE2_PHASE3",
+    "Early Phase 1": "EARLY_PHASE1",
+    "N/A": "NA",
+}
+
+
+def normalize_sponsor_class(raw_agency_class: Optional[str]) -> Optional[str]:
+    if not raw_agency_class:
+        return None
+    return _SPONSOR_CLASS_MAP.get(raw_agency_class, "OTHER")
+
+
+def normalize_phase(raw_phase: Optional[str]) -> str:
+    return _PHASE_MAP.get(raw_phase or "", "NA")
+
+
+def derive_is_pivotal(trial_data: Dict[str, Any]) -> bool:
+    phase = trial_data.get('phase_normalized', 'NA')
+    purpose = (trial_data.get('study_design') or [{}])[0].get('primary_purpose') or ''
+    enrollment = trial_data.get('enrollment') or 0
+    return (
+        phase in ('PHASE3', 'PHASE2_PHASE3')
+        and purpose.upper() == 'TREATMENT'
+        and enrollment >= 100
+    )
 
 
 class CTGovDataReader:
@@ -76,7 +126,9 @@ class CTGovDataReader:
                 'phase': studies_row.phase,
                 'overall_status': studies_row.overall_status,
                 'enrollment': studies_row.enrollment,
-                'enrollment_type': studies_row.enrollment_type
+                'enrollment_type': studies_row.enrollment_type,
+                'completion_date': studies_row.completion_date,
+                'results_first_submitted_date': studies_row.results_first_submitted_date,
             }
             
             # Get Eligibilities
@@ -107,9 +159,11 @@ class CTGovDataReader:
             
             lead_sponsor = {}
             collab_sponsors = {'collab_sponsors': []}
+            lead_sponsor_class = None
             for sponsor in sponsors_rows:
                 if sponsor.lead_or_collaborator == 'lead':
                     lead_sponsor = {'lead_sponsor': sponsor.name}
+                    lead_sponsor_class = normalize_sponsor_class(sponsor.agency_class)
                 else:
                     collab_sponsors['collab_sponsors'].append(sponsor.name)
             
@@ -209,6 +263,106 @@ class CTGovDataReader:
                     'group_description': group.description,
                 })
             
+            # Get MeSH conditions
+            browse_rows = (await self.db_session.execute(
+                select(BrowseConditions).where(
+                    BrowseConditions.nct_id == nct_id,
+                    BrowseConditions.mesh_type == 'mesh-list'
+                )
+            )).scalars().all()
+            mesh_conditions = [r.mesh_term for r in browse_rows if r.mesh_term]
+
+            # Get facility countries
+            facility_rows = (await self.db_session.execute(
+                select(Facilities.country).where(Facilities.nct_id == nct_id)
+            )).all()
+            countries = sorted(set(r.country for r in facility_rows if r.country))
+
+            # ── Results data ────────────────────────────────────────────────
+
+            # Participant flow narrative
+            flow_rows = (await self.db_session.execute(
+                select(ParticipantFlows).where(ParticipantFlows.nct_id == nct_id)
+            )).scalars().all()
+            participant_flow = None
+            if flow_rows:
+                f = flow_rows[0]
+                participant_flow = {
+                    'recruitment_details': f.recruitment_details,
+                    'pre_assignment_details': f.pre_assignment_details,
+                }
+
+            # Result groups (for decoding arm codes in outcomes/events)
+            result_group_rows = (await self.db_session.execute(
+                select(ResultGroups).where(ResultGroups.nct_id == nct_id)
+            )).scalars().all()
+            result_group_map = {rg.ctgov_group_code: rg.title for rg in result_group_rows}
+
+            # Outcome measures with their measurements nested
+            result_outcome_rows = (await self.db_session.execute(
+                select(OutcomeMeasures)
+                .where(OutcomeMeasures.nct_id == nct_id)
+                .order_by(OutcomeMeasures.outcome_type, OutcomeMeasures.id)
+            )).scalars().all()
+
+            outcome_ids = [o.id for o in result_outcome_rows]
+            measurement_rows = []
+            if outcome_ids:
+                measurement_rows = (await self.db_session.execute(
+                    select(OutcomeMeasurements)
+                    .where(OutcomeMeasurements.outcome_id.in_(outcome_ids))
+                )).scalars().all()
+
+            measurements_by_outcome = {}
+            for m in measurement_rows:
+                measurements_by_outcome.setdefault(m.outcome_id, []).append({
+                    'ctgov_group_code': m.ctgov_group_code,
+                    'group_title': result_group_map.get(m.ctgov_group_code, m.ctgov_group_code),
+                    'param_value': m.param_value,
+                    'param_value_num': float(m.param_value_num) if m.param_value_num is not None else None,
+                    'dispersion_value': m.dispersion_value,
+                    'p_value': m.p_value,
+                    'p_value_modifier': m.p_value_modifier,
+                    'ci_lower_limit': float(m.ci_lower_limit) if m.ci_lower_limit is not None else None,
+                    'ci_upper_limit': float(m.ci_upper_limit) if m.ci_upper_limit is not None else None,
+                    'ci_percent': float(m.ci_percent) if m.ci_percent is not None else None,
+                })
+
+            outcome_measures = [
+                {
+                    'id': o.id,
+                    'outcome_type': o.outcome_type,
+                    'title': o.title,
+                    'time_frame': o.time_frame,
+                    'units': o.units,
+                    'param_type': o.param_type,
+                    'dispersion_type': o.dispersion_type,
+                    'measurements': measurements_by_outcome.get(o.id, []),
+                }
+                for o in result_outcome_rows
+            ]
+
+            # Adverse events
+            event_rows = (await self.db_session.execute(
+                select(ReportedEvents)
+                .where(ReportedEvents.nct_id == nct_id)
+                .order_by(ReportedEvents.event_type, ReportedEvents.organ_system)
+            )).scalars().all()
+
+            reported_events = [
+                {
+                    'event_type': e.event_type,
+                    'organ_system': e.organ_system,
+                    'adverse_event_term': e.adverse_event_term,
+                    'ctgov_group_code': e.ctgov_group_code,
+                    'group_title': result_group_map.get(e.ctgov_group_code, e.ctgov_group_code),
+                    'subjects_affected': e.subjects_affected,
+                    'subjects_at_risk': e.subjects_at_risk,
+                    'frequency_threshold': float(e.frequency_threshold) if e.frequency_threshold is not None else None,
+                }
+                for e in event_rows
+            ]
+
             # Combine all data
             trial_data = {
                 **studies,
@@ -222,9 +376,23 @@ class CTGovDataReader:
                 **detailed_descriptions,
                 **study_design,
                 **design_outcomes,
-                **design_groups
+                **design_groups,
+                'mesh_conditions': mesh_conditions,
+                'countries': countries,
+                'sponsor_class': lead_sponsor_class,
+                'participant_flow': participant_flow,
+                'outcome_measures': outcome_measures,
+                'reported_events': reported_events,
             }
-            
+
+            completion_date = trial_data.get('completion_date')
+            trial_data['completion_year'] = completion_date.year if completion_date else None
+            results_date = trial_data.get('results_first_submitted_date')
+            trial_data['has_results'] = results_date is not None
+            trial_data['results_first_submitted_date'] = results_date.isoformat() if results_date else None
+            trial_data['phase_normalized'] = normalize_phase(trial_data.get('phase'))
+            trial_data['is_pivotal'] = derive_is_pivotal(trial_data)
+
             return trial_data
             
         except Exception as e:
@@ -539,10 +707,13 @@ class CTGovDataReader:
             sponsor_rows = (await self.db_session.execute(
                 select(Sponsors).where(Sponsors.nct_id.in_(found_nct_ids))
             )).scalars().all()
-            sponsors_by_nct: Dict[str, Dict] = defaultdict(lambda: {'lead_sponsor': None, 'collab_sponsors': []})
+            sponsors_by_nct: Dict[str, Dict] = defaultdict(
+                lambda: {'lead_sponsor': None, 'collab_sponsors': [], 'sponsor_class': None}
+            )
             for s in sponsor_rows:
                 if s.lead_or_collaborator == 'lead':
                     sponsors_by_nct[s.nct_id]['lead_sponsor'] = s.name
+                    sponsors_by_nct[s.nct_id]['sponsor_class'] = normalize_sponsor_class(s.agency_class)
                 else:
                     sponsors_by_nct[s.nct_id]['collab_sponsors'].append(s.name)
 
@@ -613,14 +784,90 @@ class CTGovDataReader:
                     'group_description': r.description,
                 })
 
+            browse_rows = (await self.db_session.execute(
+                select(BrowseConditions).where(
+                    BrowseConditions.nct_id.in_(found_nct_ids),
+                    BrowseConditions.mesh_type == 'mesh-list'
+                )
+            )).scalars().all()
+            mesh_by_nct: Dict[str, List] = defaultdict(list)
+            for r in browse_rows:
+                if r.mesh_term:
+                    mesh_by_nct[r.nct_id].append(r.mesh_term)
+
+            facility_rows = (await self.db_session.execute(
+                select(Facilities.nct_id, Facilities.country).where(
+                    Facilities.nct_id.in_(found_nct_ids)
+                )
+            )).all()
+            countries_by_nct: Dict[str, set] = defaultdict(set)
+            for r in facility_rows:
+                if r.country:
+                    countries_by_nct[r.nct_id].add(r.country)
+
+            # ── Results tables — batched one query each ───────────────────────
+
+            # Participant flows
+            flow_rows = (await self.db_session.execute(
+                select(ParticipantFlows).where(ParticipantFlows.nct_id.in_(found_nct_ids))
+            )).scalars().all()
+            flows_by_nct = {}
+            for f in flow_rows:
+                flows_by_nct[f.nct_id] = {
+                    'recruitment_details': f.recruitment_details,
+                    'pre_assignment_details': f.pre_assignment_details,
+                }
+
+            # Result groups
+            result_group_rows = (await self.db_session.execute(
+                select(ResultGroups).where(ResultGroups.nct_id.in_(found_nct_ids))
+            )).scalars().all()
+            result_groups_by_nct: Dict[str, Dict] = {}
+            for rg in result_group_rows:
+                result_groups_by_nct.setdefault(rg.nct_id, {})[rg.ctgov_group_code] = rg.title
+
+            # Outcome measures
+            result_outcome_rows = (await self.db_session.execute(
+                select(OutcomeMeasures)
+                .where(OutcomeMeasures.nct_id.in_(found_nct_ids))
+                .order_by(OutcomeMeasures.nct_id, OutcomeMeasures.outcome_type, OutcomeMeasures.id)
+            )).scalars().all()
+            outcomes_by_nct: Dict[str, List] = {}
+            all_outcome_ids = []
+            for o in result_outcome_rows:
+                outcomes_by_nct.setdefault(o.nct_id, []).append(o)
+                all_outcome_ids.append(o.id)
+
+            # Outcome measurements (single query for all outcomes in the batch)
+            bulk_measurements_by_outcome: Dict[int, List] = {}
+            if all_outcome_ids:
+                measurement_rows = (await self.db_session.execute(
+                    select(OutcomeMeasurements)
+                    .where(OutcomeMeasurements.outcome_id.in_(all_outcome_ids))
+                )).scalars().all()
+                for m in measurement_rows:
+                    bulk_measurements_by_outcome.setdefault(m.outcome_id, []).append(m)
+
+            # Adverse events
+            event_rows = (await self.db_session.execute(
+                select(ReportedEvents)
+                .where(ReportedEvents.nct_id.in_(found_nct_ids))
+                .order_by(ReportedEvents.nct_id, ReportedEvents.event_type, ReportedEvents.organ_system)
+            )).scalars().all()
+            events_by_nct: Dict[str, List] = {}
+            for e in event_rows:
+                events_by_nct.setdefault(e.nct_id, []).append(e)
+
             # ── Assemble per-trial dicts ──────────────────────────────────────
             result: Dict[str, Dict[str, Any]] = {}
             for row in studies_rows:
                 nct_id = row.nct_id
                 elig = elig_by_nct.get(nct_id)
-                sp = sponsors_by_nct.get(nct_id, {'lead_sponsor': None, 'collab_sponsors': []})
+                sp = sponsors_by_nct.get(nct_id, {'lead_sponsor': None, 'collab_sponsors': [], 'sponsor_class': None})
                 design = design_by_nct.get(nct_id)
-                result[nct_id] = {
+                completion_date = row.completion_date
+                results_date = row.results_first_submitted_date
+                trial_data = {
                     'nct_id': row.nct_id,
                     'brief_title': row.brief_title,
                     'official_title': row.official_title,
@@ -629,6 +876,7 @@ class CTGovDataReader:
                     'overall_status': row.overall_status,
                     'enrollment': row.enrollment,
                     'enrollment_type': row.enrollment_type,
+                    'completion_date': completion_date,
                     'criteria': elig.criteria if elig else None,
                     'gender_based': elig.gender_based if elig else None,
                     'gender': elig.gender if elig else None,
@@ -640,6 +888,7 @@ class CTGovDataReader:
                     'older_adult': elig.older_adult if elig else None,
                     'lead_sponsor': sp['lead_sponsor'],
                     'collab_sponsors': sp['collab_sponsors'],
+                    'sponsor_class': sp['sponsor_class'],
                     'id_information': id_info_by_nct.get(nct_id, []),
                     'conditions': cond_by_nct.get(nct_id, []),
                     'keywords': kw_by_nct.get(nct_id, []),
@@ -657,7 +906,60 @@ class CTGovDataReader:
                     }] if design else [],
                     'design_outcomes': outcome_by_nct.get(nct_id, []),
                     'design_groups': group_by_nct.get(nct_id, []),
+                    'mesh_conditions': mesh_by_nct.get(nct_id, []),
+                    'countries': sorted(countries_by_nct.get(nct_id, set())),
+                    'completion_year': completion_date.year if completion_date else None,
+                    'has_results': results_date is not None,
+                    'results_first_submitted_date': results_date.isoformat() if results_date else None,
                 }
+                trial_data['phase_normalized'] = normalize_phase(trial_data.get('phase'))
+                trial_data['is_pivotal'] = derive_is_pivotal(trial_data)
+
+                # Results fields
+                rg_map = result_groups_by_nct.get(nct_id, {})
+                trial_data['participant_flow'] = flows_by_nct.get(nct_id)
+                trial_data['outcome_measures'] = [
+                    {
+                        'id': o.id,
+                        'outcome_type': o.outcome_type,
+                        'title': o.title,
+                        'time_frame': o.time_frame,
+                        'units': o.units,
+                        'param_type': o.param_type,
+                        'dispersion_type': o.dispersion_type,
+                        'measurements': [
+                            {
+                                'ctgov_group_code': m.ctgov_group_code,
+                                'group_title': rg_map.get(m.ctgov_group_code, m.ctgov_group_code),
+                                'param_value': m.param_value,
+                                'param_value_num': float(m.param_value_num) if m.param_value_num is not None else None,
+                                'dispersion_value': m.dispersion_value,
+                                'p_value': m.p_value,
+                                'p_value_modifier': m.p_value_modifier,
+                                'ci_lower_limit': float(m.ci_lower_limit) if m.ci_lower_limit is not None else None,
+                                'ci_upper_limit': float(m.ci_upper_limit) if m.ci_upper_limit is not None else None,
+                                'ci_percent': float(m.ci_percent) if m.ci_percent is not None else None,
+                            }
+                            for m in bulk_measurements_by_outcome.get(o.id, [])
+                        ],
+                    }
+                    for o in outcomes_by_nct.get(nct_id, [])
+                ]
+                trial_data['reported_events'] = [
+                    {
+                        'event_type': e.event_type,
+                        'organ_system': e.organ_system,
+                        'adverse_event_term': e.adverse_event_term,
+                        'ctgov_group_code': e.ctgov_group_code,
+                        'group_title': rg_map.get(e.ctgov_group_code, e.ctgov_group_code),
+                        'subjects_affected': e.subjects_affected,
+                        'subjects_at_risk': e.subjects_at_risk,
+                        'frequency_threshold': float(e.frequency_threshold) if e.frequency_threshold is not None else None,
+                    }
+                    for e in events_by_nct.get(nct_id, [])
+                ]
+
+                result[nct_id] = trial_data
             return result
 
         except Exception as e:

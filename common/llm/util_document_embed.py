@@ -32,7 +32,7 @@ from typing import List, Optional, Tuple
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from botocore.exceptions import ClientError
 
-from common.llm.util_bedrock_embed import BedrockEmbedder, BedrockEmbedderConfig
+from common.llm.util_bedrock_embed import BedrockEmbedderConfig
 
 logger = logging.getLogger(__name__)
 
@@ -575,14 +575,15 @@ def process_file(file_bytes: bytes, filename: str) -> Tuple[str, List[EmbeddingI
 
 async def embed_parallel(
     items: List[EmbeddingItem],
-    embedder: BedrockEmbedder,
+    embedder,
 ) -> List[List[float]]:
     """
     Compute embeddings for all items in parallel using the shared _EMBED_POOL.
 
-    Text items → BedrockEmbedder.get_text_embedding()
-    Image items → BedrockEmbedder.get_image_embedding()
+    Text items  → embedder.get_text_embedding(text)
+    Image items → embedder.get_image_embedding(bytes, format)
 
+    embedder must implement both methods (CohereEmbedder satisfies this).
     Returns a list of embedding vectors in the same order as `items`.
     """
     loop = asyncio.get_event_loop()
