@@ -35,6 +35,17 @@
                 "memory": 2048
             },
             "parameters": []
+        },
+        {
+            "stage_id": "embed",
+            "stage_name": "Embed the AACT Ctgov Data",
+            "stage_description": "Generate and refresh Ctgov content embeddings",
+            "stage_run_config": {},
+            "resource_config": {
+                "cpu": 2048,
+                "memory": 4096
+            },
+            "parameters": []
         }
     ],
     "parameters": [],
