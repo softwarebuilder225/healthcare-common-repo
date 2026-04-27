@@ -72,7 +72,7 @@ class MyTrialDataHubEmbedding(Base):
 
     text_content                    = Column(Text, nullable=False)  # The text that was embedded
     content_token_length            = Column(Integer)
-    embedding                       = Column(Vector(1024), nullable=False)  # AWS Bedrock Nova Multimodal @ 1024 dimensions
+    embedding                       = Column(Vector(1536), nullable=False)  # Cohere Embed v4 @ 1536 dimensions
     
     # Relationships
     data_hub_content                = relationship("MyTrialDataHub", back_populates="embeddings", passive_deletes=True)
