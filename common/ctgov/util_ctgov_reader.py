@@ -30,6 +30,8 @@ from common.sqlalchemy_models.ctgov_clone import (
     OutcomeMeasures,
     OutcomeMeasurements,
     ReportedEvents,
+    OutcomeAnalyses,
+    OutcomeAnalysisGroups,
 )
 
 logger = logging.getLogger(__name__)
@@ -76,6 +78,67 @@ def derive_is_pivotal(trial_data: Dict[str, Any]) -> bool:
         and purpose.upper() == 'TREATMENT'
         and enrollment >= 100
     )
+
+
+def _numeric(value: Any) -> Optional[float]:
+    return float(value) if value is not None else None
+
+
+def _serialize_measurement(measurement: OutcomeMeasurements, result_group_map: Dict[str, str]) -> Dict[str, Any]:
+    return {
+        'ctgov_group_code': measurement.ctgov_group_code,
+        'group_title': result_group_map.get(measurement.ctgov_group_code, measurement.ctgov_group_code),
+        'classification': measurement.classification,
+        'category': measurement.category,
+        'title': measurement.title,
+        'description': measurement.description,
+        'param_type': measurement.param_type,
+        'param_value': measurement.param_value,
+        'param_value_num': _numeric(measurement.param_value_num),
+        'dispersion_type': measurement.dispersion_type,
+        'dispersion_value': measurement.dispersion_value,
+        'dispersion_value_num': _numeric(measurement.dispersion_value_num),
+        'dispersion_lower_limit': _numeric(measurement.dispersion_lower_limit),
+        'dispersion_upper_limit': _numeric(measurement.dispersion_upper_limit),
+        'explanation_of_na': measurement.explanation_of_na,
+    }
+
+
+def _serialize_analysis(
+    analysis: OutcomeAnalyses,
+    group_codes: List[str],
+    result_group_map: Dict[str, str],
+) -> Dict[str, Any]:
+    group_titles = [
+        result_group_map.get(code, code)
+        for code in group_codes
+        if code
+    ]
+    return {
+        'id': analysis.id,
+        'outcome_id': analysis.outcome_id,
+        'group_titles': group_titles,
+        'group_codes': group_codes,
+        'non_inferiority_type': analysis.non_inferiority_type,
+        'non_inferiority_description': analysis.non_inferiority_description,
+        'param_type': analysis.param_type,
+        'param_value': _numeric(analysis.param_value),
+        'dispersion_type': analysis.dispersion_type,
+        'dispersion_value': _numeric(analysis.dispersion_value),
+        'p_value_modifier': analysis.p_value_modifier,
+        'p_value': analysis.p_value,
+        'ci_n_sides': analysis.ci_n_sides,
+        'ci_percent': _numeric(analysis.ci_percent),
+        'ci_lower_limit': _numeric(analysis.ci_lower_limit),
+        'ci_upper_limit': _numeric(analysis.ci_upper_limit),
+        'ci_upper_limit_na_comment': analysis.ci_upper_limit_na_comment,
+        'p_value_description': analysis.p_value_description,
+        'method': analysis.method,
+        'method_description': analysis.method_description,
+        'estimate_description': analysis.estimate_description,
+        'groups_description': analysis.groups_description,
+        'other_analysis_description': analysis.other_analysis_description,
+    }
 
 
 class CTGovDataReader:
@@ -315,18 +378,38 @@ class CTGovDataReader:
 
             measurements_by_outcome = {}
             for m in measurement_rows:
-                measurements_by_outcome.setdefault(m.outcome_id, []).append({
-                    'ctgov_group_code': m.ctgov_group_code,
-                    'group_title': result_group_map.get(m.ctgov_group_code, m.ctgov_group_code),
-                    'param_value': m.param_value,
-                    'param_value_num': float(m.param_value_num) if m.param_value_num is not None else None,
-                    'dispersion_value': m.dispersion_value,
-                    'p_value': m.p_value,
-                    'p_value_modifier': m.p_value_modifier,
-                    'ci_lower_limit': float(m.ci_lower_limit) if m.ci_lower_limit is not None else None,
-                    'ci_upper_limit': float(m.ci_upper_limit) if m.ci_upper_limit is not None else None,
-                    'ci_percent': float(m.ci_percent) if m.ci_percent is not None else None,
-                })
+                measurements_by_outcome.setdefault(m.outcome_id, []).append(
+                    _serialize_measurement(m, result_group_map)
+                )
+
+            analyses_by_outcome = {}
+            if outcome_ids:
+                analysis_rows = (await self.db_session.execute(
+                    select(OutcomeAnalyses)
+                    .where(OutcomeAnalyses.outcome_id.in_(outcome_ids))
+                    .order_by(OutcomeAnalyses.outcome_id, OutcomeAnalyses.id)
+                )).scalars().all()
+
+                analysis_ids = [a.id for a in analysis_rows]
+                analysis_group_rows = []
+                if analysis_ids:
+                    analysis_group_rows = (await self.db_session.execute(
+                        select(OutcomeAnalysisGroups)
+                        .where(OutcomeAnalysisGroups.outcome_analysis_id.in_(analysis_ids))
+                    )).scalars().all()
+
+                group_codes_by_analysis = {}
+                for group in analysis_group_rows:
+                    group_codes_by_analysis.setdefault(group.outcome_analysis_id, []).append(group.ctgov_group_code)
+
+                for analysis in analysis_rows:
+                    analyses_by_outcome.setdefault(analysis.outcome_id, []).append(
+                        _serialize_analysis(
+                            analysis,
+                            group_codes_by_analysis.get(analysis.id, []),
+                            result_group_map,
+                        )
+                    )
 
             outcome_measures = [
                 {
@@ -338,6 +421,7 @@ class CTGovDataReader:
                     'param_type': o.param_type,
                     'dispersion_type': o.dispersion_type,
                     'measurements': measurements_by_outcome.get(o.id, []),
+                    'analyses': analyses_by_outcome.get(o.id, []),
                 }
                 for o in result_outcome_rows
             ]
@@ -848,6 +932,28 @@ class CTGovDataReader:
                 for m in measurement_rows:
                     bulk_measurements_by_outcome.setdefault(m.outcome_id, []).append(m)
 
+            # Outcome analyses and their analysis-group links
+            bulk_analyses_by_outcome: Dict[int, List] = {}
+            bulk_analysis_group_codes: Dict[int, List] = {}
+            if all_outcome_ids:
+                analysis_rows = (await self.db_session.execute(
+                    select(OutcomeAnalyses)
+                    .where(OutcomeAnalyses.outcome_id.in_(all_outcome_ids))
+                    .order_by(OutcomeAnalyses.outcome_id, OutcomeAnalyses.id)
+                )).scalars().all()
+                analysis_ids = [a.id for a in analysis_rows]
+
+                if analysis_ids:
+                    analysis_group_rows = (await self.db_session.execute(
+                        select(OutcomeAnalysisGroups)
+                        .where(OutcomeAnalysisGroups.outcome_analysis_id.in_(analysis_ids))
+                    )).scalars().all()
+                    for group in analysis_group_rows:
+                        bulk_analysis_group_codes.setdefault(group.outcome_analysis_id, []).append(group.ctgov_group_code)
+
+                for analysis in analysis_rows:
+                    bulk_analyses_by_outcome.setdefault(analysis.outcome_id, []).append(analysis)
+
             # Adverse events
             event_rows = (await self.db_session.execute(
                 select(ReportedEvents)
@@ -928,19 +1034,16 @@ class CTGovDataReader:
                         'param_type': o.param_type,
                         'dispersion_type': o.dispersion_type,
                         'measurements': [
-                            {
-                                'ctgov_group_code': m.ctgov_group_code,
-                                'group_title': rg_map.get(m.ctgov_group_code, m.ctgov_group_code),
-                                'param_value': m.param_value,
-                                'param_value_num': float(m.param_value_num) if m.param_value_num is not None else None,
-                                'dispersion_value': m.dispersion_value,
-                                'p_value': m.p_value,
-                                'p_value_modifier': m.p_value_modifier,
-                                'ci_lower_limit': float(m.ci_lower_limit) if m.ci_lower_limit is not None else None,
-                                'ci_upper_limit': float(m.ci_upper_limit) if m.ci_upper_limit is not None else None,
-                                'ci_percent': float(m.ci_percent) if m.ci_percent is not None else None,
-                            }
+                            _serialize_measurement(m, rg_map)
                             for m in bulk_measurements_by_outcome.get(o.id, [])
+                        ],
+                        'analyses': [
+                            _serialize_analysis(
+                                analysis,
+                                bulk_analysis_group_codes.get(analysis.id, []),
+                                rg_map,
+                            )
+                            for analysis in bulk_analyses_by_outcome.get(o.id, [])
                         ],
                     }
                     for o in outcomes_by_nct.get(nct_id, [])

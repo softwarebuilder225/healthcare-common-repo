@@ -287,6 +287,61 @@ def render_eligibility(trial_data: Dict[str, Any]) -> Optional[str]:
 # 4. Results and safety
 # ---------------------------------------------------------------------------
 
+def _analysis_line(outcome: Dict[str, Any], analysis: Dict[str, Any]) -> Optional[str]:
+    details: List[str] = []
+    title = _str(outcome.get("title"))
+    method = _str(analysis.get("method"))
+    param_type = _str(analysis.get("param_type"))
+    param_value = _str(analysis.get("param_value"))
+    dispersion_type = _str(analysis.get("dispersion_type"))
+    dispersion_value = _str(analysis.get("dispersion_value"))
+    p_value = _str(analysis.get("p_value"))
+    p_modifier = _str(analysis.get("p_value_modifier"))
+    ci_percent = _str(analysis.get("ci_percent"))
+    ci_lower = _str(analysis.get("ci_lower_limit"))
+    ci_upper = _str(analysis.get("ci_upper_limit"))
+    groups_description = _str(analysis.get("groups_description"))
+    group_titles = [_str(g) for g in analysis.get("group_titles", []) if _str(g)]
+    non_inferiority_type = _str(analysis.get("non_inferiority_type"))
+    non_inferiority_description = _str(analysis.get("non_inferiority_description"))
+    estimate_description = _str(analysis.get("estimate_description"))
+    other_analysis_description = _str(analysis.get("other_analysis_description"))
+
+    if method:
+        details.append(f"method: {method}")
+    if param_type and param_value:
+        details.append(f"{param_type}: {param_value}")
+    elif param_value:
+        details.append(f"estimate: {param_value}")
+    if dispersion_type and dispersion_value:
+        details.append(f"{dispersion_type}: {dispersion_value}")
+    if p_value:
+        p_text = f"p={p_modifier}{p_value}" if p_modifier else f"p={p_value}"
+        details.append(p_text)
+    if ci_lower and ci_upper:
+        ci_label = f"{ci_percent}% CI" if ci_percent else "CI"
+        details.append(f"{ci_label}: {ci_lower} to {ci_upper}")
+    if estimate_description:
+        details.append(estimate_description)
+    if other_analysis_description:
+        details.append(other_analysis_description)
+    if non_inferiority_type:
+        non_inferiority = f"non-inferiority: {non_inferiority_type}"
+        if non_inferiority_description:
+            non_inferiority += f" ({non_inferiority_description})"
+        details.append(non_inferiority)
+    if groups_description:
+        details.append(f"groups: {groups_description}")
+    elif group_titles:
+        details.append(f"groups: {_join(group_titles)}")
+
+    if not details:
+        return None
+
+    label = f"- {title}" if title else "- Analysis"
+    return f"{label}: " + "; ".join(details)
+
+
 def render_results_and_safety(trial_data: Dict[str, Any]) -> Optional[str]:
     """
     Returns None when has_results is False or when all results data is empty.
@@ -360,13 +415,6 @@ def render_results_and_safety(trial_data: Dict[str, Any]) -> Optional[str]:
                     if units:
                         val_line += f" {units}"
                     parts.append(val_line)
-            # p-value from first measurement
-            if measurements:
-                p_val = _str(measurements[0].get("p_value"))
-                p_mod = _str(measurements[0].get("p_value_modifier"))
-                if p_val:
-                    p_str = f"  p={p_mod}{p_val}" if p_mod else f"  p={p_val}"
-                    parts.append(p_str)
         parts.append("")
 
     # ── Secondary outcomes (capped at 5, titles + time frame only) ───────────
@@ -382,6 +430,26 @@ def render_results_and_safety(trial_data: Dict[str, Any]) -> Optional[str]:
             parts.append(line)
         if len(secondary_outcomes) > 5:
             parts.append(f"  ... and {len(secondary_outcomes) - 5} more secondary outcomes.")
+        parts.append("")
+
+    # ── Statistical analyses (capped) ────────────────────────────────────────
+    analysis_lines: List[str] = []
+    for o in outcome_measures:
+        for analysis in o.get("analyses") or []:
+            line = _analysis_line(o, analysis)
+            if line:
+                analysis_lines.append(line)
+            if len(analysis_lines) >= 5:
+                break
+        if len(analysis_lines) >= 5:
+            break
+
+    if analysis_lines:
+        parts.append("Statistical Analyses")
+        parts.extend(analysis_lines)
+        total_analyses = sum(len(o.get("analyses") or []) for o in outcome_measures)
+        if total_analyses > len(analysis_lines):
+            parts.append(f"  ... and {total_analyses - len(analysis_lines)} more analysis rows.")
         parts.append("")
 
     # ── Adverse events ───────────────────────────────────────────────────────
