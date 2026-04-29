@@ -42,7 +42,7 @@ class Post(Base):
     
     # Content
     content = Column(Text, nullable=False)
-    post_type = Column(String(100), nullable=False, server_default='update')
+    post_type = Column(String(100), nullable=False, default='update')
     visibility = Column(Enum(VisibilityType, values_callable=lambda x: [e.value for e in x], schema='social'), nullable=False, default=VisibilityType.PUBLIC)
     
     # Tags and additional data
@@ -260,7 +260,7 @@ class Bookmark(Base):
     # Post that was bookmarked
     post_id = Column(BigInteger, ForeignKey('social.posts.id', ondelete='CASCADE'), nullable=False)
 
-    tags    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"))
+    tags    = Column(ARRAY(String), server_default=text("'{}'::character varying[]"), nullable=False)
 
     # Relationships
     post = relationship("Post", back_populates="bookmarks", passive_deletes=True)

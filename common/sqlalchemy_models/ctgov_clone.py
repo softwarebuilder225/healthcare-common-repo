@@ -92,7 +92,7 @@ class IdInformation(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     id_source                   = Column(String)
     id_value                    = Column(String)
     id_type                     = Column(String)
@@ -108,7 +108,7 @@ class Interventions(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     intervention_type           = Column(String)
     name                        = Column(String)
     description                 = Column(Text)
@@ -122,7 +122,7 @@ class Keywords(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     name                        = Column(String)
     downcase_name               = Column(String)
 
@@ -135,7 +135,7 @@ class Facilities(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     status                      = Column(String)
     name                        = Column(String)
     city                        = Column(String)
@@ -154,7 +154,7 @@ class FacilityContacts(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     facility_id                 = Column(Integer, ForeignKey('ctgov.facilities.id', ondelete='CASCADE'))
     contact_type                = Column(String)
     name                        = Column(String)
@@ -171,7 +171,7 @@ class Eligibilities(Base):
     __table_args__ = (UniqueConstraint('nct_id', name='uq_eligibilities_nct_id'), {'schema': 'ctgov'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     sampling_method             = Column(String)
     gender                      = Column(String)
     minimum_age                 = Column(String)
@@ -194,7 +194,7 @@ class DesignOutcomes(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     outcome_type                = Column(String)
     measure                     = Column(Text)
     time_frame                  = Column(Text)
@@ -210,7 +210,7 @@ class BriefSummaries(Base):
     __table_args__ = (UniqueConstraint('nct_id', name='uq_brief_summaries_nct_id'), {'schema': 'ctgov'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     description                 = Column(Text)
 
     def as_dict(self):
@@ -222,7 +222,7 @@ class DetailedDescriptions(Base):
     __table_args__ = (UniqueConstraint('nct_id', name='uq_detailed_descriptions_nct_id'), {'schema': 'ctgov'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     description                 = Column(Text)
 
     def as_dict(self):
@@ -234,7 +234,7 @@ class BrowseConditions(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     mesh_term                   = Column(String)
     downcase_mesh_term          = Column(String)
     mesh_type                   = Column(String)
@@ -248,7 +248,7 @@ class Sponsors(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     agency_class                = Column(String)
     lead_or_collaborator        = Column(String)
     name                        = Column(String)
@@ -262,7 +262,7 @@ class CentralContacts(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     contact_type                = Column(String)
     name                        = Column(String)
     phone                       = Column(String)
@@ -279,7 +279,7 @@ class BrowseInterventions(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     mesh_term                   = Column(String)
     downcase_mesh_term          = Column(String)
     mesh_type                   = Column(String)
@@ -293,7 +293,7 @@ class Conditions(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     name                        = Column(String)
     downcase_name               = Column(String)
 
@@ -306,7 +306,7 @@ class DesignGroups(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     group_type                  = Column(String)
     title                       = Column(String)
     description                 = Column(Text)
@@ -320,7 +320,7 @@ class DesignGroupInterventions(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     design_group_id             = Column(Integer, ForeignKey('ctgov.design_groups.id', ondelete='CASCADE'))
     intervention_id             = Column(Integer, ForeignKey('ctgov.interventions.id', ondelete='CASCADE'))
 
@@ -333,7 +333,7 @@ class FacilityInvestigators(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     facility_id                 = Column(Integer, ForeignKey('ctgov.facilities.id', ondelete='CASCADE'))
     role                        = Column(String)
     name                        = Column(String)
@@ -348,7 +348,7 @@ class Designs(Base):
     __table_args__ = (UniqueConstraint('nct_id', name='uq_designs_nct_id'), {'schema': 'ctgov'})
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     allocation                  = Column(String)
     intervention_model          = Column(String)
     observational_model         = Column(String)
@@ -371,7 +371,7 @@ class ResultGroups(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     ctgov_group_code            = Column(String)
     result_type                 = Column(String)
     title                       = Column(String)
@@ -387,7 +387,7 @@ class ParticipantFlows(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     recruitment_details         = Column(Text)
     pre_assignment_details      = Column(Text)
     units_analyzed              = Column(String)
@@ -401,7 +401,7 @@ class OutcomeMeasures(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     outcome_type                = Column(String)
     title                       = Column(Text)
     description                 = Column(Text)
@@ -423,7 +423,7 @@ class OutcomeMeasurements(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     outcome_id                  = Column(Integer, ForeignKey('ctgov.outcomes.id', ondelete='CASCADE'))
     result_group_id             = Column(Integer, ForeignKey('ctgov.result_groups.id', ondelete='CASCADE'))
     ctgov_group_code            = Column(String)
@@ -453,7 +453,7 @@ class ReportedEvents(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     result_group_id             = Column(Integer, ForeignKey('ctgov.result_groups.id', ondelete='CASCADE'))
     ctgov_group_code            = Column(String)
     time_frame                  = Column(Text)
@@ -479,7 +479,7 @@ class OutcomeAnalyses(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     outcome_id                  = Column(Integer, ForeignKey('ctgov.outcomes.id', ondelete='CASCADE'))
     non_inferiority_type        = Column(String)
     non_inferiority_description = Column(Text)
@@ -513,7 +513,7 @@ class OutcomeAnalysisGroups(Base):
     __table_args__ = {'schema': 'ctgov'}
 
     id                          = Column(Integer, primary_key=True, autoincrement=False)
-    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'))
+    nct_id                      = Column(String, ForeignKey('ctgov.studies.nct_id', ondelete='CASCADE'), nullable=False)
     outcome_analysis_id         = Column(Integer, ForeignKey('ctgov.outcome_analyses.id', ondelete='CASCADE'))
     result_group_id             = Column(Integer, ForeignKey('ctgov.result_groups.id', ondelete='CASCADE'))
     ctgov_group_code            = Column(String)

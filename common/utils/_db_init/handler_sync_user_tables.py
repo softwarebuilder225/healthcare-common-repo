@@ -376,8 +376,28 @@ def setup_replication():
         print("\nDropping existing subscription on target (if any)...")
         with get_db_connection(TARGET_TYPE) as target_conn:
             with target_conn.cursor() as cur:
-                cur.execute("DROP SUBSCRIPTION IF EXISTS portal_users_orgs_sub")
-                print("  ✓ Subscription portal_users_orgs_sub dropped (or did not exist)")
+                cur.execute("""
+                    SELECT subname FROM pg_subscription
+                    WHERE subname = 'portal_users_orgs_sub'
+                """)
+                if cur.fetchone():
+                    # Detach from the publisher slot first so that DROP SUBSCRIPTION
+                    # does not try to reach the publisher.  This can fail if the
+                    # subscription is already disabled / slot already detached — safe to ignore.
+                    try:
+                        cur.execute("ALTER SUBSCRIPTION portal_users_orgs_sub SET (slot_name = NONE)")
+                    except Exception:
+                        target_conn.autocommit = True  # reset after failed txn
+                    try:
+                        cur.execute("DROP SUBSCRIPTION IF EXISTS portal_users_orgs_sub")
+                        print("  ✓ Subscription portal_users_orgs_sub dropped")
+                    except Exception as e:
+                        # If the publisher slot is already gone the DROP still succeeds
+                        # locally — but if Postgres raises ConnectionFailure we catch it
+                        # and continue; the subscription is effectively dead anyway.
+                        print(f"  ⚠ DROP SUBSCRIPTION raised (continuing): {e}")
+                else:
+                    print("  ✓ Subscription portal_users_orgs_sub did not exist")
 
         # Drop any orphaned replication slot on source
         print("Dropping orphaned replication slot on source (if any)...")
